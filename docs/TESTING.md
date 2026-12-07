@@ -1,0 +1,35 @@
+# Testing and acceptance
+
+## M0 required checks
+
+Use actual deterministic fixtures and assertions; document commands, seed, content/rules versions, exit status and environment. Test meaningful transitions, not only serialization or constructors.
+
+| ID | Test | Expected evidence |
+|---|---|---|
+| T01 | Same seed + same inputs, two independent runs | Same canonical state digest and ordered historical event payloads |
+| T02 | Save mid-run, reload and continue | Same final state and events as uninterrupted run; allocator/RNG/scheduler preserved |
+| T03 | Replay accepted commands and external outcomes | Same digest; rejected/duplicate command behavior documented |
+| T04 | Different seed | At least one observable stochastic outcome differs in suitable fixture; invariants preserved |
+| T05 | Invalid input/references/schema | Actionable errors, no partial state change; unsupported save not corrupted |
+| T06 | NPC autonomy | Membership/job/service/mission changes occur without player commands |
+| T07 | Authority and lifecycle | Unauthorized or unavailable actor rejected; valid member command succeeds; no dangling IDs |
+| T08 | Control vs support | Abstract control event changes controller; support remains separately governed, not instant transfer |
+| T09 | Institution continuity | Controller or operator change does not implicitly destroy institution/property |
+| T10 | Money/resource conservation | Successful atomic transfer; insufficient/invalid transfer rejected unchanged |
+| T11 | Contradictory claims | Two conflicting sources coexist; ordinary actor cannot query hidden truth, direct or via history links |
+| T12 | History and prehistory | Generate prehistory with meaningful linked events; timeline sorted; references valid after reload; repeatable |
+| T13 | Mission grounded in state | Opportunity arises from actual condition and can resolve independently; no duplicate reward |
+| T14 | Read-only views | Changing query order/frequency and inspector use does not change domain digest |
+| T15 | Persistence integrity | Transactional save, load validation and graceful bad version/invalid reference handling |
+| T16 | Bridge (if executable) | Godot imports/loads native library, core-backed snapshot changes, command round-trip, presentation changes from true state; no duplicate sim |
+| T17 | CLI | Documented commands execute, deterministic digest and clear invalid-input exit codes |
+
+Suggested CLI surface (adapt names explicitly in README): `sim-cli run --scenario scenarios/industrial_district.toml --seed 42 --days 60`, `generate --seed 42 --days 30 --out campaign.db`, `inspect --save campaign.db --entity <id>`, `history --save campaign.db --entity <id> --view developer`, `replay ...`, `resume ...`. Prefer simple coherent argument parsing; don't implement unused commands. Include runnable example IDs and expected nontrivial output. Explicit privileged developer flag for objective views; default actor view should require actor context or refuse. CLI developer capability is local trusted tooling, not player entitlement.
+
+## Broader strategy
+
+Unit tests for permissions, numeric bounds, state transitions and rules; scenario tests for cross-domain outcomes; property tests/fuzzing for validation and resource invariants when justified; regression tests for replay, migrations, tier transitions and historical references. Test single writer vs read queries; concurrency determinism when worker tasks introduced. Cross-platform comparison of canonical digests is separate future verification. Never infer deterministic Godot physics from fixed timestep alone. Replay logs accepted external physical outcomes rather than rerunning engine. Test save corruption, interrupted writes, stale commands, duplicate event IDs, access control, inference fallback, quest invalidation and no hidden info in projections. Later test loaded/unloaded actor transitions and no double population or resources; network malicious clients and authority once multiplayer exists.
+
+## Performance and graphics
+
+Record release build, CPU/RAM, seed, scenario size, ticks, elapsed time, events and memory if available. M0 smoke benchmark only; do not use arbitrary pass thresholds or claim national-scale readiness. Later benchmark persistent population, active agents, scheduling, long history generation, storage and queries. Godot headless import/smoke tests verify integration only, not FPS, visuals, responsiveness or interaction feel. Locally verify first/third person, input, menus, action feel, lighting, UI readability, save/load, accessibility and performance on representative hardware. Screenshots/video and timing capture later. Document anything not run, including native Windows/Linux and optional models. CI must separate core and native jobs if toolchains differ.

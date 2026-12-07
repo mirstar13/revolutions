@@ -1,0 +1,30 @@
+# Art direction
+
+## Visual identity
+
+Beta decay-inspired atmospheric retro industrial near-future, not a clone. Low-poly late PS1/PS2-era silhouettes, low-resolution textures (typically 64–256 px as a starting guideline, not absolute), nearest-neighbor filtering, restrained modern lighting, atmospheric fog, selective shadows/reflections, muted/washed-out palette and expressive animation. Configurable low internal 3D resolution, readable full-resolution UI/text. Subtle optional dithering, grain, affine distortion and vertex snapping (minimal/off by default); CRT treatment mostly for terminals. Avoid excessive wobble, blur and forced visual discomfort. No copyrighted game assets, copied logos or traced locations without permission.
+
+Architecture blends Mediterranean and Eastern European influences: varied dense apartments, industrial facilities, older street patterns, coastal settlements and rural areas. Aging industrial technology, tactile controls, physical screens, modular furniture and recognizable civic architecture. Fixed major landmarks and geography; modular interiors and local variation. Lighting and weather remain consistent with regional climate and time of day. Use original fictional signs and symbols.
+
+## Environmental Presentation System
+
+Rust exposes a read-only location presentation input snapshot derived from objective state for loaded visible environment (not secret political values in player UI). Inputs include controller, public faction identity, community support and morale, legitimacy, prosperity, infrastructure, unrest, physical condition, region identity, weather and time. A versioned data-driven presentation profile converts these to bounded visual/audio signals. Do not equate faction ownership, ideology or wealth with happiness. Support for a controller may produce local colors, banners and gatherings even when material conditions are poor; unpopular government may coexist with material prosperity and cold public atmosphere. Control change alone does not switch all visuals instantly.
+
+| Input | Example manifestations |
+|---|---|
+| Community morale/support | murals, localized decorations, public activity, accent colors |
+| Power/infrastructure | lit windows, functioning street lights and machinery |
+| Prosperity | active shops, traffic, repaired storefronts |
+| Unrest and insecurity | quieter spaces, visible tension, closed facilities |
+| Damage and reconstruction | persistent damaged props, modular building states, scaffolding |
+| Cultural identity | local motifs, palettes, materials, music |
+
+Use smoothing and deterministic target selection; transition speed is configurable and based on simulated time or presentation interpolation without changing simulation. Decorative props can be procedurally selected from stable location/event seeds; they must not invent functional inventory or facilities. Environmental state remains meaningful across reload. Demonstrate oppressive, hopeful, deteriorating and recovering profiles; include a counterexample of unpopular territorial controller and high morale or prosperity without implied endorsement. M0: simple material/tint/light/prop changes driven by real simulation state; later spatial volumes, postprocessing, audio and crowd animation.
+
+## Diegetic computers and accessibility
+
+Physical terminals, radios, notices, notebooks, maps and portable computers. World-space screen UI, keyboard/mouse interaction, readable typography, fictional industrial OS and app framework. Permissions/knowledge derived from active actor, not visual screen placement. Provide accessible conventional equivalent, legible contrast, text scaling, reduced effects, remappable inputs and first/third person controls. Do not hide essential interaction behind a shader. Initial terminal displays actual faction/institution/claim/history read models; later personnel, finance, property, projects, logistics, fleet and communications. Optional immersive low-HUD mode later.
+
+## Asset pipeline
+
+Blender to glTF 2.0 with defined units, origin, naming, materials, LODs, collision proxies and animation conventions. Asset manifest records original creator, source URL, license, attribution, modification and allowed distribution. Use licensed terrain/elevation, OSM data with ODbL attribution and derived-database obligations assessed, owned or licensed photogrammetry/LiDAR and procedural assets. No scraping proprietary mapping imagery or importing unlicensed scans. Preserve source/derived separation and provenance; transform into stylized fictional geography, not a real-world operational map. Build chunks and simulation location IDs from the same manifest. M0 uses original primitive geometry only.

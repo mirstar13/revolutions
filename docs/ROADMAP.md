@@ -1,0 +1,29 @@
+# Development roadmap
+
+Milestones are ordered by dependency and acceptance gates, not calendar estimates. M0 is the first Codex assignment; M1 and later require separate approval/tasks. Each adds working behavior and tests, not empty subsystems. Parallel engine work never blocks Godot.
+
+| Gate | Objective | Demonstrable exit condition |
+|---|---|---|
+| M0 | Deterministic foundation and integration spike | Headless district evolves, history generation and Legends queries work, permissions/replay/save tests pass; minimal Godot state display if toolchain available |
+| M1 | Playable physical sandbox | First/third-person movement, interactions, prototype fictional action encounter, persistent actor state and minimal noncombat alternative; same core state from CLI and Godot |
+| M2 | District vertical slice | 0.25–1 km² provisional, ~100 NPCs (10–30 active), 3–5 factions, 5–15 institutions; work, join/leave, companion, leadership, action-heavy missions, independent control changes, visible local atmosphere, diegetic terminals |
+| M3 | Organization and institutions | Charters, delegation, units, recruitment, appointments/elections, succession, coalition and split/collapse, regional institutions and permissions |
+| M4 | Economy and logistics | Local stock/shipments, ledgers, labor/businesses/markets, production, utilities, property conversion, construction and service consequences |
+| M5 | Physical world and vehicles | Chunk streaming, interiors, scalable NPC schedules/nav, active/abstract handoff, injuries/capture/succession, vehicle driving/component maintenance, persistent modular damage |
+| M6 | Narrative and history | Authoring rules, adaptive story roles, missions resolved by NPCs, personal arcs, subjective journal, history/Legends WebUI, pre-campaign generation at useful scale, optional dialogue provider interface |
+| M7 | Multi-region campaign | Hybrid world import/generation, authored occupation story arcs, larger simulation tiers, public information/news, regional variation, profiling and balancing |
+| M8 | Post-revolution | Transition/constitutional frameworks, international abstractions, reconstruction, displaced populations, successor institutions, dynamic epilogue and campaign export |
+| M9 | Production readiness | Accessibility, polish, content, save compatibility, distribution, mod tooling, profiling on target hardware |
+| M10 | Optional multiplayer | Small co-op first, then organizational roles, then persistent sandbox; server authority, replication, security, balancing and tests |
+
+M1 and M2 are intentionally early to protect the action-RPG identity. Economic and narrative depth should be developed through integrated slices rather than waiting until every subsystem is complete. Rearrange M3–M8 when dependencies warrant, with documented decisions.
+
+## M0 concrete boundaries
+
+Implement 3 fictional organizations, 2–3 locations, 12–30 persistent people, 2–3 institutions. Seeded historical run 30–90 days, meaningful ordered events and a bounded repeatable observer CLI. A small autonomous daily routine includes membership/application or departure, employment/service or resource transaction, and territory/support evolution through abstract fictional scenario events. Demonstrate independent territorial controller and support; no actual combat simulation yet. One event-grounded mission/opportunity with autonomous resolution, two contradictory claims with restricted knowledge, an entity timeline and historical export/import or snapshot continuation. SQLite minimal persistence, versioned data, deterministic digest and replay. Godot bridge: run same sim core, display stable entities, step/observe, interact through one validated command, and change environment from state. Primitive geometry only. If native integration blocked, leave a documented working core, implement buildable adapter source where feasible, and report unverified checks rather than inventing success. No fake Godot game using a duplicate simulation.
+
+No production graphics, realistic vehicles, full economy, full charters, tactical AI, full country, local LLM downloads, multiplayer, external mapping ingestion or Go engine edits in M0. Implement only seams genuinely needed by working features. Do not create a full empty crate hierarchy. If assignment runs into toolchain or time limits, prioritize complete core, tests, persistence and honest adapter status; report remaining acceptance gates explicitly.
+
+## Development workflow
+
+At each gate: inspect current repo, define measurable outcomes, implement a complete feature, verify invariants and run tests, document behavior/limitations, review results before expanding. Pin toolchains and preserve compatibility manifests. Use CLI fast-forward and deterministic seeds for balancing; later run Monte Carlo batches with fixed seed lists, measure failure distributions rather than asserting every scenario reaches the same victory. Maintain performance regressions and scenario fixtures. No estimates of delivery duration until workloads and assets are known.
