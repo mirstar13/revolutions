@@ -1,0 +1,19 @@
+name: Foundation
+on: [push, pull_request]
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p sim-core -p sim-store -p sim-cli --all-targets -- -D warnings
+      - run: cargo test --locked -p sim-core -p sim-store -p sim-cli
+  native-adapter-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100.1 --profile minimal --component clippy
+      - run: cargo clippy --locked -p godot-extension --all-targets -- -D warnings
+      - run: cargo build --locked -p godot-extension
+      # Actual Godot engine import/round-trip is a separate local check (README).

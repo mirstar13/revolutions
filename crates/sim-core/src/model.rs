@@ -1,0 +1,256 @@
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+macro_rules! id {
+    ($($name:ident),+) => {$ (
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+        #[serde(transparent)]
+        pub struct $name(pub u32);
+    )+};
+}
+id!(PersonId, OrgId, LocationId, InstitutionId, EventId);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Organization {
+    pub id: OrgId,
+    pub name: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Person {
+    pub id: PersonId,
+    pub name: String,
+    pub location: LocationId,
+    pub active: bool,
+    pub balance: u64,
+    pub memberships: BTreeSet<OrgId>,
+    pub employment: Option<InstitutionId>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Location {
+    pub id: LocationId,
+    pub name: String,
+    pub parent: Option<LocationId>,
+    pub controller: OrgId,
+    pub successor: OrgId,
+    /// Organization 1, 2, 3, neutral; basis points, total 10,000.
+    pub support: [u16; 4],
+    pub welfare: u8,
+    pub condition: u8,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum InstitutionKind {
+    Clinic,
+    Factory,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Institution {
+    pub id: InstitutionId,
+    pub name: String,
+    pub kind: InstitutionKind,
+    pub location: LocationId,
+    pub owner: OrgId,
+    pub operator: OrgId,
+    pub officer: PersonId,
+    pub stock: u64,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scenario {
+    pub schema: u32,
+    pub content_version: String,
+    pub name: String,
+    pub control_day: u64,
+    pub incident_day: u64,
+    pub incident_location: LocationId,
+    pub incident_source: PersonId,
+    pub clinic: InstitutionId,
+    pub factory: InstitutionId,
+    pub courier: PersonId,
+    pub neutral_actor: PersonId,
+    pub membership_period: u64,
+    pub production_per_day: u64,
+    pub service_per_day: u64,
+    pub shipment_days: u64,
+    pub organizations: Vec<Organization>,
+    pub locations: Vec<Location>,
+    pub people: Vec<Person>,
+    pub institutions: Vec<Institution>,
+}
+
+/// The local trusted adapter binds the controller to a character; this is not remote authentication.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Controller {
+    pub character: PersonId,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Command {
+    Join {
+        organization: OrgId,
+    },
+    Leave {
+        organization: OrgId,
+    },
+    Transfer {
+        recipient: PersonId,
+        amount: u64,
+    },
+    Dispatch {
+        source: InstitutionId,
+        destination: InstitutionId,
+        amount: u64,
+    },
+    Appoint {
+        institution: InstitutionId,
+        successor: PersonId,
+    },
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Envelope {
+    pub id: u64,
+    pub actor: PersonId,
+    pub command: Command,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Origin {
+    External,
+    Autonomous,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Accepted {
+    pub tick: u64,
+    pub origin: Origin,
+    pub envelope: Envelope,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Receipt {
+    pub command: u64,
+    pub event: EventId,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Entity {
+    Person(PersonId),
+    Organization(OrgId),
+    Location(LocationId),
+    Institution(InstitutionId),
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EventKind {
+    Founded,
+    Joined {
+        organization: OrgId,
+    },
+    Left {
+        organization: OrgId,
+    },
+    MoneyTransferred {
+        amount: u64,
+    },
+    ShipmentDispatched {
+        amount: u64,
+        arrival: u64,
+    },
+    ShipmentArrived {
+        amount: u64,
+    },
+    Appointed,
+    Produced {
+        amount: u64,
+    },
+    Service {
+        consumed: u64,
+        welfare_before: u8,
+        welfare_after: u8,
+    },
+    ControlChanged {
+        before: OrgId,
+        after: OrgId,
+    },
+    SupplyIncident {
+        misplaced: bool,
+    },
+    OpportunityOpened,
+    OpportunityResolved,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Audience {
+    Public,
+    Restricted(BTreeSet<PersonId>),
+}
+impl Audience {
+    pub fn allows(&self, actor: PersonId) -> bool {
+        matches!(self, Self::Public)
+            || matches!(self, Self::Restricted(ids) if ids.contains(&actor))
+    }
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Event {
+    pub id: EventId,
+    pub tick: u64,
+    pub kind: EventKind,
+    pub participants: Vec<PersonId>,
+    pub location: LocationId,
+    pub institutions: Vec<InstitutionId>,
+    pub organizations: Vec<OrgId>,
+    pub causes: Vec<EventId>,
+    pub audience: Audience,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Claim {
+    pub subject: String,
+    pub assertion: String,
+    pub source: PersonId,
+    pub tick: u64,
+    pub confidence: u8,
+    pub about: EventId,
+    pub audience: Audience,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shipment {
+    pub source: InstitutionId,
+    pub destination: InstitutionId,
+    pub amount: u64,
+    pub arrival: u64,
+    pub dispatch: EventId,
+    pub courier: PersonId,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Opportunity {
+    Open { cause: EventId },
+    Resolved { cause: EventId, resolution: EventId },
+}
+/// Persisted deterministic lookup tables; rebuilt and compared when loading.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoryIndex {
+    pub people: BTreeMap<PersonId, Vec<EventId>>,
+    pub organizations: BTreeMap<OrgId, Vec<EventId>>,
+    pub locations: BTreeMap<LocationId, Vec<EventId>>,
+    pub institutions: BTreeMap<InstitutionId, Vec<EventId>>,
+}
+impl HistoryIndex {
+    pub fn add(&mut self, e: &Event) {
+        for id in &e.participants {
+            self.people.entry(*id).or_default().push(e.id);
+        }
+        for id in &e.organizations {
+            self.organizations.entry(*id).or_default().push(e.id);
+        }
+        self.locations.entry(e.location).or_default().push(e.id);
+        for id in &e.institutions {
+            self.institutions.entry(*id).or_default().push(e.id);
+        }
+    }
+    pub fn get(&self, entity: &Entity) -> &[EventId] {
+        match entity {
+            Entity::Person(id) => self.people.get(id),
+            Entity::Organization(id) => self.organizations.get(id),
+            Entity::Location(id) => self.locations.get(id),
+            Entity::Institution(id) => self.institutions.get(id),
+        }
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+    }
+}

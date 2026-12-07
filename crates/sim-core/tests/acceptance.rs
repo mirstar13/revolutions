@@ -1,0 +1,444 @@
+use sim_core::*;
+
+fn scenario() -> Scenario {
+    Scenario::parse(include_str!("../../../scenarios/industrial_district.toml")).expect("fixture")
+}
+fn world(seed: u64) -> World {
+    World::new(scenario(), seed).expect("world")
+}
+fn submit(w: &mut World, actor: u32, command: Command) -> Result<Receipt> {
+    w.submit(
+        Controller {
+            character: PersonId(actor),
+        },
+        Envelope {
+            id: w.next_command_id(),
+            actor: PersonId(actor),
+            command,
+        },
+    )
+}
+#[test]
+fn t01_t03_independent_runs_and_external_replay() {
+    let mut a = world(42);
+    let mut b = world(42);
+    for w in [&mut a, &mut b] {
+        w.advance(3).unwrap();
+        submit(
+            w,
+            1,
+            Command::Join {
+                organization: OrgId(2),
+            },
+        )
+        .unwrap();
+        submit(
+            w,
+            1,
+            Command::Transfer {
+                recipient: PersonId(3),
+                amount: 17,
+            },
+        )
+        .unwrap();
+        w.advance(57).unwrap();
+    }
+    assert_eq!(a.digest().unwrap(), b.digest().unwrap());
+    assert_eq!(a.events(), b.events());
+    assert_eq!(a, a.replay().unwrap());
+}
+#[test]
+fn t02_snapshot_preserves_pending_shipments_rng_allocators_and_schedule() {
+    let mut a = world(42);
+    a.advance(1).unwrap();
+    assert_eq!(a.shipments().len(), 1);
+    let mut b = World::from_snapshot(&a.canonical_bytes().unwrap()).unwrap();
+    a.advance(59).unwrap();
+    b.advance(59).unwrap();
+    assert_eq!(a, b);
+}
+#[test]
+fn t04_different_seeds_change_observable_affiliations_and_preserve_invariants() {
+    let mut a = world(42);
+    let mut b = world(43);
+    a.advance(60).unwrap();
+    b.advance(60).unwrap();
+    // Compare behavior, not digests containing different seed metadata.
+    let affiliations = |w: &World| {
+        w.people()
+            .values()
+            .map(|p| p.memberships.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_ne!(affiliations(&a), affiliations(&b));
+    a.validate().unwrap();
+    b.validate().unwrap();
+}
+#[test]
+fn t05_invalid_content_and_snapshots_fail_without_partial_changes() {
+    let mut s = scenario();
+    s.people[0].location = LocationId(999);
+    assert!(World::new(s, 42).unwrap_err().contains("reference"));
+    let mut s = scenario();
+    s.locations[1].parent = Some(LocationId(3));
+    s.locations[2].parent = Some(LocationId(2));
+    assert!(s.validate().unwrap_err().contains("cycle"));
+    let mut s = scenario();
+    s.people.push(s.people[0].clone());
+    assert!(s.validate().is_err());
+    let mut s = scenario();
+    s.locations[0].support = [1, 2, 3, 4];
+    assert!(s.validate().is_err());
+    let mut w = world(1);
+    let before = w.clone();
+    assert!(w.advance(MAX_DAYS + 1).is_err());
+    assert_eq!(w, before);
+    let mut data: serde_json::Value =
+        serde_json::from_slice(&w.canonical_bytes().unwrap()).unwrap();
+    data["schema"] = 999.into();
+    assert!(
+        World::from_snapshot(&serde_json::to_vec(&data).unwrap())
+            .unwrap_err()
+            .contains("unsupported")
+    );
+    data["schema"] = 1.into();
+    data["people"]["1"]["location"] = 999.into();
+    assert!(World::from_snapshot(&serde_json::to_vec(&data).unwrap()).is_err());
+}
+#[test]
+fn t06_t12_t13_autonomous_history_and_real_opportunity_resolution() {
+    let mut w = world(42);
+    w.advance(60).unwrap();
+    assert!(
+        w.events()
+            .iter()
+            .any(|e| matches!(e.kind, EventKind::Joined { .. }))
+    );
+    assert!(
+        w.events()
+            .iter()
+            .any(|e| matches!(e.kind, EventKind::Left { .. }))
+    );
+    assert!(
+        w.events()
+            .iter()
+            .any(|e| matches!(e.kind,EventKind::Service {consumed,..} if consumed>0))
+    );
+    assert!(matches!(
+        w.opportunity(),
+        Some(Opportunity::Resolved { .. })
+    ));
+    let resolutions: Vec<_> = w
+        .events()
+        .iter()
+        .filter(|e| e.kind == EventKind::OpportunityResolved)
+        .collect();
+    assert_eq!(resolutions.len(), 1);
+    assert!(resolutions[0].causes.iter().any(|id| {
+        w.events()
+            .iter()
+            .any(|e| e.id == *id && matches!(e.kind, EventKind::ShipmentArrived { .. }))
+    }));
+    let timeline = w
+        .history(ViewContext::Developer, Entity::Person(PersonId(4)))
+        .unwrap();
+    assert!(timeline.len() > 3);
+    assert!(timeline.windows(2).all(|p| p[0].tick <= p[1].tick));
+    for e in w.events() {
+        for cause in &e.causes {
+            assert!(
+                w.events()
+                    .iter()
+                    .any(|old| old.id == *cause && old.id < e.id)
+            );
+        }
+    }
+    w.validate().unwrap();
+}
+#[test]
+fn t07_unauthorized_inactive_and_duplicate_inputs_are_atomic() {
+    let mut w = world(42);
+    let before = w.clone();
+    assert!(
+        submit(
+            &mut w,
+            1,
+            Command::Dispatch {
+                source: InstitutionId(2),
+                destination: InstitutionId(1),
+                amount: 2
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(w, before);
+    let envelope = Envelope {
+        id: w.next_command_id(),
+        actor: PersonId(1),
+        command: Command::Join {
+            organization: OrgId(2),
+        },
+    };
+    assert!(
+        w.submit(
+            Controller {
+                character: PersonId(2)
+            },
+            envelope.clone()
+        )
+        .is_err()
+    );
+    assert_eq!(w, before);
+    w.submit(
+        Controller {
+            character: PersonId(1),
+        },
+        envelope.clone(),
+    )
+    .unwrap();
+    let accepted = w.clone();
+    assert!(
+        w.submit(
+            Controller {
+                character: PersonId(1)
+            },
+            envelope
+        )
+        .is_err()
+    );
+    assert_eq!(w, accepted);
+    let mut s = scenario();
+    s.people[0].active = false;
+    let mut w = World::new(s, 42).unwrap();
+    let before = w.clone();
+    assert!(
+        submit(
+            &mut w,
+            1,
+            Command::Join {
+                organization: OrgId(2)
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(w, before);
+    // Officers transfer their office through a validated command, not direct field mutation.
+    let mut w = world(42);
+    submit(
+        &mut w,
+        4,
+        Command::Appoint {
+            institution: InstitutionId(2),
+            successor: PersonId(8),
+        },
+    )
+    .unwrap();
+    assert_eq!(w.institutions()[&InstitutionId(2)].officer, PersonId(8));
+    let before = w.clone();
+    assert!(
+        submit(
+            &mut w,
+            4,
+            Command::Dispatch {
+                source: InstitutionId(2),
+                destination: InstitutionId(1),
+                amount: 1
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(w, before);
+}
+#[test]
+fn t08_t09_control_is_not_support_ownership_or_institution_identity() {
+    let mut w = world(42);
+    w.advance(9).unwrap();
+    let support = w.locations()[&LocationId(2)].support;
+    let institution = w.institutions()[&InstitutionId(1)].clone();
+    assert_eq!(w.locations()[&LocationId(2)].controller, OrgId(1));
+    w.advance(1).unwrap();
+    assert_eq!(w.locations()[&LocationId(2)].controller, OrgId(2));
+    assert_eq!(w.locations()[&LocationId(2)].support, support);
+    let after = &w.institutions()[&InstitutionId(1)];
+    assert_eq!(
+        (after.id, after.owner, after.operator, after.location),
+        (
+            institution.id,
+            institution.owner,
+            institution.operator,
+            institution.location
+        )
+    );
+}
+#[test]
+fn t10_conservation_and_insufficient_funds_or_stock_are_atomic() {
+    let mut w = world(42);
+    let money: u64 = w.people().values().map(|p| p.balance).sum();
+    submit(
+        &mut w,
+        1,
+        Command::Transfer {
+            recipient: PersonId(3),
+            amount: 20,
+        },
+    )
+    .unwrap();
+    assert_eq!(w.people()[&PersonId(1)].balance, 80);
+    assert_eq!(w.people()[&PersonId(3)].balance, 120);
+    let before = w.clone();
+    assert!(
+        submit(
+            &mut w,
+            1,
+            Command::Transfer {
+                recipient: PersonId(3),
+                amount: 81
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(w, before);
+    assert!(
+        submit(
+            &mut w,
+            4,
+            Command::Dispatch {
+                source: InstitutionId(2),
+                destination: InstitutionId(1),
+                amount: 13
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(w, before);
+    submit(
+        &mut w,
+        4,
+        Command::Dispatch {
+            source: InstitutionId(2),
+            destination: InstitutionId(1),
+            amount: 5,
+        },
+    )
+    .unwrap();
+    assert_eq!(w.institutions()[&InstitutionId(2)].stock, 7);
+    assert_eq!(w.institutions()[&InstitutionId(1)].stock, 0); // no teleportation
+    assert_eq!(w.shipments()[0].amount, 5);
+    w.advance(60).unwrap();
+    let (initial, produced, consumed) = w.resource_totals();
+    assert_eq!(
+        initial + produced,
+        consumed
+            + w.institutions().values().map(|i| i.stock).sum::<u64>()
+            + w.shipments().iter().map(|s| s.amount).sum::<u64>()
+    );
+    assert_eq!(money, w.people().values().map(|p| p.balance).sum::<u64>());
+}
+#[test]
+fn t11_t14_reports_are_contradictory_scoped_and_queries_are_read_only() {
+    let mut w = world(42);
+    w.advance(30).unwrap();
+    let before = w.clone();
+    assert_eq!(w.claims().len(), 2);
+    assert_eq!(w.claims()[0].about, w.claims()[1].about);
+    assert_ne!(w.claims()[0].assertion, w.claims()[1].assertion);
+    let ordinary = w.snapshot(ViewContext::Actor(PersonId(1))).unwrap();
+    let courier = w.snapshot(ViewContext::Actor(PersonId(4))).unwrap();
+    assert_eq!(ordinary.reports.len(), 1);
+    assert_eq!(courier.reports.len(), 2);
+    let timeline = w
+        .history(
+            ViewContext::Actor(PersonId(1)),
+            Entity::Location(LocationId(2)),
+        )
+        .unwrap();
+    assert!(
+        timeline
+            .iter()
+            .all(|e| !matches!(e.kind, EventKind::SupplyIncident { .. })
+                && e.developer_id.is_none()
+                && e.developer_causes.is_none())
+    );
+    let json = serde_json::to_string(&ordinary).unwrap();
+    assert!(!json.contains("misplaced\":") && !json.contains("about") && !json.contains("rng"));
+    assert!(
+        w.history(ViewContext::Developer, Entity::Person(PersonId(2)))
+            .unwrap()
+            .iter()
+            .any(|e| matches!(e.kind, EventKind::SupplyIncident { .. }))
+    );
+    for _ in 0..10 {
+        w.snapshot(ViewContext::Developer).unwrap();
+        w.history(
+            ViewContext::Actor(PersonId(1)),
+            Entity::Organization(OrgId(3)),
+        )
+        .unwrap();
+    }
+    assert_eq!(w, before);
+}
+
+#[test]
+fn t11_private_objective_reason_is_not_inferable_from_public_read_models() {
+    // Before the first membership decision, only the private incident explanation differs.
+    let mut a = world(42);
+    a.advance(5).unwrap();
+    let explanation = |w: &World| {
+        w.events()
+            .iter()
+            .find_map(|e| {
+                if let EventKind::SupplyIncident { misplaced } = e.kind {
+                    Some(misplaced)
+                } else {
+                    None
+                }
+            })
+            .unwrap()
+    };
+    let b = (43..100)
+        .find_map(|seed| {
+            let mut w = world(seed);
+            w.advance(5).unwrap();
+            (explanation(&w) != explanation(&a)).then_some(w)
+        })
+        .expect("a different private explanation");
+    let actor = ViewContext::Actor(PersonId(1));
+    assert_eq!(
+        serde_json::to_value(a.snapshot(actor).unwrap()).unwrap(),
+        serde_json::to_value(b.snapshot(actor).unwrap()).unwrap()
+    );
+    for id in 1..=12 {
+        assert_eq!(
+            a.history(actor, Entity::Person(PersonId(id))).unwrap(),
+            b.history(actor, Entity::Person(PersonId(id))).unwrap()
+        );
+    }
+    for id in 1..=3 {
+        assert_eq!(
+            a.history(actor, Entity::Location(LocationId(id))).unwrap(),
+            b.history(actor, Entity::Location(LocationId(id))).unwrap()
+        );
+        assert_eq!(
+            a.history(actor, Entity::Organization(OrgId(id))).unwrap(),
+            b.history(actor, Entity::Organization(OrgId(id))).unwrap()
+        );
+    }
+    for id in 1..=2 {
+        assert_eq!(
+            a.history(actor, Entity::Institution(InstitutionId(id)))
+                .unwrap(),
+            b.history(actor, Entity::Institution(InstitutionId(id)))
+                .unwrap()
+        );
+    }
+}
+
+#[test]
+fn checked_production_overflow_rolls_back_an_entire_advance() {
+    let mut s = scenario();
+    s.institutions[1].stock = u64::MAX;
+    let mut w = World::new(s, 42).unwrap();
+    let before = w.clone();
+    assert!(w.advance(1).unwrap_err().contains("overflow"));
+    assert_eq!(w, before);
+}

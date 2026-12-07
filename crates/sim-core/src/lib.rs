@@ -1,0 +1,723 @@
+//! Single-writer, engine-independent strategic simulation. One tick is one day.
+//! All persisted ordering is explicit. No I/O, wall clock, engine or database lives here.
+mod model;
+mod query;
+mod validation;
+pub use model::*;
+pub use query::*;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+pub type Result<T> = std::result::Result<T, String>;
+pub const SCHEMA: u32 = 1;
+pub const RULES: &str = "m0-daily-1-splitmix64";
+pub const MAX_DAYS: u64 = 10_000;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct World {
+    schema: u32,
+    rules: String,
+    scenario: Scenario,
+    seed: u64,
+    rng: u64,
+    tick: u64,
+    next_command: u64,
+    next_event: u32,
+    people: BTreeMap<PersonId, Person>,
+    organizations: BTreeMap<OrgId, Organization>,
+    locations: BTreeMap<LocationId, Location>,
+    institutions: BTreeMap<InstitutionId, Institution>,
+    shipments: Vec<Shipment>,
+    opportunity: Option<Opportunity>,
+    events: Vec<Event>,
+    claims: Vec<Claim>,
+    history: HistoryIndex,
+    accepted: Vec<Accepted>,
+    produced: u64,
+    consumed: u64,
+    initial_stock: u64,
+    initial_money: u64,
+}
+
+impl Scenario {
+    pub fn parse(text: &str) -> Result<Self> {
+        let scenario: Self = toml::from_str(text).map_err(|e| format!("scenario: {e}"))?;
+        scenario.validate()?;
+        Ok(scenario)
+    }
+}
+impl World {
+    pub fn new(mut scenario: Scenario, seed: u64) -> Result<Self> {
+        scenario.validate()?;
+        scenario.people.sort_by_key(|p| p.id);
+        scenario.organizations.sort_by_key(|o| o.id);
+        scenario.locations.sort_by_key(|l| l.id);
+        scenario.institutions.sort_by_key(|i| i.id);
+        let mut world = Self {
+            schema: SCHEMA,
+            rules: RULES.into(),
+            scenario: scenario.clone(),
+            seed,
+            rng: seed,
+            tick: 0,
+            next_command: 1,
+            next_event: 1,
+            people: scenario.people.iter().map(|p| (p.id, p.clone())).collect(),
+            organizations: scenario
+                .organizations
+                .iter()
+                .map(|o| (o.id, o.clone()))
+                .collect(),
+            locations: scenario
+                .locations
+                .iter()
+                .map(|l| (l.id, l.clone()))
+                .collect(),
+            institutions: scenario
+                .institutions
+                .iter()
+                .map(|i| (i.id, i.clone()))
+                .collect(),
+            shipments: vec![],
+            opportunity: None,
+            events: vec![],
+            claims: vec![],
+            history: HistoryIndex::default(),
+            accepted: vec![],
+            produced: 0,
+            consumed: 0,
+            initial_stock: checked_sum(scenario.institutions.iter().map(|i| i.stock))?,
+            initial_money: checked_sum(scenario.people.iter().map(|p| p.balance))?,
+        };
+        world.emit(
+            EventKind::Founded,
+            vec![],
+            LocationId(1),
+            vec![],
+            vec![],
+            vec![],
+            Audience::Public,
+        )?;
+        world.validate()?;
+        Ok(world)
+    }
+    pub fn tick(&self) -> u64 {
+        self.tick
+    }
+    pub fn next_command_id(&self) -> u64 {
+        self.next_command
+    }
+    pub fn events(&self) -> &[Event] {
+        &self.events
+    }
+    pub fn institutions(&self) -> &BTreeMap<InstitutionId, Institution> {
+        &self.institutions
+    }
+    pub fn locations(&self) -> &BTreeMap<LocationId, Location> {
+        &self.locations
+    }
+    pub fn people(&self) -> &BTreeMap<PersonId, Person> {
+        &self.people
+    }
+    pub fn claims(&self) -> &[Claim] {
+        &self.claims
+    }
+    pub fn opportunity(&self) -> &Option<Opportunity> {
+        &self.opportunity
+    }
+    pub fn shipments(&self) -> &[Shipment] {
+        &self.shipments
+    }
+    pub fn resource_totals(&self) -> (u64, u64, u64) {
+        (self.initial_stock, self.produced, self.consumed)
+    }
+    /// Canonical v1: compact serde JSON of this versioned struct; maps are ordered.
+    pub fn canonical_bytes(&self) -> Result<Vec<u8>> {
+        serde_json::to_vec(self).map_err(|e| e.to_string())
+    }
+    pub fn digest(&self) -> Result<String> {
+        Ok(format!("{:x}", Sha256::digest(self.canonical_bytes()?)))
+    }
+    pub fn content_digest(&self) -> Result<String> {
+        Ok(format!(
+            "{:x}",
+            Sha256::digest(serde_json::to_vec(&self.scenario).map_err(|e| e.to_string())?)
+        ))
+    }
+    pub fn from_snapshot(bytes: &[u8]) -> Result<Self> {
+        let value: serde_json::Value =
+            serde_json::from_slice(bytes).map_err(|e| format!("snapshot: {e}"))?;
+        if value.get("schema").and_then(|v| v.as_u64()) != Some(u64::from(SCHEMA)) {
+            return Err("unsupported snapshot schema".into());
+        }
+        let w: Self = serde_json::from_value(value).map_err(|e| format!("snapshot: {e}"))?;
+        w.validate()?;
+        Ok(w)
+    }
+    /// Only accepted external inputs are replayed; autonomous actions regenerate through the same rules.
+    pub fn replay(&self) -> Result<Self> {
+        let mut replay = Self::new(self.scenario.clone(), self.seed)?;
+        for entry in self
+            .accepted
+            .iter()
+            .filter(|a| a.origin == Origin::External)
+        {
+            replay.advance(
+                entry
+                    .tick
+                    .checked_sub(replay.tick)
+                    .ok_or("unordered input log")?,
+            )?;
+            replay.submit(
+                Controller {
+                    character: entry.envelope.actor,
+                },
+                entry.envelope.clone(),
+            )?;
+        }
+        replay.advance(
+            self.tick
+                .checked_sub(replay.tick)
+                .ok_or("input after final tick")?,
+        )?;
+        if replay != *self {
+            return Err("replay diverged from snapshot (state or event stream)".into());
+        }
+        Ok(replay)
+    }
+    pub fn submit(&mut self, controller: Controller, envelope: Envelope) -> Result<Receipt> {
+        if controller.character != envelope.actor {
+            return Err("controller does not control actor".into());
+        }
+        self.transact(envelope, Origin::External)
+    }
+    fn transact(&mut self, envelope: Envelope, origin: Origin) -> Result<Receipt> {
+        let mut staged = self.clone();
+        let receipt = staged.apply(envelope, origin)?;
+        staged.validate()?;
+        *self = staged;
+        Ok(receipt)
+    }
+    fn apply(&mut self, envelope: Envelope, origin: Origin) -> Result<Receipt> {
+        if envelope.id != self.next_command {
+            return Err("duplicate or out-of-order command ID".into());
+        }
+        let actor = self
+            .people
+            .get(&envelope.actor)
+            .ok_or("actor unavailable")?
+            .clone();
+        if !actor.active {
+            return Err("actor unavailable".into());
+        }
+        let mut people = vec![actor.id];
+        let mut institutions = vec![];
+        let mut organizations = vec![];
+        let mut location = actor.location;
+        let kind = match envelope.command.clone() {
+            Command::Join { organization } => {
+                if !self.organizations.contains_key(&organization)
+                    || actor.memberships.contains(&organization)
+                {
+                    return Err("membership action unavailable".into());
+                }
+                self.people
+                    .get_mut(&actor.id)
+                    .ok_or("actor unavailable")?
+                    .memberships
+                    .insert(organization);
+                organizations.push(organization);
+                EventKind::Joined { organization }
+            }
+            Command::Leave { organization } => {
+                if !actor.memberships.contains(&organization)
+                    || self
+                        .institutions
+                        .values()
+                        .any(|i| i.officer == actor.id && i.operator == organization)
+                {
+                    return Err(
+                        "membership action unavailable; transfer office before leaving".into(),
+                    );
+                }
+                self.people
+                    .get_mut(&actor.id)
+                    .ok_or("actor unavailable")?
+                    .memberships
+                    .remove(&organization);
+                organizations.push(organization);
+                EventKind::Left { organization }
+            }
+            Command::Transfer { recipient, amount } => {
+                let other = self.people.get(&recipient).ok_or("recipient unavailable")?;
+                if recipient == actor.id
+                    || !other.active
+                    || amount == 0
+                    || actor.balance < amount
+                    || other.location != actor.location
+                {
+                    return Err("transfer unavailable (requires active co-located actors and sufficient funds)".into());
+                }
+                let balance = other
+                    .balance
+                    .checked_add(amount)
+                    .ok_or("balance overflow")?;
+                self.people
+                    .get_mut(&recipient)
+                    .ok_or("recipient unavailable")?
+                    .balance = balance;
+                self.people
+                    .get_mut(&actor.id)
+                    .ok_or("actor unavailable")?
+                    .balance -= amount;
+                people.push(recipient);
+                EventKind::MoneyTransferred { amount }
+            }
+            Command::Dispatch {
+                source,
+                destination,
+                amount,
+            } => {
+                let src = self
+                    .institutions
+                    .get(&source)
+                    .ok_or("shipment unavailable")?
+                    .clone();
+                let dst = self
+                    .institutions
+                    .get(&destination)
+                    .ok_or("shipment unavailable")?;
+                if source == destination
+                    || amount == 0
+                    || src.officer != actor.id
+                    || src.location != actor.location
+                    || src.stock < amount
+                    || !actor.memberships.contains(&src.operator)
+                    || src.owner != dst.owner
+                {
+                    return Err(
+                        "shipment unavailable (requires local officer, common owner, and stock)"
+                            .into(),
+                    );
+                }
+                let arrival = self
+                    .tick
+                    .checked_add(self.scenario.shipment_days)
+                    .ok_or("clock overflow")?;
+                // Capacity is the numeric stock bound, including existing reservations in transit.
+                let inbound = checked_sum(
+                    self.shipments
+                        .iter()
+                        .filter(|s| s.destination == destination)
+                        .map(|s| s.amount),
+                )?;
+                dst.stock
+                    .checked_add(inbound)
+                    .and_then(|n| n.checked_add(amount))
+                    .ok_or("destination capacity overflow")?;
+                self.institutions
+                    .get_mut(&source)
+                    .ok_or("shipment unavailable")?
+                    .stock -= amount;
+                self.shipments.push(Shipment {
+                    source,
+                    destination,
+                    amount,
+                    arrival,
+                    dispatch: EventId(self.next_event),
+                    courier: actor.id,
+                });
+                institutions.extend([source, destination]);
+                organizations.push(src.owner);
+                location = src.location;
+                EventKind::ShipmentDispatched { amount, arrival }
+            }
+            Command::Appoint {
+                institution,
+                successor,
+            } => {
+                let i = self
+                    .institutions
+                    .get(&institution)
+                    .ok_or("appointment unavailable")?;
+                let next = self
+                    .people
+                    .get(&successor)
+                    .ok_or("appointment unavailable")?;
+                if i.officer != actor.id
+                    || successor == actor.id
+                    || !next.active
+                    || !next.memberships.contains(&i.operator)
+                    || next.employment != Some(institution)
+                {
+                    return Err(
+                        "appointment unavailable (requires officer and eligible employee)".into(),
+                    );
+                }
+                location = i.location;
+                organizations.push(i.operator);
+                self.institutions
+                    .get_mut(&institution)
+                    .ok_or("appointment unavailable")?
+                    .officer = successor;
+                people.push(successor);
+                institutions.push(institution);
+                EventKind::Appointed
+            }
+        };
+        let event = self.emit(
+            kind,
+            people,
+            location,
+            institutions,
+            organizations,
+            vec![],
+            Audience::Public,
+        )?;
+        self.next_command = self
+            .next_command
+            .checked_add(1)
+            .ok_or("command allocator exhausted")?;
+        let id = envelope.id;
+        self.accepted.push(Accepted {
+            tick: self.tick,
+            origin,
+            envelope,
+        });
+        Ok(Receipt { command: id, event })
+    }
+    pub fn advance(&mut self, days: u64) -> Result<()> {
+        if days > MAX_DAYS || self.tick.checked_add(days).is_none_or(|t| t > MAX_DAYS) {
+            return Err(format!("campaign limit is {MAX_DAYS} days"));
+        }
+        // Transactional bounded advancement, including RNG and allocator changes.
+        let mut staged = self.clone();
+        for _ in 0..days {
+            staged.day()?;
+        }
+        staged.validate()?;
+        *self = staged;
+        Ok(())
+    }
+    fn day(&mut self) -> Result<()> {
+        self.tick = self.tick.checked_add(1).ok_or("clock overflow")?;
+        // Phase 1: scheduled transport, including the authored fictional delay.
+        // An actual in-transit delivery is delayed before arrivals. Only witnesses know its cause.
+        if self.tick == self.scenario.incident_day && !self.shipments.is_empty() {
+            let misplaced = self.random().is_multiple_of(2);
+            let source = self.scenario.incident_source;
+            let dispatch = self.shipments[0].dispatch;
+            self.shipments[0].arrival = self.shipments[0]
+                .arrival
+                .checked_add(1)
+                .ok_or("arrival overflow")?;
+            let event = self.emit(
+                EventKind::SupplyIncident { misplaced },
+                vec![source],
+                self.scenario.incident_location,
+                vec![self.scenario.clinic],
+                vec![],
+                vec![dispatch],
+                Audience::Restricted([source].into()),
+            )?;
+            self.claims.push(Claim {
+                subject: "clinic delivery delay".into(),
+                assertion: "The consignment was misplaced at the yard.".into(),
+                source,
+                tick: self.tick,
+                confidence: 70,
+                about: event,
+                audience: Audience::Public,
+            });
+            self.claims.push(Claim {
+                subject: "clinic delivery delay".into(),
+                assertion: "The consignment was not misplaced; dispatch was delayed.".into(),
+                source: self.scenario.courier,
+                tick: self.tick,
+                confidence: 65,
+                about: event,
+                audience: Audience::Restricted([self.scenario.courier].into()),
+            });
+        }
+        let pending = std::mem::take(&mut self.shipments);
+        for shipment in pending {
+            if shipment.arrival == self.tick {
+                let dst = self
+                    .institutions
+                    .get_mut(&shipment.destination)
+                    .ok_or("missing destination")?;
+                dst.stock = dst
+                    .stock
+                    .checked_add(shipment.amount)
+                    .ok_or("stock overflow")?;
+                let loc = dst.location;
+                self.emit(
+                    EventKind::ShipmentArrived {
+                        amount: shipment.amount,
+                    },
+                    vec![shipment.courier],
+                    loc,
+                    vec![shipment.destination],
+                    vec![],
+                    vec![shipment.dispatch],
+                    Audience::Public,
+                )?;
+            } else {
+                self.shipments.push(shipment);
+            }
+        }
+        // Phase 2: employment is distinct from membership; service consumes real supply.
+        let factory = self.scenario.factory;
+        let staffed = self.has_staff(factory);
+        if staffed {
+            let amount = self.scenario.production_per_day;
+            let f = self
+                .institutions
+                .get_mut(&factory)
+                .ok_or("missing factory")?;
+            f.stock = f.stock.checked_add(amount).ok_or("stock overflow")?;
+            self.produced = self
+                .produced
+                .checked_add(amount)
+                .ok_or("production overflow")?;
+            let loc = f.location;
+            self.emit(
+                EventKind::Produced { amount },
+                self.staff(factory),
+                loc,
+                vec![factory],
+                vec![],
+                vec![],
+                Audience::Public,
+            )?;
+        }
+        let clinic = self.scenario.clinic;
+        if self.has_staff(clinic) {
+            let c = self.institutions.get_mut(&clinic).ok_or("missing clinic")?;
+            let consumed = c.stock.min(self.scenario.service_per_day);
+            let loc = c.location;
+            c.stock -= consumed;
+            self.consumed = self
+                .consumed
+                .checked_add(consumed)
+                .ok_or("consumption overflow")?;
+            let l = self
+                .locations
+                .get_mut(&loc)
+                .ok_or("missing clinic location")?;
+            let before = l.welfare;
+            l.welfare = if consumed > 0 {
+                l.welfare.saturating_add(2).min(100)
+            } else {
+                l.welfare.saturating_sub(1)
+            };
+            if consumed > 0 {
+                self.emit(
+                    EventKind::Service {
+                        consumed,
+                        welfare_before: before,
+                        welfare_after: self.locations[&loc].welfare,
+                    },
+                    self.staff(clinic),
+                    loc,
+                    vec![clinic],
+                    vec![],
+                    vec![],
+                    Audience::Public,
+                )?;
+            }
+        }
+        // Phase 3: deterministic NPC decisions, stable ID order, using the command gateway.
+        if self.tick.is_multiple_of(self.scenario.membership_period) {
+            let people: Vec<_> = self
+                .people
+                .values()
+                .filter(|p| p.active)
+                .map(|p| p.id)
+                .collect();
+            for id in people {
+                let org = OrgId((self.random() % 3) as u32 + 1);
+                let command = if self.people[&id].memberships.contains(&org) {
+                    Command::Leave { organization: org }
+                } else {
+                    Command::Join { organization: org }
+                };
+                // A local officeholder must delegate the office before resigning.
+                // Do not propose an ineligible intent; unexpected gateway errors propagate.
+                if matches!(command, Command::Leave { .. })
+                    && self
+                        .institutions
+                        .values()
+                        .any(|i| i.officer == id && i.operator == org)
+                {
+                    continue;
+                }
+                self.transact(
+                    Envelope {
+                        id: self.next_command,
+                        actor: id,
+                        command,
+                    },
+                    Origin::Autonomous,
+                )?;
+            }
+        }
+        // Phase 4: authored abstract control transition, independent of popular support and ownership.
+        if self.tick == self.scenario.control_day {
+            let ids: Vec<_> = self.locations.keys().copied().collect();
+            for id in ids {
+                let l = self.locations.get_mut(&id).ok_or("missing location")?;
+                let before = l.controller;
+                l.controller = l.successor;
+                let after = l.controller;
+                if before == after {
+                    continue;
+                }
+                self.emit(
+                    EventKind::ControlChanged { before, after },
+                    vec![],
+                    id,
+                    vec![],
+                    vec![before, after],
+                    vec![],
+                    Audience::Public,
+                )?;
+            }
+        }
+        // Phase 6: one opportunity, opened by actual low stock and resolved by an actual arrival.
+        let c = &self.institutions[&clinic];
+        let loc = c.location;
+        if self.opportunity.is_none() && c.stock < self.scenario.service_per_day {
+            let cause = self.emit(
+                EventKind::OpportunityOpened,
+                vec![],
+                loc,
+                vec![clinic],
+                vec![],
+                vec![],
+                Audience::Public,
+            )?;
+            self.opportunity = Some(Opportunity::Open { cause });
+        }
+        if let Some(Opportunity::Open { cause }) = self.opportunity.clone()
+            && self
+                .events
+                .iter()
+                .rev()
+                .take_while(|e| e.tick == self.tick)
+                .any(|e| {
+                    matches!(e.kind, EventKind::ShipmentArrived { .. })
+                        && e.institutions.contains(&clinic)
+                })
+        {
+            let arrival = self
+                .events
+                .iter()
+                .rev()
+                .find(|e| {
+                    matches!(e.kind, EventKind::ShipmentArrived { .. })
+                        && e.institutions.contains(&clinic)
+                })
+                .ok_or("missing arrival")?
+                .id;
+            let resolution = self.emit(
+                EventKind::OpportunityResolved,
+                vec![],
+                loc,
+                vec![clinic],
+                vec![],
+                vec![cause, arrival],
+                Audience::Public,
+            )?;
+            self.opportunity = Some(Opportunity::Resolved { cause, resolution });
+        }
+        // Standing delegated logistics continues after the one-time opportunity is resolved.
+        if self.institutions[&clinic].stock < self.scenario.service_per_day
+            && !self.shipments.iter().any(|s| s.destination == clinic)
+        {
+            let courier = self.institutions[&factory].officer;
+            let amount = self.institutions[&factory]
+                .stock
+                .min(self.scenario.service_per_day.saturating_mul(4));
+            let command = Command::Dispatch {
+                source: factory,
+                destination: clinic,
+                amount,
+            };
+            let employee = &self.people[&courier];
+            if amount > 0
+                && employee.active
+                && employee.location == self.institutions[&factory].location
+            {
+                self.transact(
+                    Envelope {
+                        id: self.next_command,
+                        actor: courier,
+                        command,
+                    },
+                    Origin::Autonomous,
+                )?;
+            }
+        }
+        Ok(())
+    }
+    fn staff(&self, id: InstitutionId) -> Vec<PersonId> {
+        self.people
+            .values()
+            .filter(|p| {
+                p.active
+                    && p.employment == Some(id)
+                    && p.location == self.institutions[&id].location
+            })
+            .map(|p| p.id)
+            .collect()
+    }
+    fn has_staff(&self, id: InstitutionId) -> bool {
+        !self.staff(id).is_empty()
+    }
+    /// SplitMix64 v1, specified wrapping arithmetic; serialized state, no platform entropy.
+    fn random(&mut self) -> u64 {
+        self.rng = self.rng.wrapping_add(0x9e3779b97f4a7c15);
+        let mut z = self.rng;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+        z ^ (z >> 31)
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn emit(
+        &mut self,
+        kind: EventKind,
+        participants: Vec<PersonId>,
+        location: LocationId,
+        institutions: Vec<InstitutionId>,
+        organizations: Vec<OrgId>,
+        causes: Vec<EventId>,
+        audience: Audience,
+    ) -> Result<EventId> {
+        let id = EventId(self.next_event);
+        self.next_event = self
+            .next_event
+            .checked_add(1)
+            .ok_or("event allocator exhausted")?;
+        let event = Event {
+            id,
+            tick: self.tick,
+            kind,
+            participants,
+            location,
+            institutions,
+            organizations,
+            causes,
+            audience,
+        };
+        self.history.add(&event);
+        self.events.push(event);
+        Ok(id)
+    }
+}
+fn checked_sum(mut values: impl Iterator<Item = u64>) -> Result<u64> {
+    values.try_fold(0u64, |sum, n| {
+        sum.checked_add(n).ok_or("quantity overflow".into())
+    })
+}

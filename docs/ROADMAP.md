@@ -27,3 +27,7 @@ No production graphics, realistic vehicles, full economy, full charters, tactica
 ## Development workflow
 
 At each gate: inspect current repo, define measurable outcomes, implement a complete feature, verify invariants and run tests, document behavior/limitations, review results before expanding. Pin toolchains and preserve compatibility manifests. Use CLI fast-forward and deterministic seeds for balancing; later run Monte Carlo batches with fixed seed lists, measure failure distributions rather than asserting every scenario reaches the same victory. Maintain performance regressions and scenario fixtures. No estimates of delivery duration until workloads and assets are known.
+
+## Current implementation — M0, 2026-12-08
+
+M0 core, SQLite persistence, CLI/prehistory/replay and Linux Godot native integration are implemented. The acceptance evidence and remaining limits are in [M0_STATUS.md](M0_STATUS.md). The Godot gate is validated headlessly through the actual native library, a command round-trip and material changes; interactive feel and GPU performance are not established. No M1 behavior has been implemented. M1 remains a separate assignment: first/third-person movement, physical interaction, persistent actor consequences and a fictional action encounter with a noncombat alternative.

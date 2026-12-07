@@ -1,0 +1,178 @@
+schema = 1
+content_version = "industrial-district-1"
+name = "Velin industrial district"
+control_day = 10
+incident_day = 2
+incident_location = 2
+incident_source = 2
+clinic = 1
+factory = 2
+courier = 4
+neutral_actor = 1
+membership_period = 7
+production_per_day = 3
+service_per_day = 2
+shipment_days = 1
+
+[[organizations]]
+id = 1
+name = "Aster Directorate"
+[[organizations]]
+id = 2
+name = "Lantern Assembly"
+[[organizations]]
+id = 3
+name = "Velin Civic Circle"
+
+[[locations]]
+id = 1
+name = "Velin district"
+controller = 1
+successor = 2
+support = [2500, 2500, 2500, 2500]
+welfare = 45
+condition = 70
+[[locations]]
+id = 2
+name = "Canal clinic"
+parent = 1
+controller = 1
+successor = 2
+support = [2000, 2000, 3000, 3000]
+welfare = 35
+condition = 65
+[[locations]]
+id = 3
+name = "Foundry yard"
+parent = 1
+controller = 1
+successor = 2
+support = [3000, 2000, 3000, 2000]
+welfare = 50
+condition = 75
+
+[[institutions]]
+id = 1
+name = "Canal clinic service"
+kind = "Clinic"
+location = 2
+owner = 3
+operator = 3
+officer = 3
+stock = 0
+[[institutions]]
+id = 2
+name = "Velin supply workshop"
+kind = "Factory"
+location = 3
+owner = 3
+operator = 3
+officer = 4
+stock = 12
+
+[[people]]
+id = 1
+name = "Mira Venn"
+location = 2
+active = true
+balance = 100
+memberships = []
+
+[[people]]
+id = 2
+name = "Oren Hale"
+location = 3
+active = true
+balance = 100
+memberships = [1]
+employment = 2
+
+[[people]]
+id = 3
+name = "Sela Thorn"
+location = 2
+active = true
+balance = 100
+memberships = [3]
+employment = 1
+
+[[people]]
+id = 4
+name = "Ivo Renn"
+location = 3
+active = true
+balance = 100
+memberships = [3]
+employment = 2
+
+[[people]]
+id = 5
+name = "Ada Kest"
+location = 2
+active = true
+balance = 100
+memberships = [2]
+employment = 1
+
+[[people]]
+id = 6
+name = "Lev Orra"
+location = 3
+active = true
+balance = 100
+memberships = [1]
+employment = 2
+
+[[people]]
+id = 7
+name = "Neri Vale"
+location = 2
+active = true
+balance = 100
+memberships = [2]
+employment = 1
+
+[[people]]
+id = 8
+name = "Toma Ilen"
+location = 3
+active = true
+balance = 100
+memberships = [3]
+employment = 2
+
+[[people]]
+id = 9
+name = "Rin Daro"
+location = 2
+active = true
+balance = 100
+memberships = [1]
+employment = 1
+
+[[people]]
+id = 10
+name = "Ena Sorn"
+location = 3
+active = true
+balance = 100
+memberships = [2]
+employment = 2
+
+[[people]]
+id = 11
+name = "Kiro Bell"
+location = 2
+active = true
+balance = 100
+memberships = [3]
+employment = 1
+
+[[people]]
+id = 12
+name = "Dara Noll"
+location = 3
+active = true
+balance = 100
+memberships = [3]
+employment = 2

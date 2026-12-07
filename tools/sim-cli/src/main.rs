@@ -1,0 +1,197 @@
+use clap::{Args, Parser, Subcommand};
+use sim_core::{
+    Controller, Entity, Envelope, InstitutionId, LocationId, OrgId, PersonId, Scenario,
+    ViewContext, World,
+};
+use std::{path::PathBuf, time::Instant};
+
+#[derive(Parser)]
+#[command(about = "M0 deterministic district observer and trusted local campaign tools")]
+struct Cli {
+    #[command(subcommand)]
+    command: Action,
+}
+#[derive(Subcommand)]
+enum Action {
+    /// Observer mode; all output is explicitly privileged developer data.
+    Run(NewWorld),
+    /// Pre-campaign history generation using the same runtime; requires an output save.
+    Generate {
+        #[command(flatten)]
+        options: NewWorld,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    Resume {
+        #[arg(long)]
+        save: PathBuf,
+        #[arg(long)]
+        days: u64,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    Inspect {
+        #[arg(long)]
+        save: PathBuf,
+        #[command(flatten)]
+        view: View,
+    },
+    History {
+        #[arg(long)]
+        save: PathBuf,
+        #[arg(long)]
+        entity: String,
+        #[command(flatten)]
+        view: View,
+    },
+    Replay {
+        #[arg(long)]
+        save: PathBuf,
+    },
+    /// The caller is trusted local tooling; actor binding is checked independently of the envelope.
+    Command {
+        #[arg(long)]
+        save: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        actor: u32,
+        #[arg(long)]
+        request: String,
+    },
+}
+#[derive(Args)]
+struct NewWorld {
+    #[arg(long, default_value = "scenarios/industrial_district.toml")]
+    scenario: PathBuf,
+    #[arg(long, default_value_t = 42)]
+    seed: u64,
+    #[arg(long, default_value_t = 60)]
+    days: u64,
+    #[arg(long)]
+    save: Option<PathBuf>,
+}
+#[derive(Args)]
+#[group(required = true, multiple = false)]
+struct View {
+    #[arg(long)]
+    actor: Option<u32>,
+    #[arg(long)]
+    developer: bool,
+}
+impl View {
+    fn context(&self) -> ViewContext {
+        if self.developer {
+            ViewContext::Developer
+        } else {
+            ViewContext::Actor(PersonId(self.actor.unwrap_or(0)))
+        }
+    }
+}
+fn create(options: &NewWorld) -> sim_core::Result<World> {
+    let text =
+        std::fs::read_to_string(&options.scenario).map_err(|e| format!("read scenario: {e}"))?;
+    let mut world = World::new(Scenario::parse(&text)?, options.seed)?;
+    world.advance(options.days)?;
+    if let Some(path) = &options.save {
+        sim_store::save(path, &world)?;
+    }
+    Ok(world)
+}
+
+fn observer(world: &World) -> sim_core::Result<()> {
+    println!("{}",serde_json::to_string_pretty(&serde_json::json!({"mode":"developer observer (spoilers)","digest":world.digest()?,"state":world.snapshot(ViewContext::Developer)?,"events":world.events()})).map_err(|e|e.to_string())?);
+    Ok(())
+}
+fn entity(text: &str) -> sim_core::Result<Entity> {
+    let (kind, id) = text
+        .split_once(':')
+        .ok_or("entity must be person:ID, organization:ID, location:ID or institution:ID")?;
+    let id = id.parse::<u32>().map_err(|_| "invalid entity ID")?;
+    match kind {
+        "person" => Ok(Entity::Person(PersonId(id))),
+        "organization" => Ok(Entity::Organization(OrgId(id))),
+        "location" => Ok(Entity::Location(LocationId(id))),
+        "institution" => Ok(Entity::Institution(InstitutionId(id))),
+        _ => Err("unknown entity kind".into()),
+    }
+}
+fn execute(cli: Cli) -> sim_core::Result<()> {
+    let start = Instant::now();
+    match cli.command {
+        Action::Run(options) => observer(&create(&options)?)?,
+        Action::Generate { options, out } => {
+            if !(30..=90).contains(&options.days) {
+                return Err("prehistory generation requires 30–90 days".into());
+            }
+            let world = create(&options)?;
+            sim_store::save(out, &world)?;
+            observer(&world)?;
+        }
+        Action::Resume { save, days, out } => {
+            let mut world = sim_store::load(save)?;
+            world.advance(days)?;
+            sim_store::save(out, &world)?;
+            observer(&world)?;
+        }
+        Action::Inspect { save, view } => {
+            let world = sim_store::load(save)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&world.snapshot(view.context())?)
+                    .map_err(|e| e.to_string())?
+            );
+        }
+        Action::History {
+            save,
+            entity: target,
+            view,
+        } => {
+            let world = sim_store::load(save)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&world.history(view.context(), entity(&target)?)?)
+                    .map_err(|e| e.to_string())?
+            );
+        }
+        Action::Replay { save } => {
+            let world = sim_store::load(save)?;
+            let replay = world.replay()?;
+            println!(
+                "Replay matched: tick={} events={} digest={}",
+                replay.tick(),
+                replay.events().len(),
+                replay.digest()?
+            );
+        }
+        Action::Command {
+            save,
+            out,
+            actor,
+            request,
+        } => {
+            let mut world = sim_store::load(save)?;
+            let envelope: Envelope =
+                serde_json::from_str(&request).map_err(|e| format!("command JSON: {e}"))?;
+            let receipt = world.submit(
+                Controller {
+                    character: PersonId(actor),
+                },
+                envelope,
+            )?;
+            sim_store::save(out, &world)?;
+            println!(
+                "{}",
+                serde_json::to_string(&receipt).map_err(|e| e.to_string())?
+            );
+        }
+    }
+    eprintln!("elapsed_ms={}", start.elapsed().as_millis());
+    Ok(())
+}
+fn main() {
+    if let Err(error) = execute(Cli::parse()) {
+        eprintln!("error: {error}");
+        std::process::exit(1);
+    }
+}

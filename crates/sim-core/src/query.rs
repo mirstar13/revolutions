@@ -1,0 +1,159 @@
+use crate::*;
+use serde::Serialize;
+
+/// Developer is a trusted local tooling capability, never supplied by an untrusted player session.
+#[derive(Debug, Clone, Copy)]
+pub enum ViewContext {
+    Actor(PersonId),
+    Developer,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ReportView {
+    pub subject: String,
+    pub assertion: String,
+    pub source: PersonId,
+    pub tick: u64,
+    pub confidence: u8,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HistoryView {
+    pub tick: u64,
+    pub kind: EventKind,
+    pub participants: Vec<PersonId>,
+    pub location: LocationId,
+    pub institutions: Vec<InstitutionId>,
+    pub organizations: Vec<OrgId>,
+    /// Only privileged developer views receive event IDs and causal links.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub developer_id: Option<EventId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub developer_causes: Option<Vec<EventId>>,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct PersonView {
+    pub id: PersonId,
+    pub name: String,
+    pub active: bool,
+    pub location: LocationId,
+    pub memberships: Vec<OrgId>,
+    pub employment: Option<InstitutionId>,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct LocationView {
+    pub id: LocationId,
+    pub name: String,
+    pub parent: Option<LocationId>,
+    pub controller: OrgId,
+    pub support: [u16; 4],
+    pub welfare: u8,
+    pub condition: u8,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct SnapshotView {
+    pub tick: u64,
+    pub actor: Option<PersonId>,
+    pub people: Vec<PersonView>,
+    pub organizations: Vec<Organization>,
+    pub locations: Vec<LocationView>,
+    pub institutions: Vec<Institution>,
+    pub reports: Vec<ReportView>,
+    pub own_balance: Option<u64>,
+    pub opportunity: Option<String>,
+}
+impl World {
+    fn authorize(&self, ctx: ViewContext) -> Result<Option<PersonId>> {
+        match ctx {
+            ViewContext::Developer => Ok(None),
+            ViewContext::Actor(id) => {
+                self.people
+                    .get(&id)
+                    .filter(|p| p.active)
+                    .ok_or("actor view unavailable")?;
+                Ok(Some(id))
+            }
+        }
+    }
+    pub fn snapshot(&self, ctx: ViewContext) -> Result<SnapshotView> {
+        let actor = self.authorize(ctx)?;
+        Ok(SnapshotView {
+            tick: self.tick,
+            actor,
+            people: self
+                .people
+                .values()
+                .map(|p| PersonView {
+                    id: p.id,
+                    name: p.name.clone(),
+                    active: p.active,
+                    location: p.location,
+                    memberships: p.memberships.iter().copied().collect(),
+                    employment: p.employment,
+                })
+                .collect(),
+            organizations: self.organizations.values().cloned().collect(),
+            locations: self
+                .locations
+                .values()
+                .map(|l| LocationView {
+                    id: l.id,
+                    name: l.name.clone(),
+                    parent: l.parent,
+                    controller: l.controller,
+                    support: l.support,
+                    welfare: l.welfare,
+                    condition: l.condition,
+                })
+                .collect(),
+            institutions: self.institutions.values().cloned().collect(),
+            reports: self
+                .claims
+                .iter()
+                .filter(|c| actor.is_none_or(|a| c.audience.allows(a)))
+                .map(|c| ReportView {
+                    subject: c.subject.clone(),
+                    assertion: c.assertion.clone(),
+                    source: c.source,
+                    tick: c.tick,
+                    confidence: c.confidence,
+                })
+                .collect(),
+            own_balance: actor.map(|a| self.people[&a].balance),
+            opportunity: self.opportunity.as_ref().map(|o| {
+                match o {
+                    Opportunity::Open { .. } => "Clinic needs supplies",
+                    Opportunity::Resolved { .. } => "Clinic supply opportunity resolved",
+                }
+                .into()
+            }),
+        })
+    }
+    /// Returns only visible records; no raw IDs, hidden causes, hidden counts or pagination metadata in actor views.
+    pub fn history(&self, ctx: ViewContext, entity: Entity) -> Result<Vec<HistoryView>> {
+        let actor = self.authorize(ctx)?;
+        let exists = match &entity {
+            Entity::Person(id) => self.people.contains_key(id),
+            Entity::Organization(id) => self.organizations.contains_key(id),
+            Entity::Location(id) => self.locations.contains_key(id),
+            Entity::Institution(id) => self.institutions.contains_key(id),
+        };
+        if !exists {
+            return Err("entity unavailable".into());
+        }
+        let ids = self.history.get(&entity);
+        Ok(ids
+            .iter()
+            .filter_map(|id| self.events.get(id.0 as usize - 1))
+            .filter(|e| actor.is_none_or(|a| e.audience.allows(a)))
+            .map(|e| HistoryView {
+                tick: e.tick,
+                kind: e.kind.clone(),
+                participants: e.participants.clone(),
+                location: e.location,
+                institutions: e.institutions.clone(),
+                organizations: e.organizations.clone(),
+                developer_id: actor.is_none().then_some(e.id),
+                developer_causes: actor.is_none().then(|| e.causes.clone()),
+            })
+            .collect())
+    }
+}

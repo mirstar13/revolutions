@@ -1,0 +1,313 @@
+use crate::*;
+use std::collections::{BTreeMap, BTreeSet};
+
+fn unique<T: Ord>(ids: impl Iterator<Item = T>, expected: usize) -> bool {
+    ids.collect::<BTreeSet<_>>().len() == expected
+}
+impl Scenario {
+    pub fn validate(&self) -> Result<()> {
+        if self.schema != SCHEMA {
+            return Err("unsupported scenario schema".into());
+        }
+        if self.content_version.is_empty() || self.name.is_empty() {
+            return Err("scenario needs name and content_version".into());
+        }
+        if self
+            .organizations
+            .iter()
+            .map(|o| o.id)
+            .collect::<BTreeSet<_>>()
+            != [OrgId(1), OrgId(2), OrgId(3)].into()
+            || self.organizations.len() != 3
+        {
+            return Err("M0 support slots require organizations 1, 2, 3 exactly".into());
+        }
+        if !(12..=30).contains(&self.people.len())
+            || !(2..=3).contains(&self.locations.len())
+            || !(2..=3).contains(&self.institutions.len())
+        {
+            return Err("M0 fixture requires 12–30 people, 2–3 locations and institutions".into());
+        }
+        if !unique(self.people.iter().map(|p| p.id), self.people.len())
+            || !unique(self.locations.iter().map(|l| l.id), self.locations.len())
+            || !unique(
+                self.institutions.iter().map(|i| i.id),
+                self.institutions.len(),
+            )
+        {
+            return Err("duplicate entity ID".into());
+        }
+        let people = self.people.iter().map(|p| (p.id, p)).collect();
+        let locations = self.locations.iter().map(|l| (l.id, l)).collect();
+        let institutions = self.institutions.iter().map(|i| (i.id, i)).collect();
+        validate_entities(&people, &locations, &institutions)?;
+        let bounded = |n: u64| (1..=MAX_DAYS).contains(&n);
+        if !bounded(self.control_day)
+            || !bounded(self.incident_day)
+            || !bounded(self.membership_period)
+            || !bounded(self.shipment_days)
+            || !(1..=1000).contains(&self.service_per_day)
+            || !(1..=1000).contains(&self.production_per_day)
+        {
+            return Err("scenario schedule/rates out of bounds".into());
+        }
+        let clinic = institutions.get(&self.clinic).ok_or("missing clinic")?;
+        let factory = institutions.get(&self.factory).ok_or("missing factory")?;
+        if clinic.kind != InstitutionKind::Clinic
+            || factory.kind != InstitutionKind::Factory
+            || self.clinic == self.factory
+        {
+            return Err("invalid clinic/factory roles".into());
+        }
+        if !people.contains_key(&self.incident_source)
+            || !people.contains_key(&self.neutral_actor)
+            || !locations.contains_key(&self.incident_location)
+        {
+            return Err("invalid scenario actor/location reference".into());
+        }
+        let courier = people.get(&self.courier).ok_or("missing courier")?;
+        if factory.officer != self.courier
+            || courier.location != factory.location
+            || clinic.owner != factory.owner
+            || !people[&self.neutral_actor].memberships.is_empty()
+        {
+            return Err("invalid courier, ownership, or neutral protagonist setup".into());
+        }
+        checked_sum(self.people.iter().map(|p| p.balance))?;
+        checked_sum(self.institutions.iter().map(|i| i.stock))?;
+        Ok(())
+    }
+}
+fn validate_entities(
+    people: &BTreeMap<PersonId, &Person>,
+    locations: &BTreeMap<LocationId, &Location>,
+    institutions: &BTreeMap<InstitutionId, &Institution>,
+) -> Result<()> {
+    let org = |id: OrgId| (1..=3).contains(&id.0);
+    if locations
+        .get(&LocationId(1))
+        .is_none_or(|l| l.parent.is_some())
+    {
+        return Err("location 1 must be the district root".into());
+    }
+    for (id, l) in locations {
+        if id.0 == 0
+            || l.id != *id
+            || l.name.is_empty()
+            || !org(l.controller)
+            || !org(l.successor)
+            || l.support.iter().map(|n| u32::from(*n)).sum::<u32>() != 10_000
+            || l.welfare > 100
+            || l.condition > 100
+        {
+            return Err("invalid location identity, support or condition".into());
+        }
+        let mut visited = BTreeSet::new();
+        let mut cursor = Some(*id);
+        while let Some(next) = cursor {
+            if !visited.insert(next) {
+                return Err("location containment cycle".into());
+            }
+            cursor = locations
+                .get(&next)
+                .ok_or("dangling parent location")?
+                .parent;
+        }
+        if !visited.contains(&LocationId(1)) {
+            return Err("locations must descend from district 1".into());
+        }
+    }
+    for (id, p) in people {
+        if id.0 == 0
+            || p.id != *id
+            || p.name.is_empty()
+            || !locations.contains_key(&p.location)
+            || p.memberships.iter().any(|o| !org(*o))
+            || p.employment.is_some_and(|i| !institutions.contains_key(&i))
+        {
+            return Err("invalid person identity or reference".into());
+        }
+    }
+    for (id, i) in institutions {
+        let officer = people
+            .get(&i.officer)
+            .ok_or("dangling institution officer")?;
+        if id.0 == 0
+            || i.id != *id
+            || i.name.is_empty()
+            || !locations.contains_key(&i.location)
+            || !org(i.owner)
+            || !org(i.operator)
+            || !officer.active
+            || !officer.memberships.contains(&i.operator)
+            || officer.employment != Some(*id)
+        {
+            return Err("invalid institution or officer eligibility".into());
+        }
+    }
+    Ok(())
+}
+impl World {
+    pub fn validate(&self) -> Result<()> {
+        if self.schema != SCHEMA || self.rules != RULES {
+            return Err("unsupported snapshot schema/rules".into());
+        }
+        self.scenario.validate()?;
+        if self.tick > MAX_DAYS {
+            return Err("snapshot clock out of bounds".into());
+        }
+        let people = self.people.iter().map(|(id, p)| (*id, p)).collect();
+        let locations = self.locations.iter().map(|(id, l)| (*id, l)).collect();
+        let institutions = self.institutions.iter().map(|(id, i)| (*id, i)).collect();
+        validate_entities(&people, &locations, &institutions)?;
+        let expected_people: BTreeSet<_> = self.scenario.people.iter().map(|p| p.id).collect();
+        let expected_locations: BTreeSet<_> =
+            self.scenario.locations.iter().map(|l| l.id).collect();
+        let expected_institutions: BTreeSet<_> =
+            self.scenario.institutions.iter().map(|i| i.id).collect();
+        if self.people.keys().copied().collect::<BTreeSet<_>>() != expected_people
+            || self.locations.keys().copied().collect::<BTreeSet<_>>() != expected_locations
+            || self.institutions.keys().copied().collect::<BTreeSet<_>>() != expected_institutions
+        {
+            return Err("snapshot identity manifest mismatch".into());
+        }
+        if self.people.len() != self.scenario.people.len()
+            || self.locations.len() != self.scenario.locations.len()
+            || self.institutions.len() != self.scenario.institutions.len()
+            || self.organizations
+                != self
+                    .scenario
+                    .organizations
+                    .iter()
+                    .map(|o| (o.id, o.clone()))
+                    .collect()
+        {
+            return Err("snapshot identity manifest mismatch".into());
+        }
+        if self.initial_money != checked_sum(self.scenario.people.iter().map(|p| p.balance))?
+            || self.initial_money != checked_sum(self.people.values().map(|p| p.balance))?
+        {
+            return Err("money conservation violated".into());
+        }
+        if self.initial_stock != checked_sum(self.scenario.institutions.iter().map(|i| i.stock))? {
+            return Err("initial inventory mismatch".into());
+        }
+        let stock = checked_sum(
+            self.institutions
+                .values()
+                .map(|i| i.stock)
+                .chain(self.shipments.iter().map(|s| s.amount))
+                .chain([self.consumed]),
+        )?;
+        if self.initial_stock.checked_add(self.produced) != Some(stock) {
+            return Err("resource conservation violated".into());
+        }
+        if self.next_event
+            != u32::try_from(self.events.len())
+                .map_err(|_| "event count overflow")?
+                .checked_add(1)
+                .ok_or("event count overflow")?
+            || self.next_command
+                != u64::try_from(self.accepted.len())
+                    .map_err(|_| "command count overflow")?
+                    .checked_add(1)
+                    .ok_or("command count overflow")?
+        {
+            return Err("allocator watermark mismatch".into());
+        }
+        let mut history = HistoryIndex::default();
+        let mut last_tick = 0;
+        for (index, e) in self.events.iter().enumerate() {
+            if e.id.0 as usize != index + 1
+                || e.tick < last_tick
+                || e.tick > self.tick
+                || !self.locations.contains_key(&e.location)
+                || e.participants.iter().any(|p| !self.people.contains_key(p))
+                || e.institutions
+                    .iter()
+                    .any(|i| !self.institutions.contains_key(i))
+                || e.organizations
+                    .iter()
+                    .any(|o| !self.organizations.contains_key(o))
+                || e.causes.iter().any(|c| c.0 == 0 || c.0 >= e.id.0)
+            {
+                return Err("invalid history identity, order or reference".into());
+            }
+            if let Audience::Restricted(ids) = &e.audience
+                && ids.iter().any(|id| !self.people.contains_key(id))
+            {
+                return Err("invalid history audience".into());
+            }
+            if !unique(e.participants.iter(), e.participants.len())
+                || !unique(e.organizations.iter(), e.organizations.len())
+                || !unique(e.institutions.iter(), e.institutions.len())
+            {
+                return Err("duplicate history participant".into());
+            }
+            history.add(e);
+            last_tick = e.tick;
+        }
+        if history != self.history {
+            return Err("history index mismatch".into());
+        }
+        let mut previous_tick = 0;
+        for (index, a) in self.accepted.iter().enumerate() {
+            if a.envelope.id != index as u64 + 1
+                || a.tick < previous_tick
+                || a.tick > self.tick
+                || !self.people.contains_key(&a.envelope.actor)
+            {
+                return Err("invalid accepted input stream".into());
+            }
+            previous_tick = a.tick;
+        }
+        for c in &self.claims {
+            if c.about.0 == 0
+                || c.about.0 >= self.next_event
+                || !self.people.contains_key(&c.source)
+                || c.tick > self.tick
+                || c.confidence > 100
+            {
+                return Err("invalid claim reference".into());
+            }
+            if let Audience::Restricted(ids) = &c.audience
+                && ids.iter().any(|id| !self.people.contains_key(id))
+            {
+                return Err("invalid claim audience".into());
+            }
+        }
+        for s in &self.shipments {
+            if !self.institutions.contains_key(&s.source)
+                || !self.institutions.contains_key(&s.destination)
+                || !self.people.contains_key(&s.courier)
+                || s.amount == 0
+                || s.arrival <= self.tick
+                || !self.events.iter().any(|e| {
+                    e.id == s.dispatch && matches!(e.kind, EventKind::ShipmentDispatched { .. })
+                })
+            {
+                return Err("invalid shipment schedule or reference".into());
+            }
+        }
+        match &self.opportunity {
+            Some(Opportunity::Open { cause }) | Some(Opportunity::Resolved { cause, .. })
+                if !self
+                    .events
+                    .iter()
+                    .any(|e| e.id == *cause && e.kind == EventKind::OpportunityOpened) =>
+            {
+                return Err("invalid opportunity cause".into());
+            }
+            Some(Opportunity::Resolved { resolution, .. })
+                if !self
+                    .events
+                    .iter()
+                    .any(|e| e.id == *resolution && e.kind == EventKind::OpportunityResolved) =>
+            {
+                return Err("invalid opportunity resolution".into());
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+}

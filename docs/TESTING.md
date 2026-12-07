@@ -33,3 +33,7 @@ Unit tests for permissions, numeric bounds, state transitions and rules; scenari
 ## Performance and graphics
 
 Record release build, CPU/RAM, seed, scenario size, ticks, elapsed time, events and memory if available. M0 smoke benchmark only; do not use arbitrary pass thresholds or claim national-scale readiness. Later benchmark persistent population, active agents, scheduling, long history generation, storage and queries. Godot headless import/smoke tests verify integration only, not FPS, visuals, responsiveness or interaction feel. Locally verify first/third person, input, menus, action feel, lighting, UI readability, save/load, accessibility and performance on representative hardware. Screenshots/video and timing capture later. Document anything not run, including native Windows/Linux and optional models. CI must separate core and native jobs if toolchains differ.
+
+## Implemented M0 runner locations
+
+`crates/sim-core/tests/acceptance.rs` implements domain/replay/knowledge checks; `crates/sim-store/tests/persistence.rs` checks real SQLite continuation, corruption and transactional rollback; `tools/sim-cli/tests/cli.rs` runs the actual CLI subprocesses. `frontends/godot/smoke.gd` loads the real scene/native extension and asserts Rust state, a validated command, rejection, scoped reports and independent material changes. Use [README.md](../README.md) for executable commands and [M0_STATUS.md](M0_STATUS.md) for the executed results and explicit unrun platform/interactive checks.
