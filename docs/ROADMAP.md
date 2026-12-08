@@ -31,3 +31,7 @@ At each gate: inspect current repo, define measurable outcomes, implement a comp
 ## Current implementation — M0, 2026-12-08
 
 M0 core, SQLite persistence, CLI/prehistory/replay and Linux Godot native integration are implemented. The acceptance evidence and remaining limits are in [M0_STATUS.md](M0_STATUS.md). The Godot gate is validated headlessly through the actual native library, a command round-trip and material changes; interactive feel and GPU performance are not established. No M1 behavior has been implemented. M1 remains a separate assignment: first/third-person movement, physical interaction, persistent actor consequences and a fictional action encounter with a noncombat alternative.
+
+## Current implementation — M1
+
+The service yard supports first and third person traversal, collision, local stations, a warning-based automaton encounter, a side-console alternative and one persistent shared objective. Linux headless tests drive both routes with Godot inputs and replay a Godot-generated SQLite save through the Rust CLI. M2 expands the district content and integrated gameplay described above.

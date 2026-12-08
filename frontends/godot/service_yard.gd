@@ -1,0 +1,260 @@
+extends Node3D
+## Static collisions, encounter timing, prompts and native command dispatch.
+
+const Pawn = preload("res://yard_pawn.gd")
+const CYCLE := 3.1
+const WARNING := 0.85
+
+signal action_requested(action: String, at: Vector3)
+
+var pawn: Pawn
+var model: Dictionary
+var targets: Dictionary
+var gate: StaticBody3D
+var automaton: MeshInstance3D
+var hazard_ring: MeshInstance3D
+var relay: MeshInstance3D
+var hud: Label
+var prompt: Label
+var note: Label
+var encounter_clock := CYCLE
+var pulse_cooldown := 0.0
+var paused := false
+var pending_action := ""
+
+func _position(key: String) -> Vector3:
+    var point: Dictionary = model.layout[key]
+    return Vector3(point.x * 0.01, 0.0, point.z * 0.01)
+
+func _ready() -> void:
+    targets = {
+        "ConsoleShutdown": _position("console"),
+        "OpenGate": _position("gate") + Vector3(0, 0, 0.48),
+        "RestoreRelay": _position("relay"),
+        "UseAid": _position("aid"),
+        "PulseAutomaton": _position("automaton"),
+    }
+    _box(self, Vector3(0, -0.25, 0.25), Vector3(20.8, 0.5, 16.3), "#3a4143", true)
+    for x in [-10.2, 10.2]:
+        _box(self, Vector3(x, 1.8, 0.25), Vector3(0.45, 3.6, 16.3), "#495052", true)
+    for z in [-7.8, 8.25]:
+        _box(self, Vector3(0, 1.8, z), Vector3(20.8, 3.6, 0.45), "#495052", true)
+    var gate_pos := _position("gate")
+    for side in [-1, 1]:
+        var width := 10.2 - (1.3 + gate_pos.x * float(side))
+        _box(self, gate_pos + Vector3(side * (1.3 + width * 0.5), 1.8, 0), Vector3(width, 3.6, 0.45), "#596161", true)
+    gate = StaticBody3D.new()
+    gate.position = gate_pos
+    add_child(gate)
+    _box(gate, Vector3(0, 1.6, 0), Vector3(2.6, 3.2, 0.32), "#a27b50", true)
+    _station("CONSOLE", targets.ConsoleShutdown, "#429e95")
+    _station("FIRST AID", targets.UseAid, "#689b78")
+    relay = _station("RELAY", targets.RestoreRelay, "#a9644e")
+    _sign("SERVICE GATE", gate_pos + Vector3(0, 3.45, 0.28))
+
+    automaton = _box(self, _position("automaton") + Vector3(0, 0.95, 0), Vector3(0.85, 1.3, 0.85), "#d67d58")
+    _box(automaton, Vector3(0, 0.16, 0.45), Vector3(0.56, 0.12, 0.06), "#f6d2a3")
+    hazard_ring = MeshInstance3D.new()
+    var disk := CylinderMesh.new()
+    disk.top_radius = model.hazard_cm * 0.01
+    disk.bottom_radius = disk.top_radius
+    disk.height = 0.018
+    hazard_ring.mesh = disk
+    hazard_ring.position = _position("automaton") + Vector3.UP * 0.014
+    var hazard_material := StandardMaterial3D.new()
+    hazard_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    hazard_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    hazard_material.albedo_color = Color(1.0, 0.37, 0.20, 0.35)
+    hazard_ring.material_override = hazard_material
+    add_child(hazard_ring)
+    hazard_ring.hide()
+
+    # Low trim marks the two side lanes without blocking either route.
+    for x in [-6.9, 6.9]:
+        _box(self, Vector3(x, 0.015, 5.75), Vector3(0.16, 0.03, 3.4), "#699488")
+    var light := DirectionalLight3D.new()
+    light.rotation_degrees = Vector3(-58, -35, 0)
+    light.light_energy = 1.2
+    add_child(light)
+    var atmosphere := WorldEnvironment.new()
+    atmosphere.environment = Environment.new()
+    atmosphere.environment.background_mode = Environment.BG_COLOR
+    atmosphere.environment.background_color = Color("#566765")
+    atmosphere.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    atmosphere.environment.ambient_light_color = Color("#b2c3bd")
+    atmosphere.environment.ambient_light_energy = 0.6
+    add_child(atmosphere)
+
+    pawn = Pawn.new()
+    pawn.position = _position("entrance")
+    add_child(pawn)
+    _build_hud()
+    update_model(model)
+
+func _box(parent: Node3D, at: Vector3, size: Vector3, color: String, solid: bool = false) -> MeshInstance3D:
+    var instance := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    instance.mesh = mesh
+    instance.position = at
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(color)
+    material.roughness = 0.92
+    instance.material_override = material
+    parent.add_child(instance)
+    if solid:
+        var body := parent as StaticBody3D
+        if body == null:
+            body = StaticBody3D.new()
+            body.position = at
+            parent.add_child(body)
+        var shape := BoxShape3D.new()
+        shape.size = size
+        var collision := CollisionShape3D.new()
+        collision.shape = shape
+        if body == parent:
+            collision.position = at
+        body.add_child(collision)
+    return instance
+
+func _station(text: String, at: Vector3, color: String) -> MeshInstance3D:
+    _box(self, at + Vector3.UP * 0.39, Vector3(0.8, 0.78, 0.6), "#4d5858", true)
+    var lamp := _box(self, at + Vector3.UP * 0.96, Vector3(0.62, 0.34, 0.39), color)
+    _sign(text, at + Vector3.UP * 1.48)
+    return lamp
+
+func _sign(text: String, at: Vector3) -> void:
+    var label := Label3D.new()
+    label.text = text
+    label.position = at
+    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    label.outline_size = 8
+    add_child(label)
+
+func _build_hud() -> void:
+    var canvas := CanvasLayer.new()
+    canvas.layer = 1
+    add_child(canvas)
+    hud = Label.new()
+    hud.position = Vector2(26, 22)
+    hud.add_theme_font_size_override("font_size", 22)
+    hud.add_theme_constant_override("outline_size", 6)
+    canvas.add_child(hud)
+    prompt = Label.new()
+    prompt.set_anchors_preset(Control.PRESET_CENTER)
+    prompt.offset_left = -240
+    prompt.offset_right = 240
+    prompt.offset_top = 34
+    prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    prompt.add_theme_font_size_override("font_size", 21)
+    prompt.add_theme_constant_override("outline_size", 5)
+    canvas.add_child(prompt)
+    var reticle := Label.new()
+    reticle.set_anchors_preset(Control.PRESET_CENTER)
+    reticle.offset_left = -8
+    reticle.offset_top = -12
+    reticle.text = "+"
+    reticle.add_theme_constant_override("outline_size", 4)
+    canvas.add_child(reticle)
+    note = Label.new()
+    note.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    note.offset_left = 26
+    note.offset_top = -42
+    note.add_theme_constant_override("outline_size", 5)
+    note.text = "WASD Move  ·  Mouse Look  ·  V View  ·  E Use  ·  Click Pulse  ·  Tab Journal"
+    canvas.add_child(note)
+
+func update_model(snapshot: Dictionary) -> void:
+    model = snapshot
+    var offline: bool = model.route != null
+    automaton.visible = not offline
+    gate.visible = not model.gate_open
+    for node in gate.get_children():
+        if node is CollisionShape3D:
+            node.set_deferred("disabled", model.gate_open)
+    relay.material_override.albedo_color = Color("#80c6a4") if model.relay_restored else Color("#a9644e")
+    if offline:
+        hazard_ring.hide()
+    pawn.movement_enabled = not paused and model.own_health > 0
+    var objective := "Stop the automaton or use the side console."
+    if offline:
+        objective = "Open the service gate." if not model.gate_open else "Reach and restore the relay."
+    if model.relay_restored:
+        objective = "Service restored · %s route" % model.route
+    var automaton_status := "Automaton offline" if offline else "Automaton integrity %d / %d" % [model.integrity, model.layout.integrity]
+    hud.text = "VELIN SERVICE YARD\nCondition %d / %d  ·  %s\n%s" % [model.own_health, model.max_health, automaton_status, objective]
+
+func set_paused(value: bool) -> void:
+    paused = value
+    pawn.movement_enabled = not paused and model.own_health > 0
+    prompt.visible = not paused
+    if paused:
+        pending_action = ""
+
+func reset_position() -> void:
+    pawn.reset_at(_position("entrance"))
+    encounter_clock = CYCLE
+    pulse_cooldown = 0.0
+    pending_action = ""
+
+func _near(target: Vector3, radius: float) -> bool:
+    var p := pawn.global_position
+    return Vector2(p.x, p.z).distance_to(Vector2(target.x, target.z)) <= radius
+
+func _visible_target(target: Vector3) -> bool:
+    var query := PhysicsRayQueryParameters3D.create(pawn.head.global_position, target + Vector3.UP * 1.05, 1, [pawn.get_rid()])
+    return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+func _can_pulse() -> bool:
+    var target: Vector3 = targets.PulseAutomaton
+    var flat_direction := Vector3(target.x - pawn.position.x, 0, target.z - pawn.position.z)
+    return model.route == null and pulse_cooldown <= 0.0 and _near(target, model.pulse_cm * 0.01) and (
+        flat_direction.length_squared() < 0.04 or -pawn.basis.z.dot(flat_direction.normalized()) > 0.60
+    ) and _visible_target(target)
+
+func _interaction() -> String:
+    if model.own_health == 0:
+        return "ReturnToEntrance"
+    for action in ["ConsoleShutdown", "UseAid", "OpenGate", "RestoreRelay"]:
+        if action == "ConsoleShutdown" and model.route != null:
+            continue
+        if action == "UseAid" and model.own_health == model.max_health:
+            continue
+        if action == "OpenGate" and model.gate_open:
+            continue
+        if action == "RestoreRelay" and (not model.gate_open or model.relay_restored):
+            continue
+        var range_target := _position("gate") if action == "OpenGate" else Vector3(targets[action])
+        if _near(range_target, model.use_cm * 0.01) and _visible_target(targets[action]):
+            return action
+    return ""
+
+func _physics_process(delta: float) -> void:
+    if paused:
+        return
+    var action := _interaction()
+    var can_pulse: bool = _can_pulse() and model.own_health > 0
+    var hint: String = {
+        "ReturnToEntrance": "E  Return to entrance",
+        "ConsoleShutdown": "E  Shut down automaton",
+        "OpenGate": "E  Open gate" if model.route != null else "Gate locked · stop the automaton",
+        "RestoreRelay": "E  Restore relay",
+        "UseAid": "E  Use first aid",
+    }.get(action, "Click  Pulse automaton" if can_pulse else "")
+    prompt.text = hint
+    if pending_action == "interact" and action != "":
+        action_requested.emit(action, pawn.global_position)
+    elif pending_action == "pulse" and can_pulse:
+        pulse_cooldown = 0.65
+        action_requested.emit("PulseAutomaton", pawn.global_position)
+    pending_action = ""
+    pulse_cooldown = maxf(0.0, pulse_cooldown - delta)
+    if model.route != null or model.own_health == 0:
+        hazard_ring.hide()
+        return
+    encounter_clock -= delta
+    hazard_ring.visible = encounter_clock <= WARNING
+    if encounter_clock <= 0.0:
+        encounter_clock = CYCLE
+        if _near(_position("automaton"), model.hazard_cm * 0.01) and pawn.is_on_floor():
+            action_requested.emit("HazardContact", pawn.global_position)

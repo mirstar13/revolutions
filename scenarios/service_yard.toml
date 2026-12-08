@@ -1,0 +1,9 @@
+version = 1
+location = 2
+entrance = { x = 0, z = 690 }
+automaton = { x = 0, z = 160 }
+console = { x = -690, z = 360 }
+gate = { x = 0, z = -230 }
+relay = { x = 0, z = -570 }
+aid = { x = 690, z = 360 }
+integrity = 3

@@ -5,79 +5,43 @@ var bridge
 var state: Dictionary
 var terminal: RichTextLabel
 var status: Label
-var district_material: StandardMaterial3D
 var clinic_material: StandardMaterial3D
 var controller_banner: MeshInstance3D
 var support_marker: MeshInstance3D
-var camera: Camera3D
+const Yard = preload("res://service_yard.gd")
+
+var yard: Yard
+var journal: PanelContainer
 var observe := false
 var observe_elapsed := 0.0
-var orbit := 0.0
 
 func _ready() -> void:
     bridge = ClassDB.instantiate("SimBridge")
     if bridge == null:
         push_error("SimBridge unavailable. Build and register the native extension first.")
         return
-    _build_neighborhood()
+    var response: Dictionary = JSON.parse_string(bridge.initialize(42))
+    if not response.ok:
+        push_error(str(response.error))
+        return
+    yard = Yard.new()
+    yard.model = response.value.yard
+    add_child(yard)
+    yard.action_requested.connect(_yard_action)
     _build_terminal()
-    _receive(bridge.initialize(42))
+    _build_district_indicators()
+    _receive(JSON.stringify(response))
+    _set_journal(false)
 
-func _material(color: Color) -> StandardMaterial3D:
-    var material := StandardMaterial3D.new()
-    material.albedo_color = color
-    material.roughness = 0.95
-    return material
-
-func _box(position_value: Vector3, size: Vector3, material: StandardMaterial3D) -> MeshInstance3D:
-    var mesh_instance := MeshInstance3D.new()
-    var box := BoxMesh.new()
-    box.size = size
-    mesh_instance.mesh = box
-    mesh_instance.position = position_value
-    mesh_instance.material_override = material
-    add_child(mesh_instance)
-    return mesh_instance
-
-func _build_neighborhood() -> void:
-    district_material = _material(Color(0.23, 0.25, 0.25))
-    clinic_material = _material(Color(0.42, 0.43, 0.38))
-    _box(Vector3(0, -0.2, 0), Vector3(24, 0.4, 18), district_material)
-    _box(Vector3(-5, 1.5, 0), Vector3(5, 3, 5), clinic_material)
-    _box(Vector3(4, 2, -2), Vector3(7, 4, 6), _material(Color(0.34, 0.31, 0.28)))
-    _box(Vector3(0, 0.01, 4), Vector3(22, 0.05, 2), _material(Color(0.14, 0.15, 0.16)))
-    controller_banner = _box(Vector3(0, 3, 0), Vector3(0.2, 6, 0.2), _material(Color.GRAY))
-    support_marker = _box(Vector3(0, 4, 0), Vector3(2, 0.6, 0.2), _material(Color.GRAY))
-    # Stable entity IDs map to markers; these nodes do not own persistent people.
-    for id in range(1, 13):
-        var marker := _box(Vector3(-8 + (id % 6) * 2.2, 0.45, 6 + (id / 6) * 1.4), Vector3(0.45, 0.9, 0.45), _material(Color(0.58, 0.57, 0.48)))
-        marker.set_meta("person_id", id)
-        var label := Label3D.new()
-        label.text = str(id)
-        label.position = Vector3(0, 1, 0)
-        label.font_size = 30
-        marker.add_child(label)
-    var light := DirectionalLight3D.new()
-    light.rotation_degrees = Vector3(-55, -25, 0)
-    light.light_energy = 1.1
-    add_child(light)
-    var environment_node := WorldEnvironment.new()
-    var environment := Environment.new()
-    environment.background_mode = Environment.BG_COLOR
-    environment.background_color = Color(0.13, 0.16, 0.18)
-    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color = Color(0.6, 0.63, 0.65)
-    environment.ambient_light_energy = 0.6
-    environment_node.environment = environment
-    add_child(environment_node)
-    camera = Camera3D.new()
-    camera.position = Vector3(17, 16, 23)
-    add_child(camera)
-    camera.look_at(Vector3.ZERO)
-    camera.current = true
+func _build_district_indicators() -> void:
+    controller_banner = yard._box(yard, Vector3(8.8, 2.4, -2.0), Vector3(0.65, 1.4, 0.18), "#5b737f")
+    support_marker = yard._box(yard, Vector3(8.8, 3.28, -2.0), Vector3(1.0, 0.16, 0.18), "#8faaa0")
+    var indicator := yard._box(yard, Vector3(-8.8, 2.4, -2.0), Vector3(0.65, 1.1, 0.18), "#53645b")
+    clinic_material = indicator.material_override as StandardMaterial3D
 
 func _build_terminal() -> void:
     var canvas := CanvasLayer.new()
+    canvas.layer = 2
     add_child(canvas)
     var panel := PanelContainer.new()
     panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
@@ -86,6 +50,7 @@ func _build_terminal() -> void:
     panel.offset_top = 18
     panel.offset_bottom = -18
     canvas.add_child(panel)
+    journal = panel
     var margin := MarginContainer.new()
     for side in ["left", "right", "top", "bottom"]:
         margin.add_theme_constant_override("margin_" + side, 14)
@@ -93,7 +58,7 @@ func _build_terminal() -> void:
     var column := VBoxContainer.new()
     margin.add_child(column)
     var title := Label.new()
-    title.text = "VELIN / CIVIC TERMINAL\nM0 native integration · actor 1"
+    title.text = "Velin civic journal"
     title.add_theme_font_size_override("font_size", 22)
     column.add_child(title)
     var buttons := HBoxContainer.new()
@@ -102,6 +67,11 @@ func _build_terminal() -> void:
     _button(buttons, "30 days", func(): _receive(bridge.advance_days(30)))
     _button(buttons, "Observe / pause", func(): observe = not observe)
     _button(column, "Apply / join Lantern Assembly", func(): _receive(bridge.join_organization(2)))
+    var saves := HBoxContainer.new()
+    column.add_child(saves)
+    _button(saves, "Save yard", _save)
+    _button(saves, "Load yard", _load)
+    _button(saves, "Close", func(): _set_journal(false))
     status = Label.new()
     status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(status)
@@ -111,7 +81,7 @@ func _build_terminal() -> void:
     terminal.add_theme_font_size_override("normal_font_size", 17)
     column.add_child(terminal)
     var help := Label.new()
-    help.text = "← / → orbit · Wheel zoom · + / − text size\nPublic information only. Reports are claims."
+    help.text = "Tab Close journal  ·  + / − Text size"
     column.add_child(help)
 
 func _button(parent: Node, title: String, action: Callable) -> void:
@@ -120,13 +90,15 @@ func _button(parent: Node, title: String, action: Callable) -> void:
     button.pressed.connect(action)
     parent.add_child(button)
 
-func _receive(encoded: String) -> void:
+func _receive(encoded: String) -> bool:
     var response: Dictionary = JSON.parse_string(encoded)
     if not response.get("ok", false):
-        status.text = "Rejected: " + str(response.get("error", "Invalid native response"))
-        return
+        status.text = str(response.get("error", "Invalid native response"))
+        yard.prompt.text = status.text
+        return false
     state = response.value
     status.text = "Day %d · actor: Mira Venn · Observe: %s" % [state.tick, observe]
+    yard.update_model(state.yard)
     _refresh_presentation()
     var lines := PackedStringArray()
     lines.append("CHARACTERS / public affiliations")
@@ -143,6 +115,7 @@ func _receive(encoded: String) -> void:
         lines.append("Day %d · source %d · confidence %d%%\n%s" % [report.tick, report.source, report.confidence, report.assertion])
     lines.append("\n" + str(state.opportunity))
     terminal.text = "\n".join(lines)
+    return true
 
 func _refresh_presentation() -> void:
     var district: Dictionary = state.locations[0]
@@ -154,29 +127,53 @@ func _refresh_presentation() -> void:
     # Community support remains independent from the current controller.
     support_marker.scale.x = 0.5 + float(district.support[1]) / 5000.0
 
+func _set_journal(open: bool) -> void:
+    journal.visible = open
+    yard.set_paused(open)
+    if DisplayServer.get_name() != "headless":
+        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+
+func _save() -> void:
+    if _receive(bridge.save_campaign(ProjectSettings.globalize_path("user://service-yard.db"))):
+        status.text = "Yard saved"
+
+func _load() -> void:
+    if _receive(bridge.load_campaign(ProjectSettings.globalize_path("user://service-yard.db"))):
+        yard.reset_position()
+        status.text = "Yard loaded · entrance checkpoint"
+
+func _yard_action(action: String, at: Vector3) -> void:
+    if _receive(bridge.yard_action(action, roundi(at.x * 100), roundi(at.z * 100))):
+        if action == "ReturnToEntrance":
+            yard.reset_position()
+
 func _process(delta: float) -> void:
-    if bridge == null:
-        return
-    if observe:
+    if bridge != null and observe and journal.visible:
         observe_elapsed += delta
         if observe_elapsed >= 1.0:
             observe_elapsed = 0.0
             _receive(bridge.advance_days(1))
-    var direction := float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT))
-    if direction != 0.0:
-        orbit += direction * delta
-        camera.position = Vector3(sin(orbit) * 25, 18, cos(orbit) * 25)
-        camera.look_at(Vector3.ZERO)
 
-func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventMouseButton and event.pressed:
-        if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-            camera.position *= 0.94
-        elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-            camera.position *= 1.06
-    if event is InputEventKey and event.pressed:
-        var size := terminal.get_theme_font_size("normal_font_size")
-        if event.keycode in [KEY_EQUAL, KEY_PLUS]:
-            terminal.add_theme_font_size_override("normal_font_size", mini(size + 1, 28))
-        elif event.keycode == KEY_MINUS:
-            terminal.add_theme_font_size_override("normal_font_size", maxi(size - 1, 13))
+func _input(event: InputEvent) -> void:
+    if yard == null:
+        return
+    if event is InputEventKey and event.pressed and not event.echo:
+        if event.physical_keycode in [KEY_TAB, KEY_ESCAPE]:
+            _set_journal(not journal.visible)
+            get_viewport().set_input_as_handled()
+            return
+        if journal.visible:
+            var size := terminal.get_theme_font_size("normal_font_size")
+            if event.keycode in [KEY_EQUAL, KEY_PLUS]:
+                terminal.add_theme_font_size_override("normal_font_size", mini(size + 1, 28))
+            elif event.keycode == KEY_MINUS:
+                terminal.add_theme_font_size_override("normal_font_size", maxi(size - 1, 13))
+        elif event.physical_keycode == KEY_V:
+            yard.pawn.set_third_person(not yard.pawn.third_person)
+        elif event.physical_keycode == KEY_E:
+            yard.pending_action = "interact"
+    if not journal.visible:
+        if event is InputEventMouseMotion:
+            yard.pawn.look_motion(event.relative)
+        if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+            yard.pending_action = "pulse"

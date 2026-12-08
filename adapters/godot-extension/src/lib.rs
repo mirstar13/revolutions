@@ -1,6 +1,9 @@
 //! Trusted local presentation adapter. Commands are bound to character 1, never a caller-selected actor.
 use godot::prelude::*;
-use sim_core::{Command, Controller, Envelope, OrgId, PersonId, Scenario, ViewContext, World};
+use sim_core::{
+    Command, Controller, Envelope, OrgId, PersonId, Scenario, ViewContext, World, YardLayout,
+    YardPoint,
+};
 
 struct RevolutionExtension;
 // SAFETY: all engine interaction uses godot-rust's generated bindings on Godot's main thread.
@@ -32,6 +35,10 @@ fn response(value: sim_core::Result<serde_json::Value>) -> GString {
             .into(),
     }
 }
+fn yard_layout() -> sim_core::Result<YardLayout> {
+    YardLayout::parse(include_str!("../../../scenarios/service_yard.toml"))
+}
+
 impl SimBridge {
     fn view(&self) -> sim_core::Result<serde_json::Value> {
         serde_json::to_value(
@@ -52,7 +59,7 @@ impl SimBridge {
             let seed = u64::try_from(seed).map_err(|_| "seed must be nonnegative")?;
             let scenario =
                 Scenario::parse(include_str!("../../../scenarios/industrial_district.toml"))?;
-            let world = World::new(scenario, seed)?;
+            let world = World::new(scenario.with_yard(yard_layout()?)?, seed)?;
             self.world = Some(world);
             self.view()
         })())
@@ -73,6 +80,57 @@ impl SimBridge {
             self.view()
         })())
     }
+    #[func]
+    fn yard_action(&mut self, action: GString, x_cm: i32, z_cm: i32) -> GString {
+        response((|| {
+            let action = serde_json::from_value(serde_json::Value::String(action.to_string()))
+                .map_err(|error| format!("invalid yard action: {error}"))?;
+            let world = self.world.as_mut().ok_or("simulation not initialized")?;
+            world.submit(
+                Controller {
+                    character: PersonId(1),
+                },
+                Envelope {
+                    id: world.next_command_id(),
+                    actor: PersonId(1),
+                    command: Command::Yard {
+                        action,
+                        at: YardPoint { x: x_cm, z: z_cm },
+                    },
+                },
+            )?;
+            self.view()
+        })())
+    }
+
+    #[func]
+    fn save_campaign(&self, path: GString) -> GString {
+        response((|| {
+            let world = self.world.as_ref().ok_or("simulation not initialized")?;
+            sim_store::save(path.to_string(), world)?;
+            self.view()
+        })())
+    }
+
+    #[func]
+    fn load_campaign(&mut self, path: GString) -> GString {
+        response((|| {
+            let world = sim_store::load(path.to_string())?;
+            let view = world.snapshot(ViewContext::Actor(PersonId(1)))?;
+            let expected = yard_layout()?;
+            if !view
+                .yard
+                .as_ref()
+                .is_some_and(|yard| yard.layout == expected)
+            {
+                return Err("save does not use this service-yard layout".into());
+            }
+            let value = serde_json::to_value(view).map_err(|error| error.to_string())?;
+            self.world = Some(world);
+            Ok(value)
+        })())
+    }
+
     #[func]
     fn join_organization(&mut self, organization: i64) -> GString {
         response((|| {

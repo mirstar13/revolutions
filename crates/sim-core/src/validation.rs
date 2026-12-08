@@ -73,6 +73,9 @@ impl Scenario {
         {
             return Err("invalid courier, ownership, or neutral protagonist setup".into());
         }
+        if let Some(yard) = &self.yard {
+            yard.validate(self)?;
+        }
         checked_sum(self.people.iter().map(|p| p.balance))?;
         checked_sum(self.institutions.iter().map(|i| i.stock))?;
         Ok(())
@@ -153,6 +156,11 @@ impl World {
             return Err("unsupported snapshot schema/rules".into());
         }
         self.scenario.validate()?;
+        match (&self.scenario.yard, &self.yard) {
+            (Some(layout), Some(yard)) => yard.validate(layout, &self.people)?,
+            (None, None) => {}
+            _ => return Err("service-yard snapshot does not match scenario".into()),
+        }
         if self.tick > MAX_DAYS {
             return Err("snapshot clock out of bounds".into());
         }

@@ -3,11 +3,14 @@
 mod model;
 mod query;
 mod validation;
+mod yard;
 pub use model::*;
 pub use query::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
+use yard::YardState;
+pub use yard::{YardAction, YardLayout, YardPoint, YardRoute, YardView};
 pub type Result<T> = std::result::Result<T, String>;
 pub const SCHEMA: u32 = 1;
 pub const RULES: &str = "m0-daily-1-splitmix64";
@@ -38,6 +41,8 @@ pub struct World {
     consumed: u64,
     initial_stock: u64,
     initial_money: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    yard: Option<YardState>,
 }
 
 impl Scenario {
@@ -45,6 +50,12 @@ impl Scenario {
         let scenario: Self = toml::from_str(text).map_err(|e| format!("scenario: {e}"))?;
         scenario.validate()?;
         Ok(scenario)
+    }
+
+    pub fn with_yard(mut self, yard: YardLayout) -> Result<Self> {
+        self.yard = Some(yard);
+        self.validate()?;
+        Ok(self)
     }
 }
 impl World {
@@ -88,6 +99,7 @@ impl World {
             produced: 0,
             consumed: 0,
             initial_stock: checked_sum(scenario.institutions.iter().map(|i| i.stock))?,
+            yard: scenario.yard.as_ref().map(YardState::new),
             initial_money: checked_sum(scenario.people.iter().map(|p| p.balance))?,
         };
         world.emit(
@@ -215,7 +227,21 @@ impl World {
         let mut institutions = vec![];
         let mut organizations = vec![];
         let mut location = actor.location;
+        let mut audience = Audience::Public;
         let kind = match envelope.command.clone() {
+            Command::Yard { action, at } => {
+                let layout = self
+                    .scenario
+                    .yard
+                    .as_ref()
+                    .ok_or("service yard unavailable")?;
+                audience = self
+                    .yard
+                    .as_mut()
+                    .ok_or("service yard unavailable")?
+                    .apply(layout, &actor, action, at)?;
+                EventKind::YardInteraction { action }
+            }
             Command::Join { organization } => {
                 if !self.organizations.contains_key(&organization)
                     || actor.memberships.contains(&organization)
@@ -373,7 +399,7 @@ impl World {
             institutions,
             organizations,
             vec![],
-            Audience::Public,
+            audience,
         )?;
         self.next_command = self
             .next_command

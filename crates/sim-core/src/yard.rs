@@ -1,0 +1,235 @@
+//! Persistent service-yard rules. The trusted local frontend supplies a sampled
+//! ground-plane position after resolving motion and line of sight.
+use crate::*;
+use serde::{Deserialize, Serialize};
+
+const FULL_HEALTH: u8 = 3;
+const USE_CM: i64 = 210;
+const PULSE_CM: i64 = 270;
+const HAZARD_CM: i64 = 380;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct YardPoint {
+    pub x: i32,
+    pub z: i32,
+}
+
+impl YardPoint {
+    fn in_bounds(self) -> bool {
+        (-1000..=1000).contains(&self.x) && (-750..=800).contains(&self.z)
+    }
+
+    fn near(self, target: Self, radius: i64) -> bool {
+        let dx = i64::from(self.x) - i64::from(target.x);
+        let dz = i64::from(self.z) - i64::from(target.z);
+        dx.abs() <= radius && dz.abs() <= radius && dx * dx + dz * dz <= radius * radius
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct YardLayout {
+    pub version: u32,
+    pub location: LocationId,
+    pub entrance: YardPoint,
+    pub automaton: YardPoint,
+    pub console: YardPoint,
+    pub gate: YardPoint,
+    pub relay: YardPoint,
+    pub aid: YardPoint,
+    pub integrity: u8,
+}
+
+impl YardLayout {
+    pub fn parse(text: &str) -> Result<Self> {
+        toml::from_str(text).map_err(|error| format!("yard layout: {error}"))
+    }
+
+    pub(crate) fn validate(&self, scenario: &Scenario) -> Result<()> {
+        if self.version != 1
+            || !(1..=5).contains(&self.integrity)
+            || !scenario.locations.iter().any(|l| l.id == self.location)
+            || ![
+                self.entrance,
+                self.automaton,
+                self.console,
+                self.gate,
+                self.relay,
+                self.aid,
+            ]
+            .into_iter()
+            .all(YardPoint::in_bounds)
+            || ![self.entrance, self.automaton, self.console, self.aid]
+                .into_iter()
+                .all(|point| i64::from(point.z) > i64::from(self.gate.z) + 60)
+            || i64::from(self.relay.z) >= i64::from(self.gate.z) - USE_CM
+            || self.console.near(self.automaton, HAZARD_CM + USE_CM)
+            || self.aid.near(self.automaton, HAZARD_CM + USE_CM)
+        {
+            return Err("invalid service-yard layout".into());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum YardAction {
+    PulseAutomaton,
+    ConsoleShutdown,
+    OpenGate,
+    RestoreRelay,
+    HazardContact,
+    UseAid,
+    ReturnToEntrance,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum YardRoute {
+    Pulse,
+    Console,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct YardState {
+    integrity: u8,
+    route: Option<YardRoute>,
+    gate_open: bool,
+    relay_restored: bool,
+    health: BTreeMap<PersonId, u8>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct YardView {
+    pub layout: YardLayout,
+    pub integrity: u8,
+    pub route: Option<YardRoute>,
+    pub gate_open: bool,
+    pub relay_restored: bool,
+    pub own_health: Option<u8>,
+    pub max_health: u8,
+    pub use_cm: i64,
+    pub pulse_cm: i64,
+    pub hazard_cm: i64,
+}
+
+impl YardState {
+    pub(crate) fn new(layout: &YardLayout) -> Self {
+        Self {
+            integrity: layout.integrity,
+            route: None,
+            gate_open: false,
+            relay_restored: false,
+            health: BTreeMap::new(),
+        }
+    }
+
+    pub(crate) fn validate(
+        &self,
+        layout: &YardLayout,
+        people: &BTreeMap<PersonId, Person>,
+    ) -> Result<()> {
+        if self.integrity > layout.integrity
+            || (self.integrity == 0) != (self.route == Some(YardRoute::Pulse))
+            || self.gate_open && self.route.is_none()
+            || self.relay_restored && !self.gate_open
+            || self.health.iter().any(|(id, health)| {
+                *health >= FULL_HEALTH
+                    || people.get(id).is_none_or(|p| p.location != layout.location)
+            })
+        {
+            return Err("invalid service-yard snapshot".into());
+        }
+        Ok(())
+    }
+
+    fn health(&self, actor: PersonId) -> u8 {
+        self.health.get(&actor).copied().unwrap_or(FULL_HEALTH)
+    }
+
+    pub(crate) fn view(&self, layout: &YardLayout, actor: Option<PersonId>) -> YardView {
+        YardView {
+            layout: layout.clone(),
+            integrity: self.integrity,
+            route: self.route,
+            gate_open: self.gate_open,
+            relay_restored: self.relay_restored,
+            own_health: actor.map(|id| self.health(id)),
+            max_health: FULL_HEALTH,
+            use_cm: USE_CM,
+            pulse_cm: PULSE_CM,
+            hazard_cm: HAZARD_CM,
+        }
+    }
+
+    pub(crate) fn apply(
+        &mut self,
+        layout: &YardLayout,
+        actor: &Person,
+        action: YardAction,
+        at: YardPoint,
+    ) -> Result<Audience> {
+        if actor.location != layout.location || !at.in_bounds() {
+            return Err("actor is outside the service yard".into());
+        }
+        let health = self.health(actor.id);
+        if action == YardAction::ReturnToEntrance {
+            if health != 0 {
+                return Err("return is available after a knockdown".into());
+            }
+            self.health.remove(&actor.id);
+            return Ok(Audience::Restricted([actor.id].into()));
+        }
+        if health == 0 {
+            return Err("return to the entrance before acting".into());
+        }
+        if !self.gate_open && at.z < layout.gate.z {
+            return Err("the service gate is closed".into());
+        }
+        let (target, radius) = match action {
+            YardAction::PulseAutomaton => (layout.automaton, PULSE_CM),
+            YardAction::HazardContact => (layout.automaton, HAZARD_CM),
+            YardAction::ConsoleShutdown => (layout.console, USE_CM),
+            YardAction::OpenGate => (layout.gate, USE_CM),
+            YardAction::RestoreRelay => (layout.relay, USE_CM),
+            YardAction::UseAid => (layout.aid, USE_CM),
+            YardAction::ReturnToEntrance => (layout.entrance, USE_CM),
+        };
+        if !at.near(target, radius) {
+            return Err("move closer to interact".into());
+        }
+        match action {
+            YardAction::PulseAutomaton
+            | YardAction::ConsoleShutdown
+            | YardAction::HazardContact
+                if self.route.is_some() =>
+            {
+                return Err("automaton is already offline".into());
+            }
+            YardAction::PulseAutomaton => {
+                self.integrity -= 1;
+                if self.integrity == 0 {
+                    self.route = Some(YardRoute::Pulse);
+                }
+            }
+            YardAction::ConsoleShutdown => self.route = Some(YardRoute::Console),
+            YardAction::HazardContact => {
+                self.health.insert(actor.id, health - 1);
+                return Ok(Audience::Restricted([actor.id].into()));
+            }
+            YardAction::OpenGate if self.route.is_some() && !self.gate_open => {
+                self.gate_open = true
+            }
+            YardAction::RestoreRelay if self.gate_open && !self.relay_restored => {
+                self.relay_restored = true
+            }
+            YardAction::UseAid if health < FULL_HEALTH => {
+                self.health.remove(&actor.id);
+                return Ok(Audience::Restricted([actor.id].into()));
+            }
+            _ => return Err("interaction unavailable in the current yard state".into()),
+        }
+        Ok(Audience::Public)
+    }
+}

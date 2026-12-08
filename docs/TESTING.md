@@ -37,3 +37,7 @@ Record release build, CPU/RAM, seed, scenario size, ticks, elapsed time, events 
 ## Implemented M0 runner locations
 
 `crates/sim-core/tests/acceptance.rs` implements domain/replay/knowledge checks; `crates/sim-store/tests/persistence.rs` checks real SQLite continuation, corruption and transactional rollback; `tools/sim-cli/tests/cli.rs` runs the actual CLI subprocesses. `frontends/godot/smoke.gd` loads the real scene/native extension and asserts Rust state, a validated command, rejection, scoped reports and independent material changes. Use [README.md](../README.md) for executable commands and [M0_STATUS.md](M0_STATUS.md) for the executed results and explicit unrun platform/interactive checks.
+
+## M1 service yard
+
+`crates/sim-core/tests/yard.rs` checks both route transitions, invalid range/site/state, blocked bypass, condition, aid and recovery, scope of injury history, snapshot validation and replay. `frontends/godot/yard_smoke.gd` drives both cameras and movement, checks the gate collider before and after interaction, completes both routes with scene inputs, observes a physics contact and round-trips SQLite. Set `REVOLUTION_YARD_SMOKE_SAVE` to an absolute path to retain the Godot-generated save, then run `cargo run --locked -p sim-cli -- replay --save <path>` to verify it through the headless core.

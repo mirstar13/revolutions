@@ -1,0 +1,107 @@
+extends SceneTree
+
+var failed := false
+
+func check(condition: bool, message: String) -> void:
+    if not condition:
+        failed = true
+        push_error(message)
+
+func _initialize() -> void:
+    call_deferred("_run")
+
+func frames(count: int) -> void:
+    for frame in range(count):
+        await physics_frame
+
+func walk(action: StringName, count: int) -> void:
+    Input.action_press(action)
+    await frames(count)
+    Input.action_release(action)
+    await frames(2)
+
+func key(code: Key) -> void:
+    var event := InputEventKey.new()
+    event.physical_keycode = code
+    event.pressed = true
+    Input.parse_input_event(event)
+    await frames(3)
+
+func pulse() -> void:
+    var event := InputEventMouseButton.new()
+    event.button_index = MOUSE_BUTTON_LEFT
+    event.pressed = true
+    Input.parse_input_event(event)
+    await frames(3)
+
+func _run() -> void:
+    var fixture := load("res://main.tscn") as PackedScene
+    if fixture == null:
+        quit(1)
+        return
+    var scene = fixture.instantiate()
+    root.add_child(scene)
+    await frames(8)
+    if scene.yard == null:
+        quit(1)
+        return
+    check(scene.yard.pawn.eyes.is_current(), "First person is the initial camera")
+    var start := Vector3(scene.yard.pawn.position)
+    await key(KEY_V)
+    check(scene.yard.pawn.chase.is_current() and scene.yard.pawn.body_mesh.visible, "V switches to third person")
+    await walk(&"yard_left", 90)
+    await walk(&"yard_forward", 28)
+    check(scene.yard.pawn.position.x < start.x - 6.0 and scene.yard.pawn.is_on_floor(), "Third-person movement uses grounded collision")
+    await key(KEY_E)
+    check(scene.state.yard.route == "Console" and scene.state.yard.integrity == 3, "Side console clears the encounter without pulses")
+    check(scene.state.yard.own_health == 3, "Console route avoids hazard damage")
+
+    await walk(&"yard_right", 90)
+    await walk(&"yard_forward", 115)
+    check(scene.yard.pawn.position.z > -2.0 and scene.yard.pawn.position.z < -1.5, "Closed gate physically blocks the pawn")
+    await key(KEY_E)
+    check(scene.state.yard.gate_open, "Nearby E opens authorized gate")
+    await walk(&"yard_forward", 40)
+    check(scene.yard.pawn.position.z < -4.6, "Pawn crosses the opened gate")
+    await key(KEY_E)
+    check(scene.state.yard.relay_restored, "Physical console route restores the relay")
+
+    var export_path := OS.get_environment("REVOLUTION_YARD_SMOKE_SAVE")
+    var remove_save := export_path.is_empty()
+    if remove_save:
+        export_path = ProjectSettings.globalize_path("user://yard-smoke-%d.db" % OS.get_process_id())
+    var saved: Dictionary = JSON.parse_string(scene.bridge.save_campaign(export_path))
+    check(saved.ok, "Godot saves encounter progress to SQLite")
+    scene.queue_free()
+    await process_frame
+
+    scene = fixture.instantiate()
+    root.add_child(scene)
+    await frames(8)
+    check(scene.yard.pawn.eyes.is_current(), "New session starts in first person")
+    await walk(&"yard_forward", 39)
+    check(scene.yard.pawn.position.z < 4.1, "First-person movement moves the grounded pawn")
+    # Walk into the telegraphed ring and stay for a real physics-driven injury.
+    await frames(180)
+    check(scene.state.yard.own_health == 2, "A grounded contact records injury in Rust")
+    for remaining in [2, 1, 0]:
+        await pulse()
+        check(scene.state.yard.integrity == remaining, "Click sends one in-range pulse to Rust")
+        await frames(41)
+    check(scene.state.yard.route == "Pulse" and not scene.yard.automaton.visible, "Action route stops and hides the automaton")
+    await walk(&"yard_forward", 85)
+    await key(KEY_E)
+    await walk(&"yard_forward", 40)
+    await key(KEY_E)
+    check(scene.state.yard.relay_restored, "Action route restores the same relay")
+    var loaded: Dictionary = JSON.parse_string(scene.bridge.load_campaign(export_path))
+    check(loaded.ok and loaded.value.yard.route == "Console" and loaded.value.yard.relay_restored, "Godot reloads the committed route")
+    scene.queue_free()
+    await process_frame
+    if remove_save:
+        DirAccess.remove_absolute(export_path)
+    if failed:
+        quit(1)
+        return
+    print("M1 passed: first/third person, collision, both encounter routes, injury, and SQLite")
+    quit(0)

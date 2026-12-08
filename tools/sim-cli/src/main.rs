@@ -70,6 +70,9 @@ struct NewWorld {
     days: u64,
     #[arg(long)]
     save: Option<PathBuf>,
+    /// Enable the M1 encounter with a versioned yard layout.
+    #[arg(long)]
+    yard_layout: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -91,7 +94,12 @@ impl View {
 fn create(options: &NewWorld) -> sim_core::Result<World> {
     let text =
         std::fs::read_to_string(&options.scenario).map_err(|e| format!("read scenario: {e}"))?;
-    let mut world = World::new(Scenario::parse(&text)?, options.seed)?;
+    let mut scenario = Scenario::parse(&text)?;
+    if let Some(path) = &options.yard_layout {
+        let layout = std::fs::read_to_string(path).map_err(|e| format!("read yard layout: {e}"))?;
+        scenario = scenario.with_yard(sim_core::YardLayout::parse(&layout)?)?;
+    }
+    let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;
     if let Some(path) = &options.save {
         sim_store::save(path, &world)?;

@@ -59,6 +59,8 @@ pub struct SnapshotView {
     pub reports: Vec<ReportView>,
     pub own_balance: Option<u64>,
     pub opportunity: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub yard: Option<YardView>,
 }
 impl World {
     fn authorize(&self, ctx: ViewContext) -> Result<Option<PersonId>> {
@@ -117,6 +119,14 @@ impl World {
                     confidence: c.confidence,
                 })
                 .collect(),
+            yard: self
+                .yard
+                .as_ref()
+                .zip(self.scenario.yard.as_ref())
+                .filter(|(_, layout)| {
+                    actor.is_none_or(|id| self.people[&id].location == layout.location)
+                })
+                .map(|(yard, layout)| yard.view(layout, actor)),
             own_balance: actor.map(|a| self.people[&a].balance),
             opportunity: self.opportunity.as_ref().map(|o| {
                 match o {
