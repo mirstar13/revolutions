@@ -1,9 +1,12 @@
 //! Single-writer, engine-independent strategic simulation. One tick is one day.
 //! All persisted ordering is explicit. No I/O, wall clock, engine or database lives here.
+mod district;
 mod model;
 mod query;
 mod validation;
 mod yard;
+use district::DistrictState;
+pub use district::{DistrictAction, DistrictLayout, DistrictView, Relief};
 pub use model::*;
 pub use query::*;
 use serde::{Deserialize, Serialize};
@@ -43,6 +46,8 @@ pub struct World {
     initial_money: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     yard: Option<YardState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    district: Option<DistrictState>,
 }
 
 impl Scenario {
@@ -50,6 +55,12 @@ impl Scenario {
         let scenario: Self = toml::from_str(text).map_err(|e| format!("scenario: {e}"))?;
         scenario.validate()?;
         Ok(scenario)
+    }
+
+    pub fn with_district(mut self, district: DistrictLayout) -> Result<Self> {
+        self.district = Some(district);
+        self.validate()?;
+        Ok(self)
     }
 
     pub fn with_yard(mut self, yard: YardLayout) -> Result<Self> {
@@ -100,6 +111,7 @@ impl World {
             consumed: 0,
             initial_stock: checked_sum(scenario.institutions.iter().map(|i| i.stock))?,
             yard: scenario.yard.as_ref().map(YardState::new),
+            district: scenario.district.as_ref().map(|_| DistrictState::default()),
             initial_money: checked_sum(scenario.people.iter().map(|p| p.balance))?,
         };
         world.emit(
@@ -111,6 +123,9 @@ impl World {
             vec![],
             Audience::Public,
         )?;
+        if world.district.is_some() {
+            world.open_clinic_opportunity()?;
+        }
         world.validate()?;
         Ok(world)
     }
@@ -228,7 +243,15 @@ impl World {
         let mut organizations = vec![];
         let mut location = actor.location;
         let mut audience = Audience::Public;
+        let mut causes = vec![];
         let kind = match envelope.command.clone() {
+            Command::District { action, at } => {
+                let outcome = self.apply_district(&actor, action, at)?;
+                location = outcome.location;
+                institutions = outcome.institutions;
+                causes = outcome.causes;
+                outcome.kind
+            }
             Command::Yard { action, at } => {
                 let layout = self
                     .scenario
@@ -331,17 +354,7 @@ impl World {
                     .tick
                     .checked_add(self.scenario.shipment_days)
                     .ok_or("clock overflow")?;
-                // Capacity is the numeric stock bound, including existing reservations in transit.
-                let inbound = checked_sum(
-                    self.shipments
-                        .iter()
-                        .filter(|s| s.destination == destination)
-                        .map(|s| s.amount),
-                )?;
-                dst.stock
-                    .checked_add(inbound)
-                    .and_then(|n| n.checked_add(amount))
-                    .ok_or("destination capacity overflow")?;
+                self.check_stock_capacity(destination, amount)?;
                 self.institutions
                     .get_mut(&source)
                     .ok_or("shipment unavailable")?
@@ -392,15 +405,19 @@ impl World {
                 EventKind::Appointed
             }
         };
+        let delivered = matches!(kind, EventKind::ParcelDelivered { .. });
         let event = self.emit(
             kind,
             people,
             location,
             institutions,
             organizations,
-            vec![],
+            causes,
             audience,
         )?;
+        if delivered {
+            self.resolve_clinic_opportunity(event)?;
+        }
         self.next_command = self
             .next_command
             .checked_add(1)
@@ -611,55 +628,28 @@ impl World {
                 )?;
             }
         }
-        // Phase 6: one opportunity, opened by actual low stock and resolved by an actual arrival.
-        let c = &self.institutions[&clinic];
-        let loc = c.location;
-        if self.opportunity.is_none() && c.stock < self.scenario.service_per_day {
-            let cause = self.emit(
-                EventKind::OpportunityOpened,
-                vec![],
-                loc,
-                vec![clinic],
-                vec![],
-                vec![],
-                Audience::Public,
-            )?;
-            self.opportunity = Some(Opportunity::Open { cause });
-        }
-        if let Some(Opportunity::Open { cause }) = self.opportunity.clone()
-            && self
-                .events
-                .iter()
-                .rev()
-                .take_while(|e| e.tick == self.tick)
-                .any(|e| {
-                    matches!(e.kind, EventKind::ShipmentArrived { .. })
-                        && e.institutions.contains(&clinic)
-                })
-        {
-            let arrival = self
-                .events
-                .iter()
-                .rev()
-                .find(|e| {
-                    matches!(e.kind, EventKind::ShipmentArrived { .. })
-                        && e.institutions.contains(&clinic)
-                })
-                .ok_or("missing arrival")?
-                .id;
-            let resolution = self.emit(
-                EventKind::OpportunityResolved,
-                vec![],
-                loc,
-                vec![clinic],
-                vec![],
-                vec![cause, arrival],
-                Audience::Public,
-            )?;
-            self.opportunity = Some(Opportunity::Resolved { cause, resolution });
+        // A single clinic opportunity links to the first actual arrival.
+        self.open_clinic_opportunity()?;
+        let arrival = self
+            .events
+            .iter()
+            .rev()
+            .take_while(|e| e.tick == self.tick)
+            .find(|e| {
+                matches!(e.kind, EventKind::ShipmentArrived { .. })
+                    && e.institutions.contains(&clinic)
+            })
+            .map(|e| e.id);
+        if let Some(arrival) = arrival {
+            self.resolve_clinic_opportunity(arrival)?;
         }
         // Standing delegated logistics continues after the one-time opportunity is resolved.
-        if self.institutions[&clinic].stock < self.scenario.service_per_day
+        let awaiting_courier = self.scenario.district.as_ref().is_some_and(|layout| {
+            self.tick < layout.courier_day
+                && matches!(self.opportunity, Some(Opportunity::Open { .. }))
+        });
+        if !awaiting_courier
+            && self.institutions[&clinic].stock < self.scenario.service_per_day
             && !self.shipments.iter().any(|s| s.destination == clinic)
         {
             let courier = self.institutions[&factory].officer;
@@ -688,6 +678,56 @@ impl World {
         }
         Ok(())
     }
+    fn open_clinic_opportunity(&mut self) -> Result<()> {
+        let clinic = self.scenario.clinic;
+        let c = &self.institutions[&clinic];
+        if self.opportunity.is_none() && c.stock < self.scenario.service_per_day {
+            let cause = self.emit(
+                EventKind::OpportunityOpened,
+                vec![],
+                c.location,
+                vec![clinic],
+                vec![],
+                vec![],
+                Audience::Public,
+            )?;
+            self.opportunity = Some(Opportunity::Open { cause });
+        }
+        Ok(())
+    }
+
+    fn resolve_clinic_opportunity(&mut self, arrival: EventId) -> Result<()> {
+        if let Some(Opportunity::Open { cause }) = self.opportunity {
+            let clinic = self.scenario.clinic;
+            let resolution = self.emit(
+                EventKind::OpportunityResolved,
+                vec![],
+                self.institutions[&clinic].location,
+                vec![clinic],
+                vec![],
+                vec![cause, arrival],
+                Audience::Public,
+            )?;
+            self.opportunity = Some(Opportunity::Resolved { cause, resolution });
+        }
+        Ok(())
+    }
+
+    fn check_stock_capacity(&self, destination: InstitutionId, amount: u64) -> Result<()> {
+        let inbound = checked_sum(
+            self.shipments
+                .iter()
+                .filter(|s| s.destination == destination)
+                .map(|s| s.amount),
+        )?;
+        self.institutions[&destination]
+            .stock
+            .checked_add(inbound)
+            .and_then(|n| n.checked_add(amount))
+            .ok_or("destination capacity overflow")?;
+        Ok(())
+    }
+
     fn staff(&self, id: InstitutionId) -> Vec<PersonId> {
         self.people
             .values()

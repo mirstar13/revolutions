@@ -10,22 +10,29 @@ var controller_banner: MeshInstance3D
 var support_marker: MeshInstance3D
 const Yard = preload("res://service_yard.gd")
 
+@export var district_enabled := true
+
+const DISTRICT_DAY_SECONDS := 60.0
+var district_elapsed := 0.0
 var yard: Yard
 var journal: PanelContainer
 var observe := false
 var observe_elapsed := 0.0
 
 func _ready() -> void:
+    if OS.get_cmdline_user_args().has("--yard-only"):
+        district_enabled = false
     bridge = ClassDB.instantiate("SimBridge")
     if bridge == null:
         push_error("SimBridge unavailable. Build and register the native extension first.")
         return
-    var response: Dictionary = JSON.parse_string(bridge.initialize(42))
+    var response: Dictionary = JSON.parse_string(bridge.initialize_district(42) if district_enabled else bridge.initialize(42))
     if not response.ok:
         push_error(str(response.error))
         return
     yard = Yard.new()
     yard.model = response.value.yard
+    yard.district_model = response.value.get("district", {})
     add_child(yard)
     yard.action_requested.connect(_yard_action)
     _build_terminal()
@@ -63,14 +70,14 @@ func _build_terminal() -> void:
     column.add_child(title)
     var buttons := HBoxContainer.new()
     column.add_child(buttons)
-    _button(buttons, "Step day", func(): _receive(bridge.advance_days(1)))
+    _button(buttons, "Wait a day" if district_enabled else "Step day", func(): _receive(bridge.advance_days(1)))
     _button(buttons, "30 days", func(): _receive(bridge.advance_days(30)))
     _button(buttons, "Observe / pause", func(): observe = not observe)
     _button(column, "Apply / join Lantern Assembly", func(): _receive(bridge.join_organization(2)))
     var saves := HBoxContainer.new()
     column.add_child(saves)
-    _button(saves, "Save yard", _save)
-    _button(saves, "Load yard", _load)
+    _button(saves, "Save", _save)
+    _button(saves, "Load", _load)
     _button(saves, "Close", func(): _set_journal(false))
     status = Label.new()
     status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -98,9 +105,15 @@ func _receive(encoded: String) -> bool:
         return false
     state = response.value
     status.text = "Day %d · actor: Mira Venn · Observe: %s" % [state.tick, observe]
+    yard.district_model = state.get("district", {})
     yard.update_model(state.yard)
     _refresh_presentation()
     var lines := PackedStringArray()
+    if district_enabled:
+        lines.append("CANAL CLINIC")
+        lines.append(yard.block.objective(state.yard))
+        lines.append("Stock: %d units · %s" % [state.district.clinic_stock, "Serving patients" if state.district.service_ready else "Limited service"])
+        lines.append("")
     lines.append("CHARACTERS / public affiliations")
     for person in state.people:
         lines.append("%d  %s  memberships: %s" % [person.id, person.name, str(person.memberships)])
@@ -133,22 +146,38 @@ func _set_journal(open: bool) -> void:
     if DisplayServer.get_name() != "headless":
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 
+func _save_path() -> String:
+    return ProjectSettings.globalize_path("user://clinic-district.db" if district_enabled else "user://service-yard.db")
+
 func _save() -> void:
-    if _receive(bridge.save_campaign(ProjectSettings.globalize_path("user://service-yard.db"))):
-        status.text = "Yard saved"
+    if _receive(bridge.save_campaign(_save_path())):
+        status.text = "Campaign saved"
 
 func _load() -> void:
-    if _receive(bridge.load_campaign(ProjectSettings.globalize_path("user://service-yard.db"))):
+    if _receive(bridge.load_campaign(_save_path())):
         yard.reset_position()
-        status.text = "Yard loaded · entrance checkpoint"
+        district_elapsed = 0.0
+        status.text = "Campaign loaded · entrance checkpoint"
 
 func _yard_action(action: String, at: Vector3) -> void:
-    if _receive(bridge.yard_action(action, roundi(at.x * 100), roundi(at.z * 100))):
+    var x_cm := roundi(at.x * 100)
+    var z_cm := roundi(at.z * 100)
+    if action in ["AskClinic", "TakeParcel", "DeliverParcel"]:
+        _receive(bridge.district_action(action, x_cm, z_cm))
+        return
+    if _receive(bridge.yard_action(action, x_cm, z_cm)):
         if action == "ReturnToEntrance":
             yard.reset_position()
 
 func _process(delta: float) -> void:
-    if bridge != null and observe and journal.visible:
+    if bridge == null or journal == null:
+        return
+    if district_enabled and not journal.visible and state.tick < 10_000:
+        district_elapsed += delta
+        if district_elapsed >= DISTRICT_DAY_SECONDS:
+            district_elapsed -= DISTRICT_DAY_SECONDS
+            _receive(bridge.advance_days(1))
+    if observe and journal.visible:
         observe_elapsed += delta
         if observe_elapsed >= 1.0:
             observe_elapsed = 0.0

@@ -1,8 +1,8 @@
 //! Trusted local presentation adapter. Commands are bound to character 1, never a caller-selected actor.
 use godot::prelude::*;
 use sim_core::{
-    Command, Controller, Envelope, OrgId, PersonId, Scenario, ViewContext, World, YardLayout,
-    YardPoint,
+    Command, Controller, DistrictLayout, Envelope, OrgId, PersonId, Scenario, ViewContext, World,
+    YardLayout, YardPoint,
 };
 
 struct RevolutionExtension;
@@ -39,7 +39,37 @@ fn yard_layout() -> sim_core::Result<YardLayout> {
     YardLayout::parse(include_str!("../../../scenarios/service_yard.toml"))
 }
 
+fn district_layout() -> sim_core::Result<DistrictLayout> {
+    DistrictLayout::parse(include_str!("../../../scenarios/clinic_district.toml"))
+}
+
+fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
+    let seed = u64::try_from(seed).map_err(|_| "seed must be nonnegative")?;
+    let scenario = Scenario::parse(include_str!("../../../scenarios/industrial_district.toml"))?
+        .with_yard(yard_layout()?)?;
+    let scenario = if district {
+        scenario.with_district(district_layout()?)?
+    } else {
+        scenario
+    };
+    World::new(scenario, seed)
+}
+
 impl SimBridge {
+    fn submit(&mut self, command: Command) -> sim_core::Result<serde_json::Value> {
+        let world = self.world.as_mut().ok_or("simulation not initialized")?;
+        let character = PersonId(1);
+        world.submit(
+            Controller { character },
+            Envelope {
+                id: world.next_command_id(),
+                actor: character,
+                command,
+            },
+        )?;
+        self.view()
+    }
+
     fn view(&self) -> sim_core::Result<serde_json::Value> {
         serde_json::to_value(
             self.world
@@ -56,14 +86,18 @@ impl SimBridge {
     #[func]
     fn initialize(&mut self, seed: i64) -> GString {
         response((|| {
-            let seed = u64::try_from(seed).map_err(|_| "seed must be nonnegative")?;
-            let scenario =
-                Scenario::parse(include_str!("../../../scenarios/industrial_district.toml"))?;
-            let world = World::new(scenario.with_yard(yard_layout()?)?, seed)?;
-            self.world = Some(world);
+            self.world = Some(world_for(seed, false)?);
             self.view()
         })())
     }
+    #[func]
+    fn initialize_district(&mut self, seed: i64) -> GString {
+        response((|| {
+            self.world = Some(world_for(seed, true)?);
+            self.view()
+        })())
+    }
+
     #[func]
     fn snapshot(&self) -> GString {
         response(self.view())
@@ -85,21 +119,22 @@ impl SimBridge {
         response((|| {
             let action = serde_json::from_value(serde_json::Value::String(action.to_string()))
                 .map_err(|error| format!("invalid yard action: {error}"))?;
-            let world = self.world.as_mut().ok_or("simulation not initialized")?;
-            world.submit(
-                Controller {
-                    character: PersonId(1),
-                },
-                Envelope {
-                    id: world.next_command_id(),
-                    actor: PersonId(1),
-                    command: Command::Yard {
-                        action,
-                        at: YardPoint { x: x_cm, z: z_cm },
-                    },
-                },
-            )?;
-            self.view()
+            self.submit(Command::Yard {
+                action,
+                at: YardPoint { x: x_cm, z: z_cm },
+            })
+        })())
+    }
+
+    #[func]
+    fn district_action(&mut self, action: GString, x_cm: i32, z_cm: i32) -> GString {
+        response((|| {
+            let action = serde_json::from_value(serde_json::Value::String(action.to_string()))
+                .map_err(|error| format!("invalid district action: {error}"))?;
+            self.submit(Command::District {
+                action,
+                at: YardPoint { x: x_cm, z: z_cm },
+            })
         })())
     }
 
@@ -125,6 +160,18 @@ impl SimBridge {
             {
                 return Err("save does not use this service-yard layout".into());
             }
+            let prior_district = self
+                .world
+                .as_ref()
+                .map(|world| world.snapshot(ViewContext::Actor(PersonId(1))))
+                .transpose()?
+                .is_some_and(|snapshot| snapshot.district.is_some());
+            let expected = district_layout()?;
+            if !matches!(&view.district, Some(district) if prior_district && district.layout == expected)
+                && (prior_district || view.district.is_some())
+            {
+                return Err("save does not match the current district mode".into());
+            }
             let value = serde_json::to_value(view).map_err(|error| error.to_string())?;
             self.world = Some(world);
             Ok(value)
@@ -136,18 +183,7 @@ impl SimBridge {
         response((|| {
             let organization =
                 OrgId(u32::try_from(organization).map_err(|_| "invalid organization")?);
-            let world = self.world.as_mut().ok_or("simulation not initialized")?;
-            world.submit(
-                Controller {
-                    character: PersonId(1),
-                },
-                Envelope {
-                    id: world.next_command_id(),
-                    actor: PersonId(1),
-                    command: Command::Join { organization },
-                },
-            )?;
-            self.view()
+            self.submit(Command::Join { organization })
         })())
     }
 }

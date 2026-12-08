@@ -41,3 +41,7 @@ Record release build, CPU/RAM, seed, scenario size, ticks, elapsed time, events 
 ## M1 service yard
 
 `crates/sim-core/tests/yard.rs` checks both route transitions, invalid range/site/state, blocked bypass, condition, aid and recovery, scope of injury history, snapshot validation and replay. `frontends/godot/yard_smoke.gd` drives both cameras and movement, checks the gate collider before and after interaction, completes both routes with scene inputs, observes a physics contact and round-trips SQLite. Set `REVOLUTION_YARD_SMOKE_SAVE` to an absolute path to retain the Godot-generated save, then run `cargo run --locked -p sim-cli -- replay --save <path>` to verify it through the headless core.
+
+## M2 clinic district
+
+`crates/sim-core/tests/district.rs` checks matching player consequences across both encounter routes, stock conservation, restrictions on remote, bypass and duplicate interactions, autonomous relief, an outstanding parcel delivered after the courier, and replay after a mid-carry snapshot. `frontends/godot/district_smoke.gd` walks through the street, brief, gate, pickup and return using real input. It exercises both routes, checks the intake sign, advances the live district scheduler without interacting, and saves and reloads a Godot campaign. Set `REVOLUTION_DISTRICT_SMOKE_SAVE` to an absolute path to retain that SQLite save for CLI replay.

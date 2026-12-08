@@ -16,11 +16,11 @@ pub struct YardPoint {
 }
 
 impl YardPoint {
-    fn in_bounds(self) -> bool {
+    pub(crate) fn in_bounds(self) -> bool {
         (-1000..=1000).contains(&self.x) && (-750..=800).contains(&self.z)
     }
 
-    fn near(self, target: Self, radius: i64) -> bool {
+    pub(crate) fn near(self, target: Self, radius: i64) -> bool {
         let dx = i64::from(self.x) - i64::from(target.x);
         let dz = i64::from(self.z) - i64::from(target.z);
         dx.abs() <= radius && dz.abs() <= radius && dx * dx + dz * dz <= radius * radius
@@ -144,7 +144,11 @@ impl YardState {
         Ok(())
     }
 
-    fn health(&self, actor: PersonId) -> u8 {
+    pub(crate) fn relay_restored(&self) -> bool {
+        self.relay_restored
+    }
+
+    pub(crate) fn health(&self, actor: PersonId) -> u8 {
         self.health.get(&actor).copied().unwrap_or(FULL_HEALTH)
     }
 

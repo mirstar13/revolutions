@@ -1,3 +1,4 @@
+use crate::district::{DistrictAction, DistrictLayout};
 use crate::yard::{YardAction, YardLayout, YardPoint};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -82,6 +83,8 @@ pub struct Scenario {
     pub institutions: Vec<Institution>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub yard: Option<YardLayout>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub district: Option<DistrictLayout>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.
@@ -91,6 +94,10 @@ pub struct Controller {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    District {
+        action: DistrictAction,
+        at: YardPoint,
+    },
     Yard {
         action: YardAction,
         at: YardPoint,
@@ -146,6 +153,13 @@ pub enum Entity {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
+    ClinicBriefing,
+    ParcelCollected {
+        units: u64,
+    },
+    ParcelDelivered {
+        units: u64,
+    },
     YardInteraction {
         action: YardAction,
     },

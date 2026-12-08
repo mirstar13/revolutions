@@ -1,8 +1,9 @@
-; M0 native integration spike, not an action game.
+; Velin district and service yard.
 config_version=5
 
 [application]
 config/name="Revolution — Velin observer"
+config/description="Velin district and service yard"
 run/main_scene="res://main.tscn"
 
 [display]

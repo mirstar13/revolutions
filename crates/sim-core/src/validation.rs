@@ -76,6 +76,9 @@ impl Scenario {
         if let Some(yard) = &self.yard {
             yard.validate(self)?;
         }
+        if let Some(district) = &self.district {
+            district.validate(self)?;
+        }
         checked_sum(self.people.iter().map(|p| p.balance))?;
         checked_sum(self.institutions.iter().map(|i| i.stock))?;
         Ok(())
@@ -205,7 +208,12 @@ impl World {
                 .values()
                 .map(|i| i.stock)
                 .chain(self.shipments.iter().map(|s| s.amount))
-                .chain([self.consumed]),
+                .chain([
+                    self.consumed,
+                    self.district
+                        .as_ref()
+                        .map_or(0, DistrictState::carried_stock),
+                ]),
         )?;
         if self.initial_stock.checked_add(self.produced) != Some(stock) {
             return Err("resource conservation violated".into());
@@ -315,6 +323,11 @@ impl World {
                 return Err("invalid opportunity resolution".into());
             }
             _ => {}
+        }
+        match (&self.scenario.district, &self.district) {
+            (Some(layout), Some(district)) => district.validate(self, layout)?,
+            (None, None) => {}
+            _ => return Err("district snapshot does not match scenario".into()),
         }
         Ok(())
     }

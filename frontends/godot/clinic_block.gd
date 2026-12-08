@@ -1,0 +1,74 @@
+extends Node3D
+## Street geometry and clinic presentation shared by both encounter routes.
+
+var model: Dictionary
+var status_sign: Label3D
+var status_light: MeshInstance3D
+var crate_mesh: MeshInstance3D
+var intake: Vector3
+var loading_bay: Vector3
+
+func build(yard: Node3D, snapshot: Dictionary) -> void:
+    model = snapshot
+    intake = _point(model.layout.intake)
+    loading_bay = _point(model.layout.loading_bay)
+    yard._box(self, Vector3(0, -0.25, 21.3), Vector3(35.0, 0.5, 26.4), "#555b58", true)
+    yard._box(self, Vector3(0, 0.006, 17.0), Vector3(34.6, 0.012, 5.3), "#3c4849")
+    yard._box(self, Vector3(0, 0.014, 11.6), Vector3(2.4, 0.028, 8.0), "#766f5b")
+    for x in [-17.2, 17.2]:
+        yard._box(self, Vector3(x, 1.65, 21.2), Vector3(0.45, 3.3, 26.4), "#54615c", true)
+    yard._box(self, Vector3(0, 1.8, 34.2), Vector3(34.6, 3.6, 0.44), "#596564", true)
+    for x in [-13.0, 13.0]:
+        yard._box(self, Vector3(x, 2.8, 24), Vector3(6, 5.6, 7.6), "#777a6e", true)
+        yard._box(self, Vector3(x, 3.45, 20.15), Vector3(4.5, 0.72, 0.12), "#b0a380")
+        yard._box(self, Vector3(x, 0.6, 13), Vector3(3.2, 1.2, 0.85), "#53655c", true)
+    yard._box(self, intake + Vector3(0, 2.05, 4.4), Vector3(9.2, 4.1, 6), "#7b867d", true)
+    yard._box(self, intake + Vector3(0, 2.6, 0.6), Vector3(5.8, 0.22, 3.0), "#718b7f")
+    yard._box(self, intake + Vector3(0, 0.45, 0.25), Vector3(2.2, 0.9, 0.5), "#51625d", true)
+    status_light = yard._box(self, intake + Vector3(0, 1.65, 0.35), Vector3(1.05, 0.33, 0.19), "#dfac68")
+    yard._sign("CANAL CLINIC", intake + Vector3(0, 3.28, 0.3))
+    status_sign = yard._sign("", intake + Vector3(0, 2.25, 0.27))
+    yard._sign("SERVICE YARD", Vector3(0, 3.0, 8.24))
+    yard._sign("WORKSHOP LOADING BAY", loading_bay + Vector3.UP * 1.85)
+    yard._box(self, loading_bay + Vector3.UP * 0.17, Vector3(1.35, 0.34, 1.04), "#666056")
+    crate_mesh = yard._box(self, loading_bay + Vector3.UP * 0.63, Vector3(0.9, 0.58, 0.65), "#d3b179")
+    update_model(model)
+
+func _point(point: Dictionary) -> Vector3:
+    return Vector3(point.x * 0.01, 0.0, point.z * 0.01)
+
+func update_model(snapshot: Dictionary) -> void:
+    model = snapshot
+    var material := status_light.material_override as StandardMaterial3D
+    material.albedo_color = Color("#82dcb1") if model.service_ready else Color("#dcaa65")
+    material.emission_enabled = true
+    material.emission = material.albedo_color * 0.45
+    status_sign.text = "INTAKE OPEN · %d UNITS" % model.clinic_stock if model.service_ready else "LIMITED SERVICE · SUPPLY SHORTAGE"
+    crate_mesh.visible = model.parcel_available
+
+func contact(yard: Node3D) -> String:
+    if yard._near(intake, model.use_cm * 0.01) and yard._visible_target(intake):
+        if model.carrying > 0:
+            return "DeliverParcel"
+        if model.relief == null and not model.briefed:
+            return "AskClinic"
+    if model.briefed and model.parcel_available and yard._near(loading_bay, model.use_cm * 0.01) and yard._visible_target(loading_bay):
+        return "TakeParcel"
+    return ""
+
+func objective(yard_model: Dictionary) -> String:
+    if model.carrying > 0:
+        return "Bring the parcel to Canal Clinic."
+    if model.relief == "HandDelivery":
+        return "You resupplied Canal Clinic."
+    if model.relief == "Courier":
+        return "The district courier resupplied Canal Clinic."
+    if not model.briefed:
+        return "Leave the yard and speak to Canal Clinic."
+    if model.parcel_available:
+        return "Collect the parcel at the workshop loading bay."
+    if yard_model.route == null:
+        return "Clear the automaton or use the side console."
+    if not yard_model.gate_open:
+        return "Open the service gate."
+    return "Restore the relay to release clinic supplies."

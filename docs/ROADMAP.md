@@ -28,10 +28,16 @@ No production graphics, realistic vehicles, full economy, full charters, tactica
 
 At each gate: inspect current repo, define measurable outcomes, implement a complete feature, verify invariants and run tests, document behavior/limitations, review results before expanding. Pin toolchains and preserve compatibility manifests. Use CLI fast-forward and deterministic seeds for balancing; later run Monte Carlo batches with fixed seed lists, measure failure distributions rather than asserting every scenario reaches the same victory. Maintain performance regressions and scenario fixtures. No estimates of delivery duration until workloads and assets are known.
 
-## Current implementation — M0, 2026-12-08
+## M0 foundation
 
-M0 core, SQLite persistence, CLI/prehistory/replay and Linux Godot native integration are implemented. The acceptance evidence and remaining limits are in [M0_STATUS.md](M0_STATUS.md). The Godot gate is validated headlessly through the actual native library, a command round-trip and material changes; interactive feel and GPU performance are not established. No M1 behavior has been implemented. M1 remains a separate assignment: first/third-person movement, physical interaction, persistent actor consequences and a fictional action encounter with a noncombat alternative.
+M0 core, SQLite persistence, CLI/prehistory/replay and Linux Godot native integration are implemented. The acceptance evidence and remaining limits are in [M0_STATUS.md](M0_STATUS.md). The Godot gate is validated headlessly through the actual native library, a command round-trip and material changes; interactive feel and GPU performance are not established.
 
-## Current implementation — M1
+## M1 physical sandbox
 
-The service yard supports first and third person traversal, collision, local stations, a warning-based automaton encounter, a side-console alternative and one persistent shared objective. Linux headless tests drive both routes with Godot inputs and replay a Godot-generated SQLite save through the Rust CLI. M2 expands the district content and integrated gameplay described above.
+The service yard supports first and third person traversal, collision, local stations, a warning-based automaton encounter, a side-console alternative and one persistent shared objective. Linux headless tests drive both routes with Godot inputs and replay a Godot-generated SQLite save through the Rust CLI. The project owner also verified the service yard on Godot for Windows.
+
+## M2 first playable district loop
+
+Velin now has a walkable block connecting the service yard and Canal Clinic. Players can brief at the clinic, use either existing encounter route, pick up a conserved parcel at the workshop loading bay, and physically return it to the clinic. The autonomous workshop courier can resolve the shortage without player intervention. Clinic service and its intake sign follow actual stock. SQLite retains the parcel, route, delivery credit and clinic state.
+
+This playtest still uses the original 12 residents, two institutions and three organizations. The wider district, population expansion and other play loops remain part of M2.

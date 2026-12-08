@@ -73,6 +73,9 @@ struct NewWorld {
     /// Enable the M1 encounter with a versioned yard layout.
     #[arg(long)]
     yard_layout: Option<PathBuf>,
+    /// Enable the M2 clinic loop using this district layout and a yard layout.
+    #[arg(long, requires = "yard_layout")]
+    district_layout: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -98,6 +101,11 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
     if let Some(path) = &options.yard_layout {
         let layout = std::fs::read_to_string(path).map_err(|e| format!("read yard layout: {e}"))?;
         scenario = scenario.with_yard(sim_core::YardLayout::parse(&layout)?)?;
+    }
+    if let Some(path) = &options.district_layout {
+        let layout =
+            std::fs::read_to_string(path).map_err(|e| format!("read district layout: {e}"))?;
+        scenario = scenario.with_district(sim_core::DistrictLayout::parse(&layout)?)?;
     }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;

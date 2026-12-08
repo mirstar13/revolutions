@@ -15,6 +15,7 @@ func _run() -> void:
     var packed := load("res://main.tscn") as PackedScene
     require(packed != null, "Main scene did not load")
     var scene = packed.instantiate()
+    scene.district_enabled = false
     root.add_child(scene)
     await process_frame
     require(scene.bridge != null, "Native class missing")

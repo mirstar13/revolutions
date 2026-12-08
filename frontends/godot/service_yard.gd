@@ -2,6 +2,7 @@ extends Node3D
 ## Static collisions, encounter timing, prompts and native command dispatch.
 
 const Pawn = preload("res://yard_pawn.gd")
+const ClinicBlock = preload("res://clinic_block.gd")
 const CYCLE := 3.1
 const WARNING := 0.85
 
@@ -9,6 +10,8 @@ signal action_requested(action: String, at: Vector3)
 
 var pawn: Pawn
 var model: Dictionary
+var district_model: Dictionary
+var block: ClinicBlock
 var targets: Dictionary
 var gate: StaticBody3D
 var automaton: MeshInstance3D
@@ -37,8 +40,15 @@ func _ready() -> void:
     _box(self, Vector3(0, -0.25, 0.25), Vector3(20.8, 0.5, 16.3), "#3a4143", true)
     for x in [-10.2, 10.2]:
         _box(self, Vector3(x, 1.8, 0.25), Vector3(0.45, 3.6, 16.3), "#495052", true)
-    for z in [-7.8, 8.25]:
-        _box(self, Vector3(0, 1.8, z), Vector3(20.8, 3.6, 0.45), "#495052", true)
+    _box(self, Vector3(0, 1.8, -7.8), Vector3(20.8, 3.6, 0.45), "#495052", true)
+    if district_model.is_empty():
+        _box(self, Vector3(0, 1.8, 8.25), Vector3(20.8, 3.6, 0.45), "#495052", true)
+    else:
+        for side in [-1, 1]:
+            _box(self, Vector3(side * 6.4, 1.8, 8.25), Vector3(8.0, 3.6, 0.45), "#495052", true)
+        block = ClinicBlock.new()
+        add_child(block)
+        block.build(self, district_model)
     var gate_pos := _position("gate")
     for side in [-1, 1]:
         var width := 10.2 - (1.3 + gate_pos.x * float(side))
@@ -123,13 +133,14 @@ func _station(text: String, at: Vector3, color: String) -> MeshInstance3D:
     _sign(text, at + Vector3.UP * 1.48)
     return lamp
 
-func _sign(text: String, at: Vector3) -> void:
+func _sign(text: String, at: Vector3) -> Label3D:
     var label := Label3D.new()
     label.text = text
     label.position = at
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.outline_size = 8
     add_child(label)
+    return label
 
 func _build_hud() -> void:
     var canvas := CanvasLayer.new()
@@ -181,8 +192,11 @@ func update_model(snapshot: Dictionary) -> void:
         objective = "Open the service gate." if not model.gate_open else "Reach and restore the relay."
     if model.relay_restored:
         objective = "Service restored · %s route" % model.route
+    if block != null:
+        block.update_model(district_model)
+        objective = block.objective(model)
     var automaton_status := "Automaton offline" if offline else "Automaton integrity %d / %d" % [model.integrity, model.layout.integrity]
-    hud.text = "VELIN SERVICE YARD\nCondition %d / %d  ·  %s\n%s" % [model.own_health, model.max_health, automaton_status, objective]
+    hud.text = ("VELIN DISTRICT" if block != null else "VELIN SERVICE YARD") + "\nCondition %d / %d  ·  %s\n%s" % [model.own_health, model.max_health, automaton_status, objective]
 
 func set_paused(value: bool) -> void:
     paused = value
@@ -215,6 +229,10 @@ func _can_pulse() -> bool:
 func _interaction() -> String:
     if model.own_health == 0:
         return "ReturnToEntrance"
+    if block != null:
+        var district_contact := block.contact(self)
+        if not district_contact.is_empty():
+            return district_contact
     for action in ["ConsoleShutdown", "UseAid", "OpenGate", "RestoreRelay"]:
         if action == "ConsoleShutdown" and model.route != null:
             continue
@@ -236,6 +254,9 @@ func _physics_process(delta: float) -> void:
     var can_pulse: bool = _can_pulse() and model.own_health > 0
     var hint: String = {
         "ReturnToEntrance": "E  Return to entrance",
+        "AskClinic": "E  Ask about the shortage",
+        "TakeParcel": "E  Collect clinic supplies",
+        "DeliverParcel": "E  Hand supplies to the clinic",
         "ConsoleShutdown": "E  Shut down automaton",
         "OpenGate": "E  Open gate" if model.route != null else "Gate locked · stop the automaton",
         "RestoreRelay": "E  Restore relay",

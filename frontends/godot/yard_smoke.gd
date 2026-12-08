@@ -40,6 +40,7 @@ func _run() -> void:
         quit(1)
         return
     var scene = fixture.instantiate()
+    scene.district_enabled = false
     root.add_child(scene)
     await frames(8)
     if scene.yard == null:
@@ -76,6 +77,7 @@ func _run() -> void:
     await process_frame
 
     scene = fixture.instantiate()
+    scene.district_enabled = false
     root.add_child(scene)
     await frames(8)
     check(scene.yard.pawn.eyes.is_current(), "New session starts in first person")
