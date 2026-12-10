@@ -79,7 +79,7 @@ func update_model(snapshot: Dictionary, member_ids: Array, orgs: Array) -> void:
     organizations = orgs
     memberships = member_ids
     screen.text = "STEWARD  %s\nRESERVE  %d UNITS\n%s" % [model.steward_name, model.treasury_stock, STATUS[model.status]]
-    var controller := FactionAppearance.find(organizations, int(model.controller))
+    var controller := FactionAppearance.find(organizations, int(model.get("controller", 0)))
     control_sign.text = "CANAL CIVIC PLAZA\nControl: %s · Civic support: %d%%" % [FactionAppearance.caption(controller, model.controller_name), roundi(float(model.support_basis_points) / 100)]
     var circle := FactionAppearance.find(organizations, int(model.circle))
     support_strip.material_override.albedo_color = FactionAppearance.tint(circle)
