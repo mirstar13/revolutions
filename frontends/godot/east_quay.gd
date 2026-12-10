@@ -1,0 +1,95 @@
+extends Node3D
+## The quay presents separate pump and market stocks and the next repair action.
+
+const MODE := {
+    "Offline": "Pump offline",
+    "Full": "Full service",
+    "Standby": "Limited service · standby",
+    "CrewStandby": "Limited service · restored by crew",
+}
+
+var model: Dictionary
+var stations: Dictionary
+var pump_sign: Label3D
+var market_sign: Label3D
+var spares_sign: Label3D
+var signal_a_sign: Label3D
+var signal_b_sign: Label3D
+var water_indicator: MeshInstance3D
+var spare_mesh: MeshInstance3D
+
+func build(yard: Node3D, snapshot: Dictionary) -> void:
+    for key in ["controls", "spares", "signal_a", "signal_b", "market"]:
+        stations[key] = _point(snapshot.layout[key])
+    yard._box(self, Vector3(29.67, -0.25, 49.2), Vector3(25.15, 0.5, 16.25), "#626b64", true)
+    for z in [41.1, 57.3]:
+        yard._box(self, Vector3(29.7, 1.65, z), Vector3(25.1, 3.3, 0.45), "#596763", true)
+    yard._box(self, Vector3(42.15, 1.65, 49.2), Vector3(0.42, 3.3, 16.2), "#586561", true)
+    yard._box(self, Vector3(29.6, 0.012, 47.2), Vector3(24.6, 0.024, 1.5), "#8f8067")
+    yard._box(self, Vector3(39.1, 2.4, 51.2), Vector3(5.5, 4.8, 3.3), "#756c60", true)
+    yard._box(self, Vector3(39.1, 4.95, 51.2), Vector3(5.8, 0.3, 3.6), "#4c655f")
+    yard._box(self, Vector3(32.4, 0.84, 55.8), Vector3(3.2, 1.68, 0.78), "#72715e", true)
+    yard._sign("EAST QUAY", Vector3(19.2, 3.25, 47.15))
+    yard._sign("PUMP HOUSE", Vector3(39.0, 3.5, 49.52))
+    _station(yard, stations.controls, "#46726a")
+    _station(yard, stations.spares, "#918164")
+    _station(yard, stations.signal_a, "#7b695d")
+    _station(yard, stations.signal_b, "#7b695d")
+    yard._box(self, stations.market + Vector3(0, 1.2, 0.28), Vector3(2.6, 2.4, 0.75), "#637c72", true)
+    yard._box(self, stations.market + Vector3(0, 2.75, -0.03), Vector3(4.0, 0.18, 2.1), "#556f66")
+    spare_mesh = yard._box(self, stations.spares + Vector3(0, 1.07, 0.3), Vector3(0.68, 0.4, 0.48), "#d8b27b")
+    water_indicator = yard._box(self, stations.market + Vector3(0, 1.55, -0.15), Vector3(1.45, 0.22, 0.06), "#b99566")
+    pump_sign = yard._sign("", stations.controls + Vector3.UP * 1.98)
+    market_sign = yard._sign("", stations.market + Vector3.UP * 3.32)
+    spares_sign = yard._sign("", stations.spares + Vector3.UP * 1.77)
+    signal_a_sign = yard._sign("", stations.signal_a + Vector3.UP * 1.78)
+    signal_b_sign = yard._sign("", stations.signal_b + Vector3.UP * 1.78)
+    update_model(snapshot)
+
+func _point(point: Dictionary) -> Vector3:
+    return Vector3(point.x * 0.01, 0, point.z * 0.01)
+
+func _station(yard: Node3D, at: Vector3, color: String) -> void:
+    yard._box(self, at + Vector3(0, 0.43, 0.31), Vector3(1.16, 0.86, 0.56), color, true)
+    yard._box(self, at + Vector3(0, 0.88, 0.30), Vector3(1.28, 0.11, 0.69), "#b0a380")
+
+func update_model(snapshot: Dictionary) -> void:
+    model = snapshot
+    pump_sign.text = "PUMP CONTROLS\n" + MODE[model.mode]
+    market_sign.text = "MARKET CISTERN\nDaily water %d / %d · Stock %d\nLocal welfare %d / 100" % [model.last_served, model.layout.market_demand, model.market_stock, model.welfare]
+    var spare_status := "CARTRIDGE READY" if model.spare_available else "CARTRIDGE CHECKED OUT"
+    if model.mode == "Full":
+        spare_status = "CARTRIDGE INSTALLED"
+    spares_sign.text = "SPARE DEPOT\n" + spare_status
+    signal_a_sign.text = "STANDBY SIGNAL A\n" + ("READY" if model.signal_a else "OFF")
+    signal_b_sign.text = "STANDBY SIGNAL B\n" + ("READY" if model.signal_b else "OFF")
+    spare_mesh.visible = model.spare_available
+    var material := water_indicator.material_override as StandardMaterial3D
+    material.albedo_color = Color("#84cbb0") if model.last_served >= model.layout.market_demand else Color("#bc9a67")
+    water_indicator.scale.x = 0.2 + 0.8 * float(model.last_served) / float(model.layout.market_demand)
+
+func _at(yard: Node3D, station: String) -> bool:
+    return yard._near(stations[station], model.use_cm * 0.01) and yard._visible_target(stations[station])
+
+func contact(yard: Node3D) -> String:
+    if _at(yard, "spares"):
+        if model.spare_available:
+            return "TakeSpare"
+        if model.carrying_spare:
+            return "ReturnSpare"
+    if _at(yard, "controls"):
+        if model.carrying_spare:
+            return "InstallSpare"
+        if model.mode == "Offline" and model.signal_a and model.signal_b:
+            return "StartStandby"
+    if model.mode == "Offline":
+        if not model.signal_a and _at(yard, "signal_a"):
+            return "SetSignalA"
+        if not model.signal_b and _at(yard, "signal_b"):
+            return "SetSignalB"
+    return ""
+
+func hint(yard: Node3D) -> String:
+    if model.mode == "Offline" and _at(yard, "controls") and contact(yard).is_empty():
+        return "Install the spare cartridge or prepare both standby signals."
+    return ""

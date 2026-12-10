@@ -7,6 +7,7 @@ mod model;
 mod neighborhood;
 mod query;
 mod validation;
+mod waterfront;
 mod workshop;
 mod yard;
 pub use civic::{AffiliationDesk, CivicAction, CivicContent, CivicLayout, CivicStatus, CivicView};
@@ -22,6 +23,8 @@ pub use query::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
+use waterfront::WaterfrontState;
+pub use waterfront::{PumpMode, QuayAction, WaterfrontContent, WaterfrontLayout, WaterfrontView};
 use workshop::WorkshopState;
 pub use workshop::{WorkshopAction, WorkshopLayout, WorkshopStatus, WorkshopView};
 use yard::YardState;
@@ -64,6 +67,8 @@ pub struct World {
     workshop: Option<WorkshopState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     companion: Option<CompanionState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    waterfront: Option<WaterfrontState>,
 }
 
 struct LocalOutcome {
@@ -78,6 +83,30 @@ impl Scenario {
         let scenario: Self = toml::from_str(text).map_err(|e| format!("scenario: {e}"))?;
         scenario.validate()?;
         Ok(scenario)
+    }
+
+    pub fn with_waterfront(mut self, content: WaterfrontContent) -> Result<Self> {
+        if self.waterfront.is_some() {
+            return Err("waterfront already configured".into());
+        }
+        for institution in [&content.pump_house, &content.market_cistern] {
+            let officer = self
+                .people
+                .iter_mut()
+                .find(|p| p.id == institution.officer)
+                .ok_or("waterfront officer unavailable")?;
+            if officer.employment.is_some() {
+                return Err("waterfront officer already employed".into());
+            }
+            officer.employment = Some(institution.id);
+            officer.location = content.quay.id;
+        }
+        self.waterfront = Some(content.layout);
+        self.locations.push(content.quay);
+        self.institutions
+            .extend([content.pump_house, content.market_cistern]);
+        self.validate()?;
+        Ok(self)
     }
 
     pub fn with_civic(mut self, content: CivicContent) -> Result<Self> {
@@ -175,7 +204,17 @@ impl World {
             accepted: vec![],
             produced: 0,
             consumed: 0,
-            initial_stock: checked_sum(scenario.institutions.iter().map(|i| i.stock))?,
+            initial_stock: checked_sum(
+                scenario
+                    .institutions
+                    .iter()
+                    .filter(|i| !i.kind.stores_water())
+                    .map(|i| i.stock),
+            )?,
+            waterfront: scenario
+                .waterfront
+                .as_ref()
+                .map(|_| WaterfrontState::default()),
             yard: scenario.yard.as_ref().map(YardState::new),
             district: scenario.district.as_ref().map(|_| DistrictState::default()),
             workshop: scenario.workshop.as_ref().map(WorkshopState::new),
@@ -323,6 +362,13 @@ impl World {
         let mut audience = Audience::Public;
         let mut causes = vec![];
         let kind = match envelope.command.clone() {
+            Command::Quay { action, at } => {
+                let outcome = self.apply_quay(&actor, action, at)?;
+                location = outcome.location;
+                institutions = outcome.institutions;
+                causes = outcome.causes;
+                outcome.kind
+            }
             Command::Civic { action, at } => {
                 let outcome =
                     self.apply_civic(&actor, action, at, &mut people, &mut organizations)?;
@@ -427,6 +473,8 @@ impl World {
                     .get(&destination)
                     .ok_or("shipment unavailable")?;
                 if src.kind == InstitutionKind::CivicOffice
+                    || src.kind.stores_water()
+                    || dst.kind.stores_water()
                     || source == destination
                     || amount == 0
                     || src.officer != actor.id
@@ -646,6 +694,7 @@ impl World {
                 )?;
             }
         }
+        self.waterfront_day()?;
         // Phase 3: deterministic NPC decisions, stable ID order, using the command gateway.
         if self.tick.is_multiple_of(self.scenario.membership_period) {
             let people: Vec<_> = self

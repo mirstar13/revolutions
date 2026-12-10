@@ -3,6 +3,7 @@ use crate::yard::{YardAction, YardLayout, YardPoint};
 use crate::{CivicAction, CivicLayout};
 use crate::{CompanionAction, CompanionLayout};
 use crate::{NeighborhoodLayout, WorkshopAction, WorkshopLayout};
+use crate::{QuayAction, WaterfrontLayout};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -49,9 +50,16 @@ pub struct Location {
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum InstitutionKind {
+    PumpHouse,
+    MarketCistern,
     CivicOffice,
     Clinic,
     Factory,
+}
+impl InstitutionKind {
+    pub(crate) fn stores_water(self) -> bool {
+        matches!(self, Self::PumpHouse | Self::MarketCistern)
+    }
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -99,6 +107,8 @@ pub struct Scenario {
     pub companion: Option<CompanionLayout>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub civic: Option<CivicLayout>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waterfront: Option<WaterfrontLayout>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.
@@ -108,6 +118,10 @@ pub struct Controller {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    Quay {
+        action: QuayAction,
+        at: YardPoint,
+    },
     Civic {
         action: CivicAction,
         at: YardPoint,
@@ -180,6 +194,16 @@ pub enum Entity {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
+    QuayInteraction {
+        action: QuayAction,
+    },
+    QuayCrewStarted,
+    QuayWaterDay {
+        pumped: u64,
+        piped: u64,
+        served: u64,
+        welfare_after: u8,
+    },
     CivicStewardship {
         before: PersonId,
         after: PersonId,

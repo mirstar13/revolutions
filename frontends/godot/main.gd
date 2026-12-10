@@ -114,6 +114,7 @@ func _receive(encoded: String) -> bool:
         yard.block.update_neighborhood(state.get("neighborhood", {}))
         yard.block.update_workshop(yard, state.get("workshop", {}))
         yard.block.update_civic(yard, state.get("civic", {}), state.organizations, state.people[0].memberships)
+        yard.block.update_waterfront(yard, state.get("waterfront", {}))
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
     var lines := PackedStringArray()
@@ -121,6 +122,16 @@ func _receive(encoded: String) -> bool:
         lines.append("CANAL CLINIC")
         lines.append(yard.block.objective(state.yard, state.get("companion", {})))
         lines.append("Stock: %d units · %s" % [state.district.clinic_stock, "Serving patients" if state.district.service_ready else "Limited service"])
+        lines.append("")
+    if state.has("waterfront"):
+        var water: Dictionary = state.waterfront
+        lines.append("EAST QUAY")
+        lines.append("Follow the east exit from Civic Plaza to the pump house and market cistern.")
+        lines.append("%s · Water served %d/%d · Market stock %d" % [
+            yard.block.quay.MODE[water.mode], water.last_served, water.layout.market_demand, water.market_stock,
+        ])
+        if water.carrying_spare:
+            lines.append("You have the spare cartridge. Bring it to the pump controls.")
         lines.append("")
     if state.has("civic"):
         lines.append("CANAL CIVIC PLAZA")
@@ -208,6 +219,13 @@ func _load() -> void:
 func _yard_action(action: String, at: Vector3) -> void:
     var x_cm := roundi(at.x * 100)
     var z_cm := roundi(at.z * 100)
+    if action in ["TakeSpare", "ReturnSpare", "InstallSpare", "SetSignalA", "SetSignalB", "StartStandby"]:
+        if _receive(bridge.quay_action(action, x_cm, z_cm)):
+            if action == "InstallSpare":
+                yard.flash_notice("Pump restored to full service")
+            elif action == "StartStandby":
+                yard.flash_notice("Standby water service online")
+        return
     if action in ["Civic", "ReturnStewardship"]:
         var civic_action: Variant = yard.block.plaza.action(yard) if action == "Civic" else action
         if civic_action == null:

@@ -88,6 +88,9 @@ struct NewWorld {
     /// Expand the district with a civic plaza and an authorized reserve.
     #[arg(long, requires_all = ["district_layout", "neighborhood"])]
     civic_plaza: Option<PathBuf>,
+    /// Enable East Quay and its water institutions.
+    #[arg(long, requires = "civic_plaza")]
+    waterfront: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -137,6 +140,10 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
         let content =
             std::fs::read_to_string(path).map_err(|e| format!("read civic plaza: {e}"))?;
         scenario = scenario.with_civic(sim_core::CivicContent::parse(&content)?)?;
+    }
+    if let Some(path) = &options.waterfront {
+        let content = std::fs::read_to_string(path).map_err(|e| format!("read waterfront: {e}"))?;
+        scenario = scenario.with_waterfront(sim_core::WaterfrontContent::parse(&content)?)?;
     }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;

@@ -88,7 +88,13 @@ pub struct CompanionView {
     pub intake_cm: i64,
 }
 
-fn inside_district(point: YardPoint, plaza: bool) -> bool {
+fn inside_district(point: YardPoint, plaza: bool, quay: bool) -> bool {
+    if quay
+        && (crate::waterfront::inside_quay(point)
+            || (1681..=1749).contains(&point.x) && (4300..=5450).contains(&point.z))
+    {
+        return true;
+    }
     let width = if point.z < 825 { 1000 } else { 1680 };
     let far_edge = if plaza { 5750 } else { 3380 };
     (-width..=width).contains(&point.x) && (-750..=far_edge).contains(&point.z)
@@ -135,7 +141,11 @@ impl CompanionState {
                 };
                 if *resident != layout.resident
                     || *leader == *resident
-                    || !inside_district(at, world.scenario.civic.is_some())
+                    || !inside_district(
+                        at,
+                        world.scenario.civic.is_some(),
+                        world.scenario.waterfront.is_some(),
+                    )
                 {
                     return Err("invalid companion history".into());
                 }
@@ -218,8 +228,16 @@ impl World {
             || actor.location != companion.location
             || yard.health(actor.id) == 0
             || yard.health(resident) == 0
-            || !inside_district(at, self.scenario.civic.is_some())
-            || !inside_district(peer, self.scenario.civic.is_some())
+            || !inside_district(
+                at,
+                self.scenario.civic.is_some(),
+                self.scenario.waterfront.is_some(),
+            )
+            || !inside_district(
+                peer,
+                self.scenario.civic.is_some(),
+                self.scenario.waterfront.is_some(),
+            )
             || !at.near(
                 peer,
                 if action == CompanionAction::DeliverTogether {

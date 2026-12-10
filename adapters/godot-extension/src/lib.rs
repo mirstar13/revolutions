@@ -2,8 +2,8 @@
 use godot::prelude::*;
 use sim_core::{
     CivicContent, Command, CompanionLayout, Controller, DistrictLayout, Envelope,
-    NeighborhoodContent, OrgId, PersonId, Scenario, ViewContext, WorkshopLayout, World, YardLayout,
-    YardPoint,
+    NeighborhoodContent, OrgId, PersonId, Scenario, ViewContext, WaterfrontContent, WorkshopLayout,
+    World, YardLayout, YardPoint,
 };
 
 struct RevolutionExtension;
@@ -62,6 +62,9 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
             ))?)?
             .with_civic(CivicContent::parse(include_str!(
                 "../../../scenarios/civic_plaza.toml"
+            ))?)?
+            .with_waterfront(WaterfrontContent::parse(include_str!(
+                "../../../scenarios/east_quay.toml"
             ))?)?
     } else {
         scenario
@@ -193,6 +196,18 @@ impl SimBridge {
             let action = serde_json::from_str(&action_json.to_string())
                 .map_err(|error| format!("invalid civic action: {error}"))?;
             self.submit(Command::Civic {
+                action,
+                at: YardPoint { x: x_cm, z: z_cm },
+            })
+        })())
+    }
+
+    #[func]
+    fn quay_action(&mut self, action: GString, x_cm: i32, z_cm: i32) -> GString {
+        response((|| {
+            let action = serde_json::from_value(serde_json::Value::String(action.to_string()))
+                .map_err(|error| format!("invalid quay action: {error}"))?;
+            self.submit(Command::Quay {
                 action,
                 at: YardPoint { x: x_cm, z: z_cm },
             })

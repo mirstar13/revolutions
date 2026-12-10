@@ -4,6 +4,8 @@ extends Node3D
 const StreetResident = preload("res://street_resident.gd")
 const WorkshopStations = preload("res://workshop_stations.gd")
 const CivicPlaza = preload("res://civic_plaza.gd")
+const EastQuay = preload("res://east_quay.gd")
+var quay: EastQuay
 var plaza: CivicPlaza
 var back_wall := StaticBody3D.new()
 var workshop: WorkshopStations
@@ -115,6 +117,22 @@ func update_civic(yard: Node3D, view: Dictionary, orgs: Array, memberships: Arra
     else:
         plaza.update_model(view, memberships)
 
+func update_waterfront(yard: Node3D, view: Dictionary) -> void:
+    if quay != null and (view.is_empty() or quay.model.layout != view.layout):
+        remove_child(quay)
+        quay.queue_free()
+        quay = null
+    if plaza != null:
+        plaza.set_quay_access(not view.is_empty())
+    if view.is_empty():
+        return
+    if quay == null:
+        quay = EastQuay.new()
+        add_child(quay)
+        quay.build(yard, view)
+    else:
+        quay.update_model(view)
+
 func contact(yard: Node3D) -> String:
     if yard._near(intake, model.use_cm * 0.01) and yard._visible_target(intake):
         if yard.companion_at_intake():
@@ -125,6 +143,10 @@ func contact(yard: Node3D) -> String:
             return "AskClinic"
     if model.briefed and model.parcel_available and yard._near(loading_bay, model.use_cm * 0.01) and yard._visible_target(loading_bay):
         return "TakeParcel"
+    if quay != null:
+        var action := quay.contact(yard)
+        if not action.is_empty():
+            return action
     return workshop.contact(yard) if workshop != null else ""
 
 func objective(yard_model: Dictionary, companion_model: Dictionary = {}) -> String:

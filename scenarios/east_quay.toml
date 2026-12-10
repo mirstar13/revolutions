@@ -1,0 +1,45 @@
+[layout]
+version = 1
+pump_house = 4
+market_cistern = 5
+controls = { x = 3730, z = 4850 }
+spares = { x = 2300, z = 4350 }
+signal_a = { x = 2440, z = 5390 }
+signal_b = { x = 3560, z = 5390 }
+market = { x = 2810, z = 4350 }
+crew_day = 6
+full_rate = 5
+standby_rate = 2
+market_demand = 3
+pipe_rate = 4
+storage = 12
+
+[quay]
+id = 5
+name = "East Quay"
+parent = 1
+controller = 1
+successor = 2
+support = [1900, 3600, 3100, 1400]
+welfare = 45
+condition = 65
+
+[pump_house]
+id = 4
+name = "East Quay Pump House"
+kind = "PumpHouse"
+location = 5
+owner = 3
+operator = 3
+officer = 45
+stock = 0
+
+[market_cistern]
+id = 5
+name = "Quay Market Cistern"
+kind = "MarketCistern"
+location = 5
+owner = 3
+operator = 3
+officer = 57
+stock = 0

@@ -54,4 +54,8 @@ The project owner also verified the clinic companion on Windows.
 
 ## M2 civic plaza and stewardship
 
-A new walkable plaza adds public faction registry desks and the Civic Hall and Reserve as a third institution. Residents can join or leave each of the three organizations independently. A Civic Circle member who has completed a paid shift or helped deliver clinic supplies can request stewardship. Stewards can send real reserve stock to the clinic through the existing courier system and return the office when finished. The plaza displays public support independently of territorial control. More institutions, mission variety, and geographic expansion remain under M2.
+A new walkable plaza adds public faction registry desks and the Civic Hall and Reserve as a third institution. Residents can join or leave each of the three organizations independently. A Civic Circle member who has completed a paid shift or helped deliver clinic supplies can request stewardship. Stewards can send real reserve stock to the clinic through the existing courier system and return the office when finished. The plaza displays public support independently of territorial control. The project owner verified the plaza and its civic route on Windows.
+
+## M2 East Quay and water service
+
+East Quay adds a connected waterfront block and two working institutions, the pump house and Market Cistern. Full repair, player standby and autonomous crew standby produce different daily service outcomes. The market consumes its own water stock and gains welfare when demand is met. There are now five institutions, 100 persistent people and three organizations in a fresh campaign. The current connected map remains smaller than the provisional M2 area goal.

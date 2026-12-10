@@ -23,7 +23,13 @@ impl Scenario {
             return Err("M0 support slots require organizations 1, 2, 3 exactly".into());
         }
         let max_people = if self.neighborhood.is_some() { 128 } else { 30 };
-        let max_sites = if self.civic.is_some() { 4 } else { 3 };
+        let max_sites = if self.waterfront.is_some() {
+            5
+        } else if self.civic.is_some() {
+            4
+        } else {
+            3
+        };
         if !(12..=max_people).contains(&self.people.len())
             || !(2..=max_sites).contains(&self.locations.len())
             || !(2..=max_sites).contains(&self.institutions.len())
@@ -102,13 +108,23 @@ impl Scenario {
         if let Some(civic) = &self.civic {
             civic.validate(self)?;
         }
+        if let Some(waterfront) = &self.waterfront {
+            waterfront.validate(self)?;
+        } else if self.institutions.iter().any(|i| i.kind.stores_water()) {
+            return Err("water inventories require a waterfront".into());
+        }
         checked_sum(
             self.people
                 .iter()
                 .map(|p| p.balance)
                 .chain(self.workshop.iter().map(|layout| layout.opening_payroll)),
         )?;
-        checked_sum(self.institutions.iter().map(|i| i.stock))?;
+        checked_sum(
+            self.institutions
+                .iter()
+                .filter(|i| !i.kind.stores_water())
+                .map(|i| i.stock),
+        )?;
         Ok(())
     }
 }
@@ -232,6 +248,14 @@ impl World {
         {
             return Err("snapshot identity manifest mismatch".into());
         }
+        if self
+            .scenario
+            .institutions
+            .iter()
+            .any(|initial| self.institutions[&initial.id].kind != initial.kind)
+        {
+            return Err("institution inventory kind differs from scenario".into());
+        }
         let opening_money = checked_sum(
             self.scenario.people.iter().map(|p| p.balance).chain(
                 self.scenario
@@ -249,12 +273,21 @@ impl World {
         if self.initial_money != opening_money || self.initial_money != current_money {
             return Err("money conservation violated".into());
         }
-        if self.initial_stock != checked_sum(self.scenario.institutions.iter().map(|i| i.stock))? {
+        if self.initial_stock
+            != checked_sum(
+                self.scenario
+                    .institutions
+                    .iter()
+                    .filter(|i| !i.kind.stores_water())
+                    .map(|i| i.stock),
+            )?
+        {
             return Err("initial inventory mismatch".into());
         }
         let stock = checked_sum(
             self.institutions
                 .values()
+                .filter(|i| !i.kind.stores_water())
                 .map(|i| i.stock)
                 .chain(self.shipments.iter().map(|s| s.amount))
                 .chain([
@@ -372,6 +405,11 @@ impl World {
                 return Err("invalid opportunity resolution".into());
             }
             _ => {}
+        }
+        match (&self.scenario.waterfront, &self.waterfront) {
+            (Some(layout), Some(waterfront)) => waterfront.validate(self, layout)?,
+            (None, None) => {}
+            _ => return Err("waterfront snapshot does not match scenario".into()),
         }
         if let Some(civic) = &self.scenario.civic {
             civic.validate_office(self)?;

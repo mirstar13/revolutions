@@ -61,3 +61,7 @@ Record release build, CPU/RAM, seed, scenario size, ticks, elapsed time, events 
 ## M2 civic plaza
 
 `crates/sim-core/tests/civic.rs` checks the three registries, proximity, eligibility, exclusive stewardship, authority, reserve stock, actual delivery and replay. It also checks that the normal courier still works and that territorial control can change independently of popular support and office ownership. `frontends/godot/civic_smoke.gd` completes a shift, walks around Canal Clinic to the plaza, joins the Civic Circle, requests office, dispatches and reloads a pending shipment, observes reserve relief, returns the office and verifies the public control sign. `REVOLUTION_CIVIC_SMOKE_SAVE` retains the SQLite save for CLI replay. `REVOLUTION_CIVIC_LEGACY_SAVE` tests loading a preceding M2 campaign without the plaza.
+
+## M2 East Quay
+
+`crates/sim-core/tests/waterfront.rs` checks spare custody, geographic validation, both standby signals, full and partial water coverage, capacity, water conservation, autonomous recovery, incompatible shipments, snapshot validation and replay. `frontends/godot/quay_smoke.gd` walks across Civic Plaza, repairs from the physical depot, reloads the carried spare, tests both signals in another campaign and checks the crew recovery and market display. Set `REVOLUTION_QUAY_SMOKE_SAVE` to retain the SQLite save for CLI replay and `REVOLUTION_QUAY_LEGACY_SAVE` to test an earlier civic plaza campaign.

@@ -22,6 +22,8 @@ var screen: Label3D
 var control_sign: Label3D
 var support_strip: MeshInstance3D
 var organization_names: Dictionary
+var east_gate := StaticBody3D.new()
+var quay_sign: Label3D
 
 func build(yard: Node3D, snapshot: Dictionary, orgs: Array, member_ids: Array) -> void:
     for org in orgs:
@@ -29,8 +31,13 @@ func build(yard: Node3D, snapshot: Dictionary, orgs: Array, member_ids: Array) -
     terminal = _point(snapshot.layout.terminal)
 
     yard._box(self, Vector3(0, -0.25, 45.9), Vector3(35, 0.5, 24.0), "#656d65", true)
-    for x in [-17.2, 17.2]:
-        yard._box(self, Vector3(x, 1.65, 45.9), Vector3(0.45, 3.3, 24), "#59645e", true)
+    yard._box(self, Vector3(-17.2, 1.65, 45.9), Vector3(0.45, 3.3, 24), "#59645e", true)
+    yard._box(self, Vector3(17.2, 1.65, 38.45), Vector3(0.45, 3.3, 9.1), "#59645e", true)
+    yard._box(self, Vector3(17.2, 1.65, 56.0), Vector3(0.45, 3.3, 3.8), "#59645e", true)
+    add_child(east_gate)
+    yard._box(east_gate, Vector3(17.2, 1.65, 48.375), Vector3(0.45, 3.3, 10.75), "#59645e", true)
+    quay_sign = _sign("EAST QUAY  →", Vector3(15.7, 2.85, 47.15), 28)
+    quay_sign.hide()
     yard._box(self, Vector3(0, 1.7, 57.65), Vector3(34.5, 3.4, 0.45), "#59645e", true)
     yard._box(self, terminal + Vector3(0, 2.45, 3.52), Vector3(11.9, 4.9, 6), "#746f60", true)
     yard._box(self, terminal + Vector3(0, 3.43, -0.22), Vector3(10.0, 0.32, 2.4), "#555f56")
@@ -109,3 +116,10 @@ func hint(yard: Node3D) -> String:
         if choice.has("Leave"):
             return "E  Leave %s" % organization_names[choice.Leave.organization]
     return ""
+
+func set_quay_access(open: bool) -> void:
+    east_gate.visible = not open
+    quay_sign.visible = open
+    for node in east_gate.get_children():
+        if node is CollisionShape3D:
+            node.set_deferred("disabled", open)

@@ -300,6 +300,12 @@ func _physics_process(delta: float) -> void:
     var can_pulse: bool = _can_pulse() and model.own_health > 0
     var hint: String = {
         "ReturnToEntrance": "E  Return to entrance",
+        "TakeSpare": "E  Collect spare cartridge",
+        "ReturnSpare": "E  Return spare cartridge",
+        "InstallSpare": "E  Install the spare",
+        "SetSignalA": "E  Prepare standby signal A",
+        "SetSignalB": "E  Prepare standby signal B",
+        "StartStandby": "E  Start standby service",
         "Invite": "E  Invite Neri to come along",
         "DeliverTogether": "E  Deliver the parcel together",
         "ClaimShift": "E  Take paid shift",
@@ -330,6 +336,8 @@ func _physics_process(delta: float) -> void:
         var civic_prompt: String = block.plaza.hint(self)
         if not civic_prompt.is_empty():
             hint = civic_prompt
+    if model.own_health > 0 and block != null and block.quay != null and hint.is_empty():
+        hint = block.quay.hint(self)
     notice_time = maxf(0.0, notice_time - delta)
     prompt.text = notice_text if notice_time > 0.0 else hint
     if pending_action == "interact" and action != "":
