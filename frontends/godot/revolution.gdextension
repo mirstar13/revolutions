@@ -6,3 +6,5 @@ reloadable = false
 [libraries]
 linux.debug.x86_64 = "../../target/debug/libgodot_extension.so"
 linux.release.x86_64 = "../../target/release/libgodot_extension.so"
+windows.debug.x86_64 = "../../target/debug/godot_extension.dll"
+windows.release.x86_64 = "../../target/release/godot_extension.dll"

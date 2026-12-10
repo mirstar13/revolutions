@@ -55,6 +55,8 @@ python3 tools/prepare-godot.py
 godot --path frontends/godot
 ```
 
+On 64-bit Windows, use the same commands in PowerShell with a native x86-64 Rust toolchain. If Python is installed via the Windows launcher, use `py -3 tools/prepare-godot.py`. With the default Cargo target directory, Godot loads `target\debug\godot_extension.dll` for the development launch. The extension descriptor also maps the release DLL. OpenGL Compatibility is the project's renderer on both Windows and Linux.
+
 | Input | Action |
 |---|---|
 | WASD, mouse | Move and look |

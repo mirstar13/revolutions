@@ -10,7 +10,10 @@ jobs:
       - run: cargo clippy --locked -p sim-core -p sim-store -p sim-cli --all-targets -- -D warnings
       - run: cargo test --locked -p sim-core -p sim-store -p sim-cli
   native-adapter-build:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100.1 --profile minimal --component clippy
