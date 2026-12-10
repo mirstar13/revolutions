@@ -45,3 +45,7 @@ Record release build, CPU/RAM, seed, scenario size, ticks, elapsed time, events 
 ## M2 clinic district
 
 `crates/sim-core/tests/district.rs` checks matching player consequences across both encounter routes, stock conservation, restrictions on remote, bypass and duplicate interactions, autonomous relief, an outstanding parcel delivered after the courier, and replay after a mid-carry snapshot. `frontends/godot/district_smoke.gd` walks through the street, brief, gate, pickup and return using real input. It exercises both routes, checks the intake sign, advances the live district scheduler without interacting, and saves and reloads a Godot campaign. Set `REVOLUTION_DISTRICT_SMOKE_SAVE` to an absolute path to retain that SQLite save for CLI replay.
+
+## M2 population
+
+`crates/sim-core/tests/neighborhood.rs` checks the 100-person roster, unique identities in the bounded street view, rotating work participation, invalid content, and replay after reload. The district smoke now checks pedestrian motion, node identity across repeated snapshots, and daily rotation. Set `REVOLUTION_DISTRICT_LEGACY_SAVE` to an earlier M2 save with a hand-delivered parcel to also verify that opening it preserves the outcome and clears the expanded street actors. The Linux smoke loaded an actual preceding M2 SQLite save. The 100-person seed 42 CLI run reached 60 days and 949 events, then replayed to the same digest.

@@ -2,12 +2,16 @@
 //! All persisted ordering is explicit. No I/O, wall clock, engine or database lives here.
 mod district;
 mod model;
+mod neighborhood;
 mod query;
 mod validation;
 mod yard;
 use district::DistrictState;
 pub use district::{DistrictAction, DistrictLayout, DistrictView, Relief};
 pub use model::*;
+pub use neighborhood::{
+    Activity, NeighborhoodContent, NeighborhoodLayout, NeighborhoodView, StreetResident,
+};
 pub use query::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -55,6 +59,16 @@ impl Scenario {
         let scenario: Self = toml::from_str(text).map_err(|e| format!("scenario: {e}"))?;
         scenario.validate()?;
         Ok(scenario)
+    }
+
+    pub fn with_neighborhood(mut self, content: NeighborhoodContent) -> Result<Self> {
+        if self.neighborhood.is_some() {
+            return Err("neighborhood already configured".into());
+        }
+        self.neighborhood = Some(content.layout);
+        self.people.extend(content.residents);
+        self.validate()?;
+        Ok(self)
     }
 
     pub fn with_district(mut self, district: DistrictLayout) -> Result<Self> {
@@ -436,6 +450,7 @@ impl World {
         }
         // Transactional bounded advancement, including RNG and allocator changes.
         let mut staged = self.clone();
+        // Daily autonomous commands participate in this transaction. Errors discard the whole staged world.
         for _ in 0..days {
             staged.day()?;
         }
@@ -596,7 +611,7 @@ impl World {
                 {
                     continue;
                 }
-                self.transact(
+                self.apply(
                     Envelope {
                         id: self.next_command,
                         actor: id,
@@ -666,7 +681,7 @@ impl World {
                 && employee.active
                 && employee.location == self.institutions[&factory].location
             {
-                self.transact(
+                self.apply(
                     Envelope {
                         id: self.next_command,
                         actor: courier,
@@ -733,6 +748,7 @@ impl World {
             .values()
             .filter(|p| {
                 p.active
+                    && Self::works_today(p, self.tick)
                     && p.employment == Some(id)
                     && p.location == self.institutions[&id].location
             })

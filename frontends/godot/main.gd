@@ -107,12 +107,21 @@ func _receive(encoded: String) -> bool:
     status.text = "Day %d · actor: Mira Venn · Observe: %s" % [state.tick, observe]
     yard.district_model = state.get("district", {})
     yard.update_model(state.yard)
+    if yard.block != null:
+        yard.block.update_neighborhood(state.get("neighborhood", {}))
     _refresh_presentation()
     var lines := PackedStringArray()
     if district_enabled:
         lines.append("CANAL CLINIC")
         lines.append(yard.block.objective(state.yard))
         lines.append("Stock: %d units · %s" % [state.district.clinic_stock, "Serving patients" if state.district.service_ready else "Limited service"])
+        lines.append("")
+    if state.has("neighborhood"):
+        var routines: Dictionary = state.neighborhood.routines
+        lines.append("NEIGHBORHOOD")
+        lines.append("%d persistent people · %d visible on the street" % [state.people.size(), state.neighborhood.street.size()])
+        lines.append("Clinic shift %d · Workshop shift %d" % [routines.get("ClinicShift", 0), routines.get("WorkshopShift", 0)])
+        lines.append("Market %d · Canal %d · Home %d" % [routines.get("Market", 0), routines.get("Canal", 0), routines.get("Home", 0)])
         lines.append("")
     lines.append("CHARACTERS / public affiliations")
     for person in state.people:

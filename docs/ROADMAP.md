@@ -40,4 +40,4 @@ The service yard supports first and third person traversal, collision, local sta
 
 Velin now has a walkable block connecting the service yard and Canal Clinic. Players can brief at the clinic, use either existing encounter route, pick up a conserved parcel at the workshop loading bay, and physically return it to the clinic. The autonomous workshop courier can resolve the shortage without player intervention. Clinic service and its intake sign follow actual stock. SQLite retains the parcel, route, delivery credit and clinic state.
 
-This playtest still uses the original 12 residents, two institutions and three organizations. The wider district, population expansion and other play loops remain part of M2.
+The project owner verified the clinic supply loop on Windows. The subsequent population pass brings new campaigns to 100 persistent people including Mira, with up to 16 presented on the street. Rotating clinic and workshop shifts affect production and service records. Older saves can continue with their original 12-person roster. The wider district, more institutions, and work and companion interactions remain part of M2.

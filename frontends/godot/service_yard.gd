@@ -200,6 +200,8 @@ func update_model(snapshot: Dictionary) -> void:
 
 func set_paused(value: bool) -> void:
     paused = value
+    if block != null:
+        block.set_street_paused(value)
     pawn.movement_enabled = not paused and model.own_health > 0
     prompt.visible = not paused
     if paused:

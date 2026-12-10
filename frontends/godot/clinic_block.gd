@@ -1,6 +1,10 @@
 extends Node3D
 ## Street geometry and clinic presentation shared by both encounter routes.
 
+const StreetResident = preload("res://street_resident.gd")
+var street_residents: Dictionary = {}
+var street_paused := false
+
 var model: Dictionary
 var status_sign: Label3D
 var status_light: MeshInstance3D
@@ -28,6 +32,8 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     status_light = yard._box(self, intake + Vector3(0, 1.65, 0.35), Vector3(1.05, 0.33, 0.19), "#dfac68")
     yard._sign("CANAL CLINIC", intake + Vector3(0, 3.28, 0.3))
     status_sign = yard._sign("", intake + Vector3(0, 2.25, 0.27))
+    yard._sign("MARKET WALK", Vector3(-6.4, 2.2, 15.0))
+    yard._sign("CANAL WALK", Vector3(7.4, 2.2, 17.1))
     yard._sign("SERVICE YARD", Vector3(0, 3.0, 8.24))
     yard._sign("WORKSHOP LOADING BAY", loading_bay + Vector3.UP * 1.85)
     yard._box(self, loading_bay + Vector3.UP * 0.17, Vector3(1.35, 0.34, 1.04), "#666056")
@@ -45,6 +51,31 @@ func update_model(snapshot: Dictionary) -> void:
     material.emission = material.albedo_color * 0.45
     status_sign.text = "INTAKE OPEN · %d UNITS" % model.clinic_stock if model.service_ready else "LIMITED SERVICE · SUPPLY SHORTAGE"
     crate_mesh.visible = model.parcel_available
+
+func update_neighborhood(view: Dictionary) -> void:
+    var observed := {}
+    for resident in view.get("street", []):
+        var id := int(resident.id)
+        observed[id] = true
+        var node := street_residents.get(id) as StreetResident
+        if node == null:
+            node = StreetResident.new()
+            node.set_meta("person_id", id)
+            node.paused = street_paused
+            add_child(node)
+            street_residents[id] = node
+        node.assign(resident)
+    for id in street_residents.keys():
+        if not observed.has(id):
+            var node := street_residents[id] as StreetResident
+            remove_child(node)
+            node.queue_free()
+            street_residents.erase(id)
+
+func set_street_paused(value: bool) -> void:
+    street_paused = value
+    for node in street_residents.values():
+        node.paused = value
 
 func contact(yard: Node3D) -> String:
     if yard._near(intake, model.use_cm * 0.01) and yard._visible_target(intake):

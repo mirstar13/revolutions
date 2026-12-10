@@ -103,6 +103,15 @@ func _run() -> void:
     var scene = fixture.instantiate()
     root.add_child(scene)
     await frames(8)
+    var block = scene.yard.block
+    check(scene.state.people.size() == 100 and block.street_residents.size() == 16, "Persistent population and rendered street subset have separate counts")
+    var starting_ids: Array = block.street_residents.keys()
+    var walker = block.street_residents[starting_ids[0]]
+    var before_walk: Vector3 = walker.position
+    await frames(15)
+    check(walker.position.distance_to(before_walk) > 0.02, "A represented resident walks its assigned path")
+    scene._receive(scene.bridge.snapshot())
+    check(is_same(block.street_residents[starting_ids[0]], walker), "Refreshing a snapshot preserves the represented identity")
     # Exercise the live scheduler without waiting four real-time minutes.
     for day in range(4):
         scene.district_elapsed = scene.DISTRICT_DAY_SECONDS
@@ -110,8 +119,15 @@ func _run() -> void:
         await process_frame
     check(scene.state.tick == 4 and scene.state.district.relief == "Courier", "Live district time delivered supplies without player actions")
     check(scene.yard.block.status_sign.text.begins_with("INTAKE OPEN"), "Courier relief changes the same clinic sign")
+    check(block.street_residents.keys() != starting_ids and block.street_residents.size() <= 16, "Daily routines rotate the observed subset within its budget")
     var loaded = scene._receive(scene.bridge.load_campaign(path))
     check(loaded and scene.state.district.relief == "HandDelivery" and scene.state.yard.route == "Pulse", "Reload restores the hand-delivered campaign and its route")
+    check(scene.state.people.size() == 100 and block.street_residents.size() == 16, "Expanded SQLite save restores the street population")
+    var legacy := OS.get_environment("REVOLUTION_DISTRICT_LEGACY_SAVE")
+    if not legacy.is_empty():
+        check(scene._receive(scene.bridge.load_campaign(legacy)), "Godot opens the earlier clinic district campaign")
+        check(scene.state.people.size() == 12 and block.street_residents.is_empty(), "Earlier campaign keeps its roster and removes stale actors")
+        check(scene.state.district.relief == "HandDelivery", "Earlier campaign keeps its delivery outcome")
     scene.queue_free()
     await process_frame
     if remove_save:
@@ -119,5 +135,5 @@ func _run() -> void:
     if failures > 0:
         quit(1)
         return
-    print("M2 passed: street, both delivery routes, courier, clinic state, and SQLite")
+    print("M2 passed: resident routines, street, both delivery routes, courier, clinic state, and SQLite")
     quit(0)

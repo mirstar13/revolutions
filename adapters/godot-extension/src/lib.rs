@@ -1,8 +1,8 @@
 //! Trusted local presentation adapter. Commands are bound to character 1, never a caller-selected actor.
 use godot::prelude::*;
 use sim_core::{
-    Command, Controller, DistrictLayout, Envelope, OrgId, PersonId, Scenario, ViewContext, World,
-    YardLayout, YardPoint,
+    Command, Controller, DistrictLayout, Envelope, NeighborhoodContent, OrgId, PersonId, Scenario,
+    ViewContext, World, YardLayout, YardPoint,
 };
 
 struct RevolutionExtension;
@@ -48,7 +48,11 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
     let scenario = Scenario::parse(include_str!("../../../scenarios/industrial_district.toml"))?
         .with_yard(yard_layout()?)?;
     let scenario = if district {
-        scenario.with_district(district_layout()?)?
+        scenario
+            .with_district(district_layout()?)?
+            .with_neighborhood(NeighborhoodContent::parse(include_str!(
+                "../../../scenarios/velin_residents.toml"
+            ))?)?
     } else {
         scenario
     };

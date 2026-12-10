@@ -22,11 +22,24 @@ impl Scenario {
         {
             return Err("M0 support slots require organizations 1, 2, 3 exactly".into());
         }
-        if !(12..=30).contains(&self.people.len())
+        let max_people = if self.neighborhood.is_some() { 128 } else { 30 };
+        if !(12..=max_people).contains(&self.people.len())
             || !(2..=3).contains(&self.locations.len())
             || !(2..=3).contains(&self.institutions.len())
         {
-            return Err("M0 fixture requires 12–30 people, 2–3 locations and institutions".into());
+            return Err("fixture population or institution count out of bounds".into());
+        }
+        if let Some(neighborhood) = &self.neighborhood {
+            if self.district.is_none() {
+                return Err("neighborhood needs a district layout".into());
+            }
+            neighborhood.validate()?;
+        } else if self
+            .people
+            .iter()
+            .any(|person| person.shift_offset.is_some())
+        {
+            return Err("rotating shifts require a neighborhood layout".into());
         }
         if !unique(self.people.iter().map(|p| p.id), self.people.len())
             || !unique(self.locations.iter().map(|l| l.id), self.locations.len())
@@ -130,6 +143,8 @@ fn validate_entities(
             || !locations.contains_key(&p.location)
             || p.memberships.iter().any(|o| !org(*o))
             || p.employment.is_some_and(|i| !institutions.contains_key(&i))
+            || p.shift_offset
+                .is_some_and(|offset| offset > 6 || p.employment.is_none())
         {
             return Err("invalid person identity or reference".into());
         }
@@ -171,6 +186,13 @@ impl World {
         let locations = self.locations.iter().map(|(id, l)| (*id, l)).collect();
         let institutions = self.institutions.iter().map(|(id, i)| (*id, i)).collect();
         validate_entities(&people, &locations, &institutions)?;
+        if self.scenario.people.iter().any(|baseline| {
+            self.people
+                .get(&baseline.id)
+                .is_none_or(|current| current.shift_offset != baseline.shift_offset)
+        }) {
+            return Err("resident schedule diverges from scenario".into());
+        }
         let expected_people: BTreeSet<_> = self.scenario.people.iter().map(|p| p.id).collect();
         let expected_locations: BTreeSet<_> =
             self.scenario.locations.iter().map(|l| l.id).collect();

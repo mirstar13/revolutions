@@ -1,0 +1,118 @@
+# Additional Velin residents use stable IDs 13–100.
+residents = [
+  { id = 13, name = "Alis Branik", location = 2, active = true, balance = 30, memberships = [1], employment = 1, shift_offset = 0 },
+  { id = 14, name = "Bela Branik", location = 3, active = true, balance = 35, memberships = [], employment = 2, shift_offset = 1 },
+  { id = 15, name = "Ciro Branik", location = 2, active = true, balance = 40, memberships = [] },
+  { id = 16, name = "Dema Branik", location = 3, active = true, balance = 45, memberships = [] },
+  { id = 17, name = "Elin Branik", location = 2, active = true, balance = 50, memberships = [2] },
+  { id = 18, name = "Fara Branik", location = 3, active = true, balance = 30, memberships = [] },
+  { id = 19, name = "Garen Branik", location = 2, active = true, balance = 35, memberships = [] },
+  { id = 20, name = "Hira Branik", location = 3, active = true, balance = 40, memberships = [], employment = 2, shift_offset = 0 },
+  { id = 21, name = "Ilan Branik", location = 2, active = true, balance = 45, memberships = [3], employment = 1, shift_offset = 1 },
+  { id = 22, name = "Jori Branik", location = 3, active = true, balance = 50, memberships = [] },
+  { id = 23, name = "Kela Branik", location = 2, active = true, balance = 30, memberships = [] },
+  { id = 24, name = "Lian Branik", location = 3, active = true, balance = 35, memberships = [] },
+  { id = 25, name = "Mera Branik", location = 2, active = true, balance = 40, memberships = [1] },
+  { id = 26, name = "Nilo Branik", location = 3, active = true, balance = 45, memberships = [] },
+  { id = 27, name = "Orin Branik", location = 2, active = true, balance = 50, memberships = [], employment = 1, shift_offset = 0 },
+  { id = 28, name = "Pera Branik", location = 3, active = true, balance = 30, memberships = [], employment = 2, shift_offset = 1 },
+  { id = 29, name = "Rami Branik", location = 2, active = true, balance = 35, memberships = [2] },
+  { id = 30, name = "Sira Branik", location = 3, active = true, balance = 40, memberships = [] },
+  { id = 31, name = "Tavi Branik", location = 2, active = true, balance = 45, memberships = [] },
+  { id = 32, name = "Ulan Branik", location = 3, active = true, balance = 50, memberships = [] },
+  { id = 33, name = "Vera Branik", location = 2, active = true, balance = 30, memberships = [3] },
+  { id = 34, name = "Yara Branik", location = 3, active = true, balance = 35, memberships = [], employment = 2, shift_offset = 0 },
+  { id = 35, name = "Alis Daven", location = 2, active = true, balance = 40, memberships = [], employment = 1, shift_offset = 1 },
+  { id = 36, name = "Bela Daven", location = 3, active = true, balance = 45, memberships = [] },
+  { id = 37, name = "Ciro Daven", location = 2, active = true, balance = 50, memberships = [1] },
+  { id = 38, name = "Dema Daven", location = 3, active = true, balance = 30, memberships = [] },
+  { id = 39, name = "Elin Daven", location = 2, active = true, balance = 35, memberships = [] },
+  { id = 40, name = "Fara Daven", location = 3, active = true, balance = 40, memberships = [] },
+  { id = 41, name = "Garen Daven", location = 2, active = true, balance = 45, memberships = [2], employment = 1, shift_offset = 0 },
+  { id = 42, name = "Hira Daven", location = 3, active = true, balance = 50, memberships = [], employment = 2, shift_offset = 1 },
+  { id = 43, name = "Ilan Daven", location = 2, active = true, balance = 30, memberships = [] },
+  { id = 44, name = "Jori Daven", location = 3, active = true, balance = 35, memberships = [] },
+  { id = 45, name = "Kela Daven", location = 2, active = true, balance = 40, memberships = [3] },
+  { id = 46, name = "Lian Daven", location = 3, active = true, balance = 45, memberships = [] },
+  { id = 47, name = "Mera Daven", location = 2, active = true, balance = 50, memberships = [] },
+  { id = 48, name = "Nilo Daven", location = 3, active = true, balance = 30, memberships = [], employment = 2, shift_offset = 0 },
+  { id = 49, name = "Orin Daven", location = 2, active = true, balance = 35, memberships = [1], employment = 1, shift_offset = 1 },
+  { id = 50, name = "Pera Daven", location = 3, active = true, balance = 40, memberships = [] },
+  { id = 51, name = "Rami Daven", location = 2, active = true, balance = 45, memberships = [] },
+  { id = 52, name = "Sira Daven", location = 3, active = true, balance = 50, memberships = [] },
+  { id = 53, name = "Tavi Daven", location = 2, active = true, balance = 30, memberships = [2] },
+  { id = 54, name = "Ulan Daven", location = 3, active = true, balance = 35, memberships = [] },
+  { id = 55, name = "Vera Daven", location = 2, active = true, balance = 40, memberships = [], employment = 1, shift_offset = 0 },
+  { id = 56, name = "Yara Daven", location = 3, active = true, balance = 45, memberships = [], employment = 2, shift_offset = 1 },
+  { id = 57, name = "Alis Elvar", location = 2, active = true, balance = 50, memberships = [3] },
+  { id = 58, name = "Bela Elvar", location = 3, active = true, balance = 30, memberships = [] },
+  { id = 59, name = "Ciro Elvar", location = 2, active = true, balance = 35, memberships = [] },
+  { id = 60, name = "Dema Elvar", location = 3, active = true, balance = 40, memberships = [] },
+  { id = 61, name = "Elin Elvar", location = 2, active = true, balance = 45, memberships = [1] },
+  { id = 62, name = "Fara Elvar", location = 3, active = true, balance = 50, memberships = [], employment = 2, shift_offset = 0 },
+  { id = 63, name = "Garen Elvar", location = 2, active = true, balance = 30, memberships = [], employment = 1, shift_offset = 1 },
+  { id = 64, name = "Hira Elvar", location = 3, active = true, balance = 35, memberships = [] },
+  { id = 65, name = "Ilan Elvar", location = 2, active = true, balance = 40, memberships = [2] },
+  { id = 66, name = "Jori Elvar", location = 3, active = true, balance = 45, memberships = [] },
+  { id = 67, name = "Kela Elvar", location = 2, active = true, balance = 50, memberships = [] },
+  { id = 68, name = "Lian Elvar", location = 3, active = true, balance = 30, memberships = [] },
+  { id = 69, name = "Mera Elvar", location = 2, active = true, balance = 35, memberships = [3], employment = 1, shift_offset = 0 },
+  { id = 70, name = "Nilo Elvar", location = 3, active = true, balance = 40, memberships = [], employment = 2, shift_offset = 1 },
+  { id = 71, name = "Orin Elvar", location = 2, active = true, balance = 45, memberships = [] },
+  { id = 72, name = "Pera Elvar", location = 3, active = true, balance = 50, memberships = [] },
+  { id = 73, name = "Rami Elvar", location = 2, active = true, balance = 30, memberships = [1] },
+  { id = 74, name = "Sira Elvar", location = 3, active = true, balance = 35, memberships = [] },
+  { id = 75, name = "Tavi Elvar", location = 2, active = true, balance = 40, memberships = [] },
+  { id = 76, name = "Ulan Elvar", location = 3, active = true, balance = 45, memberships = [], employment = 2, shift_offset = 0 },
+  { id = 77, name = "Vera Elvar", location = 2, active = true, balance = 50, memberships = [2], employment = 1, shift_offset = 1 },
+  { id = 78, name = "Yara Elvar", location = 3, active = true, balance = 30, memberships = [] },
+  { id = 79, name = "Alis Koren", location = 2, active = true, balance = 35, memberships = [] },
+  { id = 80, name = "Bela Koren", location = 3, active = true, balance = 40, memberships = [] },
+  { id = 81, name = "Ciro Koren", location = 2, active = true, balance = 45, memberships = [3] },
+  { id = 82, name = "Dema Koren", location = 3, active = true, balance = 50, memberships = [] },
+  { id = 83, name = "Elin Koren", location = 2, active = true, balance = 30, memberships = [], employment = 1, shift_offset = 0 },
+  { id = 84, name = "Fara Koren", location = 3, active = true, balance = 35, memberships = [], employment = 2, shift_offset = 1 },
+  { id = 85, name = "Garen Koren", location = 2, active = true, balance = 40, memberships = [1] },
+  { id = 86, name = "Hira Koren", location = 3, active = true, balance = 45, memberships = [] },
+  { id = 87, name = "Ilan Koren", location = 2, active = true, balance = 50, memberships = [] },
+  { id = 88, name = "Jori Koren", location = 3, active = true, balance = 30, memberships = [] },
+  { id = 89, name = "Kela Koren", location = 2, active = true, balance = 35, memberships = [2] },
+  { id = 90, name = "Lian Koren", location = 3, active = true, balance = 40, memberships = [], employment = 2, shift_offset = 0 },
+  { id = 91, name = "Mera Koren", location = 2, active = true, balance = 45, memberships = [], employment = 1, shift_offset = 1 },
+  { id = 92, name = "Nilo Koren", location = 3, active = true, balance = 50, memberships = [] },
+  { id = 93, name = "Orin Koren", location = 2, active = true, balance = 30, memberships = [3] },
+  { id = 94, name = "Pera Koren", location = 3, active = true, balance = 35, memberships = [] },
+  { id = 95, name = "Rami Koren", location = 2, active = true, balance = 40, memberships = [] },
+  { id = 96, name = "Sira Koren", location = 3, active = true, balance = 45, memberships = [] },
+  { id = 97, name = "Tavi Koren", location = 2, active = true, balance = 50, memberships = [1], employment = 1, shift_offset = 0 },
+  { id = 98, name = "Ulan Koren", location = 3, active = true, balance = 30, memberships = [], employment = 2, shift_offset = 1 },
+  { id = 99, name = "Vera Koren", location = 2, active = true, balance = 35, memberships = [] },
+  { id = 100, name = "Yara Koren", location = 3, active = true, balance = 40, memberships = [] },
+]
+
+[layout]
+version = 1
+
+[[layout.paths]]
+activity = "ClinicShift"
+start = { x = -330, z = 2130 }
+end = { x = -330, z = 2400 }
+slots = 4
+
+[[layout.paths]]
+activity = "WorkshopShift"
+start = { x = 420, z = 1030 }
+end = { x = 420, z = 1430 }
+slots = 4
+
+[[layout.paths]]
+activity = "Market"
+start = { x = -640, z = 1480 }
+end = { x = -640, z = 1930 }
+slots = 4
+
+[[layout.paths]]
+activity = "Canal"
+start = { x = 740, z = 1650 }
+end = { x = 740, z = 2180 }
+slots = 4

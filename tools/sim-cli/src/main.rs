@@ -76,6 +76,9 @@ struct NewWorld {
     /// Enable the M2 clinic loop using this district layout and a yard layout.
     #[arg(long, requires = "yard_layout")]
     district_layout: Option<PathBuf>,
+    /// Expand the district with a persistent roster and public routines.
+    #[arg(long, requires = "district_layout")]
+    neighborhood: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -106,6 +109,11 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
         let layout =
             std::fs::read_to_string(path).map_err(|e| format!("read district layout: {e}"))?;
         scenario = scenario.with_district(sim_core::DistrictLayout::parse(&layout)?)?;
+    }
+    if let Some(path) = &options.neighborhood {
+        let content =
+            std::fs::read_to_string(path).map_err(|e| format!("read neighborhood: {e}"))?;
+        scenario = scenario.with_neighborhood(sim_core::NeighborhoodContent::parse(&content)?)?;
     }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;

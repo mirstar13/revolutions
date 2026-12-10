@@ -1,3 +1,4 @@
+use crate::NeighborhoodLayout;
 use crate::district::{DistrictAction, DistrictLayout};
 use crate::yard::{YardAction, YardLayout, YardPoint};
 use serde::{Deserialize, Serialize};
@@ -28,6 +29,8 @@ pub struct Person {
     pub balance: u64,
     pub memberships: BTreeSet<OrgId>,
     pub employment: Option<InstitutionId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shift_offset: Option<u8>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -85,6 +88,8 @@ pub struct Scenario {
     pub yard: Option<YardLayout>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub district: Option<DistrictLayout>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub neighborhood: Option<NeighborhoodLayout>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.
