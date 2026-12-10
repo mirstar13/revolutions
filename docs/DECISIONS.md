@@ -49,3 +49,9 @@ When a proposed choice conflicts with approved design, preserve approved design 
 - A strategic day determines rotating clinic and workshop shifts. The scheduler uses the same attendance for the public neighborhood view and for actual daily work records. Market, canal and home routines also use the strategic day. The authored clinic and workshop crews retain their existing schedules.
 - Rust projects a rotating subset of up to 16 residents with stable IDs and layout paths. Godot maintains those visual identities across snapshots and walks them locally. Street actors have no physical collisions or persistent animation positions. The rest of the roster remains authoritative in Rust. Render visibility never determines eligibility or simulation outcomes.
 - Autonomous commands share the staged transaction for the requested advance. Their validation and effects still use the same command implementation, and any error discards the full advance. This avoids cloning the entire world for each of the 100 residents' potential decisions.
+
+## M2 workshop shifts
+
+- An optional versioned workshop layout adds a desk, a packing bench, a batch size and a financed wage. Earlier scenarios and saves omit the layout and ledger, retain their digest, and open without the new stations.
+- The workshop offers one completed paid shift per strategic day. Workers reserve at the desk, pack at the bench, and complete or cancel at the desk. A pending order carries no stock or wages. Checkout transfers the wage from workshop payroll and posts declared production into the existing workshop inventory in one transaction. Normal production and courier dispatch continue independently.
+- Shift history links the reservation, packing and checkout. Snapshot validation reconstructs the shift ledger from these events and rejects an attempt to restore a previously paid batch as pending. Person balances plus remaining payroll are conserved.

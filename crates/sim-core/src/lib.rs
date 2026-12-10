@@ -5,6 +5,7 @@ mod model;
 mod neighborhood;
 mod query;
 mod validation;
+mod workshop;
 mod yard;
 use district::DistrictState;
 pub use district::{DistrictAction, DistrictLayout, DistrictView, Relief};
@@ -16,6 +17,8 @@ pub use query::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
+use workshop::WorkshopState;
+pub use workshop::{WorkshopAction, WorkshopLayout, WorkshopStatus, WorkshopView};
 use yard::YardState;
 pub use yard::{YardAction, YardLayout, YardPoint, YardRoute, YardView};
 pub type Result<T> = std::result::Result<T, String>;
@@ -52,6 +55,15 @@ pub struct World {
     yard: Option<YardState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     district: Option<DistrictState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    workshop: Option<WorkshopState>,
+}
+
+struct LocalOutcome {
+    kind: EventKind,
+    location: LocationId,
+    institutions: Vec<InstitutionId>,
+    causes: Vec<EventId>,
 }
 
 impl Scenario {
@@ -59,6 +71,12 @@ impl Scenario {
         let scenario: Self = toml::from_str(text).map_err(|e| format!("scenario: {e}"))?;
         scenario.validate()?;
         Ok(scenario)
+    }
+
+    pub fn with_workshop(mut self, workshop: WorkshopLayout) -> Result<Self> {
+        self.workshop = Some(workshop);
+        self.validate()?;
+        Ok(self)
     }
 
     pub fn with_neighborhood(mut self, content: NeighborhoodContent) -> Result<Self> {
@@ -126,7 +144,15 @@ impl World {
             initial_stock: checked_sum(scenario.institutions.iter().map(|i| i.stock))?,
             yard: scenario.yard.as_ref().map(YardState::new),
             district: scenario.district.as_ref().map(|_| DistrictState::default()),
-            initial_money: checked_sum(scenario.people.iter().map(|p| p.balance))?,
+            workshop: scenario.workshop.as_ref().map(WorkshopState::new),
+            initial_money: checked_sum(
+                scenario.people.iter().map(|p| p.balance).chain(
+                    scenario
+                        .workshop
+                        .iter()
+                        .map(|layout| layout.opening_payroll),
+                ),
+            )?,
         };
         world.emit(
             EventKind::Founded,
@@ -259,6 +285,14 @@ impl World {
         let mut audience = Audience::Public;
         let mut causes = vec![];
         let kind = match envelope.command.clone() {
+            Command::Workshop { action, at } => {
+                let outcome = self.apply_workshop(&actor, action, at)?;
+                location = outcome.location;
+                institutions = outcome.institutions;
+                causes = outcome.causes;
+                organizations.push(self.institutions[&self.scenario.factory].operator);
+                outcome.kind
+            }
             Command::District { action, at } => {
                 let outcome = self.apply_district(&actor, action, at)?;
                 location = outcome.location;

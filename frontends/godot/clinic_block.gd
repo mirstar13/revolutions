@@ -2,6 +2,8 @@ extends Node3D
 ## Street geometry and clinic presentation shared by both encounter routes.
 
 const StreetResident = preload("res://street_resident.gd")
+const WorkshopStations = preload("res://workshop_stations.gd")
+var workshop: WorkshopStations
 var street_residents: Dictionary = {}
 var street_paused := false
 
@@ -77,6 +79,20 @@ func set_street_paused(value: bool) -> void:
     for node in street_residents.values():
         node.paused = value
 
+func update_workshop(yard: Node3D, view: Dictionary) -> void:
+    if workshop != null and (view.is_empty() or workshop.model.layout != view.layout):
+        remove_child(workshop)
+        workshop.queue_free()
+        workshop = null
+    if view.is_empty():
+        return
+    if workshop == null:
+        workshop = WorkshopStations.new()
+        add_child(workshop)
+        workshop.build(yard, view)
+    else:
+        workshop.update_model(view)
+
 func contact(yard: Node3D) -> String:
     if yard._near(intake, model.use_cm * 0.01) and yard._visible_target(intake):
         if model.carrying > 0:
@@ -85,7 +101,7 @@ func contact(yard: Node3D) -> String:
             return "AskClinic"
     if model.briefed and model.parcel_available and yard._near(loading_bay, model.use_cm * 0.01) and yard._visible_target(loading_bay):
         return "TakeParcel"
-    return ""
+    return workshop.contact(yard) if workshop != null else ""
 
 func objective(yard_model: Dictionary) -> String:
     if model.carrying > 0:

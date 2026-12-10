@@ -2,7 +2,7 @@
 use godot::prelude::*;
 use sim_core::{
     Command, Controller, DistrictLayout, Envelope, NeighborhoodContent, OrgId, PersonId, Scenario,
-    ViewContext, World, YardLayout, YardPoint,
+    ViewContext, WorkshopLayout, World, YardLayout, YardPoint,
 };
 
 struct RevolutionExtension;
@@ -52,6 +52,9 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
             .with_district(district_layout()?)?
             .with_neighborhood(NeighborhoodContent::parse(include_str!(
                 "../../../scenarios/velin_residents.toml"
+            ))?)?
+            .with_workshop(WorkshopLayout::parse(include_str!(
+                "../../../scenarios/workshop_shift.toml"
             ))?)?
     } else {
         scenario
@@ -136,6 +139,18 @@ impl SimBridge {
             let action = serde_json::from_value(serde_json::Value::String(action.to_string()))
                 .map_err(|error| format!("invalid district action: {error}"))?;
             self.submit(Command::District {
+                action,
+                at: YardPoint { x: x_cm, z: z_cm },
+            })
+        })())
+    }
+
+    #[func]
+    fn workshop_action(&mut self, action: GString, x_cm: i32, z_cm: i32) -> GString {
+        response((|| {
+            let action = serde_json::from_value(serde_json::Value::String(action.to_string()))
+                .map_err(|error| format!("invalid workshop action: {error}"))?;
+            self.submit(Command::Workshop {
                 action,
                 at: YardPoint { x: x_cm, z: z_cm },
             })

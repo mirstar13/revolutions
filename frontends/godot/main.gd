@@ -109,12 +109,26 @@ func _receive(encoded: String) -> bool:
     yard.update_model(state.yard)
     if yard.block != null:
         yard.block.update_neighborhood(state.get("neighborhood", {}))
+        yard.block.update_workshop(yard, state.get("workshop", {}))
     _refresh_presentation()
     var lines := PackedStringArray()
     if district_enabled:
         lines.append("CANAL CLINIC")
         lines.append(yard.block.objective(state.yard))
         lines.append("Stock: %d units · %s" % [state.district.clinic_stock, "Serving patients" if state.district.service_ready else "Limited service"])
+        lines.append("")
+    if state.has("workshop"):
+        var job: Dictionary = state.workshop
+        lines.append("WORKSHOP")
+        lines.append({
+            "Available": "A paid shift is posted at the workshop desk.",
+            "PackBatch": "Pack the supply batch at the bench.",
+            "ReturnToDesk": "Return to the workshop desk to check out.",
+            "Busy": "Another worker has this shift.",
+            "ClosedToday": "This day's shift is complete.",
+            "NoFunds": "The workshop's payroll is exhausted.",
+        }.get(job.status, ""))
+        lines.append("Shift pay %d credits · Balance %d credits" % [job.layout.wage, state.own_balance])
         lines.append("")
     if state.has("neighborhood"):
         var routines: Dictionary = state.neighborhood.routines
@@ -171,6 +185,10 @@ func _load() -> void:
 func _yard_action(action: String, at: Vector3) -> void:
     var x_cm := roundi(at.x * 100)
     var z_cm := roundi(at.z * 100)
+    if action in ["ClaimShift", "PackBatch", "CompleteShift", "CancelShift"]:
+        if _receive(bridge.workshop_action(action, x_cm, z_cm)) and action == "CompleteShift":
+            yard.flash_notice("Paid %d credits · balance %d" % [state.workshop.layout.wage, state.own_balance])
+        return
     if action in ["AskClinic", "TakeParcel", "DeliverParcel"]:
         _receive(bridge.district_action(action, x_cm, z_cm))
         return
@@ -210,6 +228,8 @@ func _input(event: InputEvent) -> void:
             yard.pawn.set_third_person(not yard.pawn.third_person)
         elif event.physical_keycode == KEY_E:
             yard.pending_action = "interact"
+        elif event.physical_keycode == KEY_G:
+            yard.pending_action = "cancel_work"
     if not journal.visible:
         if event is InputEventMouseMotion:
             yard.pawn.look_motion(event.relative)

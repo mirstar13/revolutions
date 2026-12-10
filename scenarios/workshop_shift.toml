@@ -1,0 +1,6 @@
+version = 1
+desk = { x = 660, z = 1130 }
+bench = { x = 890, z = 1880 }
+opening_payroll = 120
+wage = 6
+supply_units = 3

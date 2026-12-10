@@ -92,7 +92,15 @@ impl Scenario {
         if let Some(district) = &self.district {
             district.validate(self)?;
         }
-        checked_sum(self.people.iter().map(|p| p.balance))?;
+        if let Some(workshop) = &self.workshop {
+            workshop.validate(self)?;
+        }
+        checked_sum(
+            self.people
+                .iter()
+                .map(|p| p.balance)
+                .chain(self.workshop.iter().map(|layout| layout.opening_payroll)),
+        )?;
         checked_sum(self.institutions.iter().map(|i| i.stock))?;
         Ok(())
     }
@@ -217,9 +225,21 @@ impl World {
         {
             return Err("snapshot identity manifest mismatch".into());
         }
-        if self.initial_money != checked_sum(self.scenario.people.iter().map(|p| p.balance))?
-            || self.initial_money != checked_sum(self.people.values().map(|p| p.balance))?
-        {
+        let opening_money = checked_sum(
+            self.scenario.people.iter().map(|p| p.balance).chain(
+                self.scenario
+                    .workshop
+                    .iter()
+                    .map(|layout| layout.opening_payroll),
+            ),
+        )?;
+        let current_money = checked_sum(
+            self.people
+                .values()
+                .map(|p| p.balance)
+                .chain(self.workshop.iter().map(WorkshopState::payroll)),
+        )?;
+        if self.initial_money != opening_money || self.initial_money != current_money {
             return Err("money conservation violated".into());
         }
         if self.initial_stock != checked_sum(self.scenario.institutions.iter().map(|i| i.stock))? {
@@ -345,6 +365,11 @@ impl World {
                 return Err("invalid opportunity resolution".into());
             }
             _ => {}
+        }
+        match (&self.scenario.workshop, &self.workshop) {
+            (Some(layout), Some(workshop)) => workshop.validate(self, layout)?,
+            (None, None) => {}
+            _ => return Err("workshop snapshot does not match scenario".into()),
         }
         match (&self.scenario.district, &self.district) {
             (Some(layout), Some(district)) => district.validate(self, layout)?,

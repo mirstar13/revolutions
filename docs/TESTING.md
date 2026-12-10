@@ -49,3 +49,7 @@ Record release build, CPU/RAM, seed, scenario size, ticks, elapsed time, events 
 ## M2 population
 
 `crates/sim-core/tests/neighborhood.rs` checks the 100-person roster, unique identities in the bounded street view, rotating work participation, invalid content, and replay after reload. The district smoke now checks pedestrian motion, node identity across repeated snapshots, and daily rotation. Set `REVOLUTION_DISTRICT_LEGACY_SAVE` to an earlier M2 save with a hand-delivered parcel to also verify that opening it preserves the outcome and clears the expanded street actors. The Linux smoke loaded an actual preceding M2 SQLite save. The 100-person seed 42 CLI run reached 60 days and 949 events, then replayed to the same digest.
+
+## M2 paid workshop shifts
+
+`crates/sim-core/tests/workshop.rs` checks range, contention, cancellation, single payout, treasury depletion, stock accounting, rollover and replay. It also checks that a snapshot cannot restore a paid batch as pending. `frontends/godot/workshop_smoke.gd` walks to both stations, cancels and reclaims a shift, saves a packed batch and reloads it before checkout. It checks the confirmed wage and the workshop stock. Set `REVOLUTION_WORKSHOP_SMOKE_SAVE` to an absolute path to retain the completed SQLite save for CLI replay. Set `REVOLUTION_WORKSHOP_LEGACY_SAVE` to a preceding M2 district save to verify that it opens without the new stations.

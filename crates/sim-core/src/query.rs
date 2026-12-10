@@ -65,6 +65,8 @@ pub struct SnapshotView {
     pub district: Option<DistrictView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub neighborhood: Option<NeighborhoodView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workshop: Option<WorkshopView>,
 }
 impl World {
     fn authorize(&self, ctx: ViewContext) -> Result<Option<PersonId>> {
@@ -133,6 +135,7 @@ impl World {
                 .map(|(yard, layout)| yard.view(layout, actor)),
             district: self.district_view(actor),
             neighborhood: self.neighborhood_view(actor),
+            workshop: self.workshop_view(actor),
             own_balance: actor.map(|a| self.people[&a].balance),
             opportunity: self.opportunity.as_ref().map(|o| {
                 match o {

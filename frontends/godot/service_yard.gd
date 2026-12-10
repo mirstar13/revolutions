@@ -24,6 +24,8 @@ var encounter_clock := CYCLE
 var pulse_cooldown := 0.0
 var paused := false
 var pending_action := ""
+var notice_text := ""
+var notice_time := 0.0
 
 func _position(key: String) -> Vector3:
     var point: Dictionary = model.layout[key]
@@ -249,6 +251,10 @@ func _interaction() -> String:
             return action
     return ""
 
+func flash_notice(message: String) -> void:
+    notice_text = message
+    notice_time = 3.0
+
 func _physics_process(delta: float) -> void:
     if paused:
         return
@@ -256,6 +262,9 @@ func _physics_process(delta: float) -> void:
     var can_pulse: bool = _can_pulse() and model.own_health > 0
     var hint: String = {
         "ReturnToEntrance": "E  Return to entrance",
+        "ClaimShift": "E  Take paid shift",
+        "PackBatch": "E  Pack clinic supplies",
+        "CompleteShift": "E  Turn in batch and collect pay",
         "AskClinic": "E  Ask about the shortage",
         "TakeParcel": "E  Collect clinic supplies",
         "DeliverParcel": "E  Hand supplies to the clinic",
@@ -264,9 +273,15 @@ func _physics_process(delta: float) -> void:
         "RestoreRelay": "E  Restore relay",
         "UseAid": "E  Use first aid",
     }.get(action, "Click  Pulse automaton" if can_pulse else "")
-    prompt.text = hint
+    var can_cancel: bool = model.own_health > 0 and block != null and block.workshop != null and block.workshop.can_cancel(self)
+    if can_cancel:
+        hint = hint + "  ·  G  Cancel shift" if not hint.is_empty() else "G  Cancel shift"
+    notice_time = maxf(0.0, notice_time - delta)
+    prompt.text = notice_text if notice_time > 0.0 else hint
     if pending_action == "interact" and action != "":
         action_requested.emit(action, pawn.global_position)
+    elif pending_action == "cancel_work" and can_cancel:
+        action_requested.emit("CancelShift", pawn.global_position)
     elif pending_action == "pulse" and can_pulse:
         pulse_cooldown = 0.65
         action_requested.emit("PulseAutomaton", pawn.global_position)

@@ -121,13 +121,6 @@ impl DistrictState {
     }
 }
 
-pub(crate) struct DistrictOutcome {
-    pub kind: EventKind,
-    pub location: LocationId,
-    pub institutions: Vec<InstitutionId>,
-    pub causes: Vec<EventId>,
-}
-
 impl World {
     pub(crate) fn district_view(&self, actor: Option<PersonId>) -> Option<DistrictView> {
         let (district, layout) = self
@@ -179,7 +172,7 @@ impl World {
         actor: &Person,
         action: DistrictAction,
         at: YardPoint,
-    ) -> Result<DistrictOutcome> {
+    ) -> Result<LocalOutcome> {
         let layout = self
             .scenario
             .district
@@ -225,7 +218,7 @@ impl World {
                     return Err("clinic already briefed this actor".into());
                 }
                 district.briefed.insert(actor.id, EventId(self.next_event));
-                Ok(DistrictOutcome {
+                Ok(LocalOutcome {
                     kind: EventKind::ClinicBriefing,
                     location,
                     institutions: vec![clinic],
@@ -253,7 +246,7 @@ impl World {
                     units: layout.parcel_units,
                     pickup: EventId(self.next_event),
                 });
-                Ok(DistrictOutcome {
+                Ok(LocalOutcome {
                     kind: EventKind::ParcelCollected {
                         units: layout.parcel_units,
                     },
@@ -274,7 +267,7 @@ impl World {
                 let destination = self.institutions.get_mut(&clinic).ok_or("missing clinic")?;
                 destination.stock += units;
                 self.district.as_mut().ok_or("district unavailable")?.parcel = None;
-                Ok(DistrictOutcome {
+                Ok(LocalOutcome {
                     kind: EventKind::ParcelDelivered { units },
                     location,
                     institutions: vec![clinic],

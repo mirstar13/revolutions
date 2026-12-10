@@ -79,6 +79,9 @@ struct NewWorld {
     /// Expand the district with a persistent roster and public routines.
     #[arg(long, requires = "district_layout")]
     neighborhood: Option<PathBuf>,
+    /// Enable paid workshop shifts with a versioned work layout.
+    #[arg(long, requires = "district_layout")]
+    workshop_layout: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -114,6 +117,11 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
         let content =
             std::fs::read_to_string(path).map_err(|e| format!("read neighborhood: {e}"))?;
         scenario = scenario.with_neighborhood(sim_core::NeighborhoodContent::parse(&content)?)?;
+    }
+    if let Some(path) = &options.workshop_layout {
+        let layout =
+            std::fs::read_to_string(path).map_err(|e| format!("read workshop layout: {e}"))?;
+        scenario = scenario.with_workshop(sim_core::WorkshopLayout::parse(&layout)?)?;
     }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;

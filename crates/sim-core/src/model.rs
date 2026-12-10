@@ -1,6 +1,6 @@
-use crate::NeighborhoodLayout;
 use crate::district::{DistrictAction, DistrictLayout};
 use crate::yard::{YardAction, YardLayout, YardPoint};
+use crate::{NeighborhoodLayout, WorkshopAction, WorkshopLayout};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -90,6 +90,8 @@ pub struct Scenario {
     pub district: Option<DistrictLayout>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub neighborhood: Option<NeighborhoodLayout>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workshop: Option<WorkshopLayout>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.
@@ -99,6 +101,10 @@ pub struct Controller {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    Workshop {
+        action: WorkshopAction,
+        at: YardPoint,
+    },
     District {
         action: DistrictAction,
         at: YardPoint,
@@ -158,6 +164,13 @@ pub enum Entity {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
+    WorkshopClaimed,
+    WorkshopPacked,
+    WorkshopCompleted {
+        units: u64,
+        wage: u64,
+    },
+    WorkshopCancelled,
     ClinicBriefing,
     ParcelCollected {
         units: u64,

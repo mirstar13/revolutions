@@ -1,6 +1,6 @@
 # Revolution — Velin district
 
-An offline Rust simulation and a playable Godot district. The first M2 slice links the Velin service yard and Canal Clinic with a supply run. The district can resupply itself through a courier, and its 100 persistent people follow daily routines. The long-term design remains in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+An offline Rust simulation and a playable Godot district. The first M2 slice links the Velin service yard and Canal Clinic with a supply run. The district can resupply itself through a courier, its 100 persistent people follow daily routines, and the workshop posts optional paid shifts. The long-term design remains in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 institutions; autonomous affiliations, staffed production/services, conserved accounts and local stock, scheduled deliveries, an actual delayed shipment with contradictory reports, one independently resolved opportunity, an abstract territorial transition, indexed history, SQLite snapshots and exact replay. The same Rust core runs from CLI and Godot without duplicated GDScript rules.
 
@@ -64,6 +64,7 @@ On 64-bit Windows, use the same commands in PowerShell with a native x86-64 Rust
 | V | Switch first and third person |
 | E | Use a nearby station, open the gate, or return to the entrance after a knockdown |
 | Left click | Pulse the automaton while facing it at close range |
+| G at the workshop desk | Cancel your current shift |
 | Tab or Escape | Open or close the civic journal |
 | + / − | Adjust journal text size |
 
@@ -73,12 +74,14 @@ One district day takes 60 seconds outside the journal. **Wait a day** in the jou
 
 The street represents up to 16 of the 99 NPCs at a time. Walk up to a resident to see their name and public activity. Clinic and workshop shifts rotate by day and drive who appears in service and production records. Market and canal walkers use short local paths. The civic journal shows activity totals across the whole roster.
 
-Use **Save** and **Load** in the civic journal. The district slot is `user://clinic-district.db`. Loading places the character at the yard entrance and restores condition, carried stock, the encounter route, and the clinic's state and history. The exact camera pose and momentary encounter timers reset. Earlier clinic district saves remain playable with their original roster. To play M1 and use the original `user://service-yard.db` slot, run `godot --path frontends/godot -- --yard-only`.
+For paid work, look for the **Workshop Desk** on the street. Press E to take the posted shift, follow the signs to the **Packing Bench**, then press E to pack the batch. Check out at the desk to receive **6 credits** and add **3 supply units** to the workshop inventory the courier draws from. The workshop completes one paid shift per day and pays from a finite reserve. You can save a shift in progress, or cancel at the desk with G.
+
+Use **Save** and **Load** in the civic journal. The district slot is `user://clinic-district.db`. Loading places the character at the yard entrance and restores condition, carried stock, the encounter route, and the clinic's state and history. The exact camera pose and momentary encounter timers reset. Earlier clinic district saves keep their original roster and rules. Start a fresh campaign to open the workshop stations. To play M1 and use the original `user://service-yard.db` slot, run `godot --path frontends/godot -- --yard-only`.
 
 To observe the autonomous delivery with the same district layout from the CLI:
 
 ```sh
-cargo run --locked -p sim-cli -- run --yard-layout scenarios/service_yard.toml --district-layout scenarios/clinic_district.toml --neighborhood scenarios/velin_residents.toml --days 4 --save /tmp/velin-clinic.db
+cargo run --locked -p sim-cli -- run --yard-layout scenarios/service_yard.toml --district-layout scenarios/clinic_district.toml --neighborhood scenarios/velin_residents.toml --workshop-layout scenarios/workshop_shift.toml --days 4 --save /tmp/velin-clinic.db
 cargo run --locked -p sim-cli -- inspect --save /tmp/velin-clinic.db --actor 1
 cargo run --locked -p sim-cli -- replay --save /tmp/velin-clinic.db
 ```
@@ -90,9 +93,10 @@ godot --headless --path frontends/godot --editor --import
 godot --headless --path frontends/godot --script smoke.gd
 godot --headless --fixed-fps 60 --path frontends/godot --script yard_smoke.gd
 godot --headless --fixed-fps 60 --path frontends/godot --script district_smoke.gd
+godot --headless --fixed-fps 60 --path frontends/godot --script workshop_smoke.gd
 ```
 
-Run `tools/prepare-godot.py` before the first import. Godot 4.7.2 and godot-rust 0.5.6 otherwise abort on discovering the extension during the import scan. The helper registers it in the ignored editor cache so it loads at startup. The Linux smoke tests drive movement, input, and clinic deliveries through the real scene. The project owner verified the M1 yard and the M2 clinic supply loop on Windows before the population expansion.
+Run `tools/prepare-godot.py` before the first import. Godot 4.7.2 and godot-rust 0.5.6 otherwise abort on discovering the extension during the import scan. The helper registers it in the ignored editor cache so it loads at startup. The Linux smoke tests drive movement, input, and clinic deliveries through the real scene. The project owner verified the yard, clinic supply loop, and population expansion on Windows. The workshop shift was verified with the Linux headless smoke test.
 
 ## Verify
 
@@ -112,10 +116,10 @@ Tests cover [T01–T17](docs/TESTING.md): actual transitions, same-seed state an
 - `crates/sim-store`: SQLite metadata, snapshot, ordered event and command indexes; transactional writes and consistent read transactions. Existing unsupported, corrupt and unrelated databases are preserved.
 - `tools/sim-cli`: local observer, prehistory generation, inspect/history, save/resume, command and replay workflows.
 - `adapters/godot-extension` and `frontends/godot`: character controller, camera modes, yard collisions, native encounters and the civic journal.
-- `scenarios/`: versioned Velin district, service yard, and resident roster. Definitions and initial instances are separate from mutable runtime state.
+- `scenarios/`: versioned Velin district, service yard, resident roster, and workshop shift. Definitions and initial instances are separate from mutable runtime state.
 
 One tick is one day. The versioned SplitMix64 state, command/event allocators, pending shipments, world and history are persisted. Collections and tie-breaks are ordered. Canonical schema-v1 compact JSON plus SHA-256 defines the state digest, independently of SQLite file layout. Replay reconstructs the initial fixture/seed, regenerates autonomous actions and applies recorded external commands in order, then compares the entire state and event stream. See [decisions](docs/DECISIONS.md) for phase order and limits. Cross-platform determinism has not been tested.
 
-The district uses a permissive multi-membership charter with officer eligibility and delegation, public organization membership, one supply type, person-owned accounts and fixed daily schedules. The yard and clinic block use original primitive geometry. The district now has 100 persistent people, three organizations, and two institutions. The wider map, more institutions, and work and companion interactions remain on the M2 roadmap. The population expansion was verified on Linux headlessly. Its interactive Windows playtest, desktop exports, and cross-platform physics still need verification.
+The district uses a permissive multi-membership charter with officer eligibility and delegation, public organization membership, one supply type, person-owned accounts and fixed daily schedules. The yard and clinic block use original primitive geometry. The district now has 100 persistent people, three organizations, and two institutions. The wider map, more institutions, and companion interactions remain on the M2 roadmap. The paid workshop shift still needs interactive Windows verification. Desktop exports and cross-platform physics still need verification.
 
 The original specifications and [CODEX_MASTER_PROMPT.md](CODEX_MASTER_PROMPT.md) remain the design/assignment references. Changes to implementation details do not erase long-term design commitments.
