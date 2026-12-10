@@ -474,7 +474,7 @@ func _physics_process(delta: float) -> void:
     encounter_clock -= delta
     if encounter_clock <= WARNING and not hazard_ring.visible:
         sound.stream = CHARGE
-        if DisplayServer.get_name() != "headless":
+        if AudioServer.get_driver_name() != "Dummy":
             sound.play()
     hazard_ring.visible = encounter_clock <= WARNING
     var charge := clampf(1.0 - encounter_clock / WARNING, 0.0, 1.0)
@@ -493,7 +493,7 @@ func _physics_process(delta: float) -> void:
     automaton.scale.y = 1.0 + charge * 0.32 - recovery * 0.24
     if encounter_clock <= 0.0:
         sound.stream = DISCHARGE
-        if DisplayServer.get_name() != "headless":
+        if AudioServer.get_driver_name() != "Dummy":
             sound.play()
         encounter_clock = CYCLE
         if _near(_position("automaton"), model.hazard_cm * 0.01) and pawn.is_on_floor():

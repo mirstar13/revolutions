@@ -90,7 +90,7 @@ func set_service(restored: bool) -> void:
         lamp.light_energy = 0.95 if restored else 0.55
     ambience.volume_db = -20.0 if restored else -33.0
     ambience.pitch_scale = 1.0 if restored else 0.72
-    if DisplayServer.get_name() != "headless" and not ambience.playing:
+    if AudioServer.get_driver_name() != "Dummy" and not ambience.playing:
         ambience.play()
 
 func _exit_tree() -> void:
