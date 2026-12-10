@@ -46,15 +46,19 @@ jobs:
             throw 'Unexpected Godot archive hash'
           }
           Expand-Archive -LiteralPath $archive -DestinationPath $engine
-          python tools/prepare-godot.py --godot (Join-Path $engine Godot_v4.7.2-stable_win64.exe)
-          if ($LASTEXITCODE -ne 0) { throw 'Windows Godot preparation failed' }
-          $console = Join-Path $engine Godot_v4.7.2-stable_win64_console.exe
-          & $console --headless --path frontends/godot --quit-after 10 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/godot-launch.log"
+          Set-Alias -Name godot -Value (Join-Path $engine Godot_v4.7.2-stable_win64_console.exe)
+          python tools/prepare-godot.py --register-only
+          if ($LASTEXITCODE -ne 0) { throw 'Windows extension registration failed' }
+          godot --headless --path frontends/godot --editor --import 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/godot-import.log"
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$env:RUNNER_TEMP/godot-import.log" -Pattern '^\s*(SCRIPT )?ERROR:')) {
+            throw 'Windows Godot import failed'
+          }
+          godot --headless --path frontends/godot --quit-after 10 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/godot-launch.log"
           if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$env:RUNNER_TEMP/godot-launch.log" -Pattern '^\s*(SCRIPT )?ERROR:')) {
             throw 'Windows Godot launch failed'
           }
           $env:REVOLUTION_YARD_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP yard.db
-          & $console --headless --fixed-fps 60 --path frontends/godot --script yard_smoke.gd 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/godot-yard.log"
+          godot --headless --fixed-fps 60 --path frontends/godot --script yard_smoke.gd 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/godot-yard.log"
           if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$env:RUNNER_TEMP/godot-yard.log" -Pattern '^\s*(SCRIPT )?ERROR:')) {
             throw 'Windows yard smoke test failed'
           }

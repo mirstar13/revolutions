@@ -9,7 +9,13 @@ import sys
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--godot", default="godot", help="Path to the Godot executable")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--godot", default="godot", help="Path to the Godot executable")
+    mode.add_argument(
+        "--register-only",
+        action="store_true",
+        help="Register the extension so you can run the import from your shell",
+    )
     args = parser.parse_args()
 
     project = Path(__file__).resolve().parents[1] / "frontends/godot"
@@ -21,6 +27,9 @@ def main():
     entry = "res://revolution.gdextension"
     if entry not in entries:
         registry.write_text("\n".join([*entries, entry]) + "\n", encoding="utf-8")
+    if args.register_only:
+        print("Native extension registered in", registry)
+        return
 
     print("Importing Godot assets for", project, flush=True)
     try:
@@ -33,7 +42,11 @@ def main():
             timeout=120,
         )
     except FileNotFoundError:
-        sys.exit("Godot executable not found. Add Godot to PATH or pass --godot <executable>.")
+        sys.exit(
+            "Python could not launch Godot. Pass its executable path with --godot.\n"
+            "If godot already works in your shell, the extension is registered. Run:\n"
+            "  godot --headless --path frontends/godot --editor --import"
+        )
     except subprocess.TimeoutExpired:
         sys.exit("Godot import timed out after 120 seconds.")
 

@@ -57,7 +57,15 @@ godot --path frontends/godot
 
 Run the prepare command after pulling changes so Godot imports any new assets before launch. If Godot is outside PATH, pass its executable path to the script with `--godot`.
 
-On 64-bit Windows, use the same commands in PowerShell with a native x86-64 Rust toolchain. If Python is installed via the Windows launcher, use `py -3 tools/prepare-godot.py`. With the default Cargo target directory, Godot loads `target\debug\godot_extension.dll` for the development launch. The extension descriptor also maps the release DLL. OpenGL Compatibility is the project's renderer on both Windows and Linux.
+On 64-bit Windows, use a native x86-64 Rust toolchain. If Python is installed via the Windows launcher, use `py -3` in place of `python3`. With the default Cargo target directory, Godot loads `target\debug\godot_extension.dll` for the development launch. The extension descriptor also maps the release DLL. OpenGL Compatibility is the project's renderer on both Windows and Linux.
+
+If PowerShell resolves `godot` through an alias or function, register the extension with Python and run the import in that PowerShell session.
+
+```powershell
+python3 tools/prepare-godot.py --register-only
+godot --headless --path frontends/godot --editor --import
+godot --path frontends/godot
+```
 
 | Input | Action |
 |---|---|
