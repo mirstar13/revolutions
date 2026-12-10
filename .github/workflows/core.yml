@@ -30,7 +30,32 @@ jobs:
       - name: Import, drive both yard routes and replay the SQLite save
         if: runner.os == 'Linux'
         run: |
-          python3 tools/prepare-godot.py
           export REVOLUTION_YARD_SMOKE_SAVE="$RUNNER_TEMP/yard.db"
           bash tools/test-godot.sh yard_smoke
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_YARD_SMOKE_SAVE"
+
+      - name: Prepare and playtest a clean Windows checkout
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP godot.zip
+          $engine = Join-Path $env:RUNNER_TEMP godot-engine
+          Invoke-WebRequest -Uri https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953') {
+            throw 'Unexpected Godot archive hash'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $engine
+          python tools/prepare-godot.py --godot (Join-Path $engine Godot_v4.7.2-stable_win64.exe)
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Godot preparation failed' }
+          $console = Join-Path $engine Godot_v4.7.2-stable_win64_console.exe
+          & $console --headless --path frontends/godot --quit-after 10 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/godot-launch.log"
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$env:RUNNER_TEMP/godot-launch.log" -Pattern '^\s*(SCRIPT )?ERROR:')) {
+            throw 'Windows Godot launch failed'
+          }
+          $env:REVOLUTION_YARD_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP yard.db
+          & $console --headless --fixed-fps 60 --path frontends/godot --script yard_smoke.gd 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/godot-yard.log"
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$env:RUNNER_TEMP/godot-yard.log" -Pattern '^\s*(SCRIPT )?ERROR:')) {
+            throw 'Windows yard smoke test failed'
+          }
+          cargo run --locked -p sim-cli -- replay --save "$env:REVOLUTION_YARD_SMOKE_SAVE"

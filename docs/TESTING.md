@@ -68,7 +68,7 @@ Record release build, CPU/RAM, seed, scenario size, ticks, elapsed time, events 
 
 ## M2.5 Service Yard
 
-Build the extension, register it with `python3 tools/prepare-godot.py`, then run:
+Build the extension, then run the Linux smoke helper. It prepares the project before launching the tests.
 
 ```sh
 bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke

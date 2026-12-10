@@ -47,13 +47,15 @@ A transfer uses `{"Transfer":{"recipient":3,"amount":20}}`; Mira and actor 3 are
 
 ## Play the Velin district
 
-From the repository root, build and register the native adapter, then launch Godot 4.7.2:
+From the repository root, build the native adapter, prepare the project, and launch Godot 4.7.2.
 
 ```sh
 cargo build --locked -p godot-extension
 python3 tools/prepare-godot.py
 godot --path frontends/godot
 ```
+
+Run the prepare command after pulling changes so Godot imports any new assets before launch. If Godot is outside PATH, pass its executable path to the script with `--godot`.
 
 On 64-bit Windows, use the same commands in PowerShell with a native x86-64 Rust toolchain. If Python is installed via the Windows launcher, use `py -3 tools/prepare-godot.py`. With the default Cargo target directory, Godot loads `target\debug\godot_extension.dll` for the development launch. The extension descriptor also maps the release DLL. OpenGL Compatibility is the project's renderer on both Windows and Linux.
 
@@ -103,7 +105,7 @@ cargo run --locked -p sim-cli -- replay --save /tmp/velin-clinic.db
 The local CLI accepts trusted encounter samples in centimetres. Godot submits them from its collision-resolved pawn. Rust checks the actor, site, range and interaction state. The accepted commands record every lasting outcome for replay.
 
 ```sh
-godot --headless --path frontends/godot --editor --import
+python3 tools/prepare-godot.py
 godot --headless --path frontends/godot --script smoke.gd
 godot --headless --fixed-fps 60 --path frontends/godot --script yard_smoke.gd
 godot --headless --fixed-fps 60 --path frontends/godot --script district_smoke.gd
@@ -113,7 +115,7 @@ godot --headless --fixed-fps 60 --path frontends/godot --script civic_smoke.gd
 godot --headless --fixed-fps 60 --path frontends/godot --script quay_smoke.gd
 ```
 
-Run `tools/prepare-godot.py` before the first import. Godot 4.7.2 and godot-rust 0.5.6 otherwise abort on discovering the extension during the import scan. The helper registers it in the ignored editor cache so it loads at startup. The Linux smoke tests drive movement, input, and clinic deliveries through the real scene. The project owner verified the yard, clinic supply loop, population expansion, workshop shift, companion and civic plaza on Windows. East Quay was verified through the Linux headless playthrough.
+The prepare script registers the extension before running Godot's headless import. Startup registration avoids an abort when Godot 4.7.2 and godot-rust 0.5.6 discover the extension during the import scan. The Linux smoke tests drive movement, input, and clinic deliveries through the real scene. The project owner verified the yard, clinic supply loop, population expansion, workshop shift, companion and civic plaza on Windows. East Quay was verified through the Linux headless playthrough.
 
 ## Verify
 
@@ -123,7 +125,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-For core-only development: `cargo test -p sim-core -p sim-store -p sim-cli`. Godot is not needed to compile/test the Rust workspace because bindings use the pinned pre-generated 4.7 API. The separate Godot smoke commands cover the engine round-trip, physical yard routes, and both player deliveries plus the courier fallback. The Foundation workflow builds both native adapters and runs the pinned Godot import, both yard routes and SQLite replay on Linux. To run the same engine checks locally after building and registering the extension, use `bash tools/test-godot.sh yard_smoke`.
+For core-only development: `cargo test -p sim-core -p sim-store -p sim-cli`. Godot is not needed to compile/test the Rust workspace because bindings use the pinned pre-generated 4.7 API. The separate Godot smoke commands cover the engine round-trip, physical yard routes, and both player deliveries plus the courier fallback. The Foundation workflow builds both native adapters and runs the pinned Godot import, both yard routes and SQLite replay on Linux and Windows. After building the extension, run the Linux engine checks with `bash tools/test-godot.sh yard_smoke`.
 
 Tests cover [T01–T17](docs/TESTING.md): actual transitions, same-seed state and event equality, changed affiliations under different seeds, external command replay, pending-delivery save/load continuation, permission/lifecycle checks, rollback on rejection, conservation, controller/support/owner independence, contradictory/scoped reports, read-only views, valid history links, corrupt/versioned saves and atomic rollback on an injected SQL failure. No tests are ignored. [M0 status](docs/M0_STATUS.md) records current results and a measured smoke workload.
 
