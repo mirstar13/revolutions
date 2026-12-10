@@ -453,6 +453,10 @@ fn keyed_support_replays_sparse_factions_and_binds_another_protagonist() {
             .map(|id| Organization {
                 id: OrgId(*id),
                 name: format!("Registry {id}"),
+                appearance: Some(FactionAppearance {
+                    color_rgb: [80, 145, *id as u8],
+                    emblem: "◇".into(),
+                }),
             })
             .collect();
         for p in &mut s.people {
@@ -484,7 +488,24 @@ fn keyed_support_replays_sparse_factions_and_binds_another_protagonist() {
         let mut invalid = s.clone();
         invalid.locations[0].support.factions.insert(OrgId(99), 0);
         assert!(invalid.validate().is_err());
+        let mut invalid_style = s.clone();
+        invalid_style.organizations[0]
+            .appearance
+            .as_mut()
+            .unwrap()
+            .emblem = "too long".into();
+        assert!(invalid_style.validate().is_err());
         let mut world = World::new(s, 42).unwrap();
+        let view = world.snapshot(ViewContext::Developer).unwrap();
+        let style = view
+            .organizations
+            .iter()
+            .find(|org| org.id == OrgId(17))
+            .unwrap()
+            .appearance
+            .as_ref()
+            .unwrap();
+        assert_eq!(style.color_rgb, [80, 145, 17]);
         let actor = world.player_controller().character;
         assert_eq!(actor, PersonId(2));
         submit(

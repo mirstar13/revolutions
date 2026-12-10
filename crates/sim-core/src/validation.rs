@@ -19,6 +19,16 @@ impl Scenario {
         {
             return Err("invalid or duplicate organization ID".into());
         }
+        for organization in &self.organizations {
+            if organization.appearance.as_ref().is_some_and(|appearance| {
+                let emblem = appearance.emblem.as_str();
+                emblem.trim().is_empty()
+                    || emblem.chars().count() > 3
+                    || emblem.chars().any(char::is_control)
+            }) {
+                return Err("invalid faction emblem".into());
+            }
+        }
         let max_people = if self.neighborhood.is_some() { 128 } else { 30 };
         let max_sites = if self.waterfront.is_some() {
             5

@@ -115,7 +115,7 @@ func update_civic(yard: Node3D, view: Dictionary, orgs: Array, memberships: Arra
         add_child(plaza)
         plaza.build(yard, view, orgs, memberships)
     else:
-        plaza.update_model(view, memberships)
+        plaza.update_model(view, memberships, orgs)
 
 func update_waterfront(yard: Node3D, view: Dictionary) -> void:
     if quay != null and (view.is_empty() or quay.model.layout != view.layout):

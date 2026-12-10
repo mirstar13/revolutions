@@ -39,6 +39,21 @@ func _run() -> void:
     require(scene.clinic_material.albedo_color != original_clinic, "Service did not change welfare presentation")
     require(scene.state.reports.size() == 1, "Actor received private report")
     require(scene.terminal.text.contains("consignment"), "Actual report absent from terminal")
+    # Feed the production display a different roster without changing the saved world.
+    scene.state.locations[0].controller = 47
+    scene.state.organizations.append({
+        "id": 47,
+        "name": "Harbor Guild",
+        "appearance": {"color_rgb": [70, 180, 90], "emblem": "◇"},
+    })
+    var previous_support: String = scene.support_caption.text
+    scene._refresh_presentation()
+    require(scene.controller_caption.text.contains("◇  Harbor Guild"), "Sparse organization ID selects the authored emblem and name")
+    require(scene.controller_banner.material_override.albedo_color.is_equal_approx(Color8(70, 180, 90)), "Sparse organization ID selects its authored tint")
+    require(scene.support_caption.text == previous_support, "Changing the controller leaves public support independent")
+    scene.state.organizations.back().erase("appearance")
+    scene._refresh_presentation()
+    require(scene.controller_caption.text.contains("Harbor Guild") and scene.controller_banner.material_override.albedo_color.is_equal_approx(Color("#a5aca6")), "Unprofiled faction keeps its name and uses the neutral tint")
     scene.queue_free()
     await process_frame
     if failed:

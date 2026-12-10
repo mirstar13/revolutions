@@ -8,6 +8,9 @@ var status: Label
 var clinic_material: StandardMaterial3D
 var controller_banner: MeshInstance3D
 var support_marker: MeshInstance3D
+var controller_caption: Label3D
+var support_caption: Label3D
+const FactionAppearance = preload("res://faction_appearance.gd")
 const Yard = preload("res://service_yard.gd")
 
 @export var district_enabled := true
@@ -42,8 +45,15 @@ func _ready() -> void:
     _set_journal(false)
 
 func _build_district_indicators() -> void:
-    controller_banner = yard._box(yard, Vector3(8.8, 2.4, -2.0), Vector3(0.65, 1.4, 0.18), "#5b737f")
-    support_marker = yard._box(yard, Vector3(8.8, 3.28, -2.0), Vector3(1.0, 0.16, 0.18), "#8faaa0")
+    yard._box(yard, Vector3(6.7, 2.25, -2.00), Vector3(3.6, 1.42, 0.10), "#293439")
+    controller_banner = yard._box(yard, Vector3(6.7, 2.76, -1.93), Vector3(3.40, 0.12, 0.04), "#a5aca6")
+    support_marker = yard._box(yard, Vector3(6.7, 1.78, -1.93), Vector3(2.1, 0.08, 0.04), "#a5aca6")
+    controller_caption = yard._sign("", Vector3(6.7, 2.51, -1.86))
+    support_caption = yard._sign("", Vector3(6.7, 2.08, -1.86))
+    for caption in [controller_caption, support_caption]:
+        caption.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+        caption.pixel_size = 0.0048
+        caption.font_size = 24
     var indicator := yard._box(yard, Vector3(-8.8, 2.4, -2.0), Vector3(0.65, 1.1, 0.18), "#53645b")
     clinic_material = indicator.material_override as StandardMaterial3D
 
@@ -199,12 +209,21 @@ func active_person() -> Dictionary:
 func _refresh_presentation() -> void:
     var district: Dictionary = state.locations[0]
     var clinic: Dictionary = state.locations[1]
-    var banner_material := controller_banner.material_override as StandardMaterial3D
-    banner_material.albedo_color = Color(0.34, 0.45, 0.55) if district.controller == 1 else Color(0.62, 0.47, 0.29)
-    # Welfare changes brightness independently from controller colors.
+    var controller := FactionAppearance.find(state.organizations, int(district.controller))
+    controller_banner.material_override.albedo_color = FactionAppearance.tint(controller)
+    controller_caption.text = "CONTROL   " + FactionAppearance.caption(controller, "Unlisted")
     clinic_material.albedo_color = Color(0.32, 0.36, 0.34).lerp(Color(0.66, 0.68, 0.56), float(clinic.welfare) / 100.0)
-    # Community support remains independent from the current controller.
-    support_marker.scale.x = 0.5 + float(district.support.factions.get("2", 0)) / 5000.0
+    # Use the largest public support share. Ordered organization IDs break faction ties.
+    var strongest: Dictionary = {}
+    var basis_points := int(district.support.neutral)
+    for organization in state.organizations:
+        var share := int(district.support.factions.get(str(int(organization.id)), 0))
+        if share > basis_points:
+            strongest = organization
+            basis_points = share
+    support_marker.material_override.albedo_color = FactionAppearance.tint(strongest)
+    support_marker.scale.x = maxf(0.03, basis_points / 10000.0)
+    support_caption.text = "SUPPORT   %s   %d%%" % [FactionAppearance.caption(strongest, "Unaffiliated"), roundi(basis_points / 100.0)]
 
 func _set_journal(open: bool) -> void:
     journal.visible = open

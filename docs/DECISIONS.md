@@ -93,3 +93,8 @@ When a proposed choice conflicts with approved design, preserve approved design 
 
 - The first local control assignment is a recorded `BindPlayer` command. It starts at tick zero in a new Godot campaign and at the loaded tick for an older campaign. Replay runs the original autonomous rules until the recorded assignment. Observer campaigns continue to run every active resident autonomously. Opening an existing campaign binds its protagonist in memory, and saving commits the binding along with later commands.
 - The controlled character is excluded from daily affiliation decisions. The trusted core command can reassign local control to another active character. The former character then resumes the daily affiliation routine. Godot uses the saved binding for commands and actor views.
+
+## M2.6 faction profiles and relay bay
+
+- A faction can declare an RGB color and a short emblem in `Organization.appearance`. Saves from earlier content omit the field and retain their original canonical bytes. The renderer uses neutral styling when a profile is absent. Official signage takes its identity from territorial control. The local support board takes its share from public support and resolves ties in deterministic order.
+- The relay bay uses the current Rust service flag for its sign, lights and audio. Decorative assemblies share surfaces and retain the established movement collision shapes, contact points and consequences.

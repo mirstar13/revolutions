@@ -94,3 +94,9 @@ For a Windows playtest, launch the game using the README commands and add `-- --
 ## M2.6 local player ownership
 
 The acceptance test binds a local player after seven simulated days, exercises autonomous NPC affiliation and explicit player affiliation, reassigns control, checks that the former character resumes the NPC routine, and verifies snapshot and replay equality. The native `smoke.gd` suite checks that the player’s membership survives stepping through the daily affiliation phase. The Windows and Linux CI jobs both run the full smoke suite.
+
+## M2.6 faction appearance and service presentation
+
+The Rust sparse-faction test checks that authored profiles survive snapshots and replay, and rejects invalid emblems. `smoke.gd` exercises the production faction display with a nonconsecutive ID and the neutral fallback. `yard_smoke.gd` checks the offline and restored relay states, response to an accepted pulse and restoration after reload. For rendered comparison, run the yard smoke with the Compatibility renderer at 1280×800 and 800×600 and set `REVOLUTION_YARD_CAPTURE_PREFIX` to a writable file prefix. It captures the approach and the relay bay before and after restoring service.
+
+For a Windows playtest, launch with `-- --yard-only` and use either encounter route to enter the relay bay. Compare the amber fixtures and offline sign against the teal fixtures and service sign after pressing E at the relay. The hum changes with service. With audio muted, the sign and colored lights still indicate the state. Open the full district to see faction profiles at the Civic Plaza registries.

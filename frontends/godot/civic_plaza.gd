@@ -1,7 +1,7 @@
 extends Node3D
 ## Physical desks and a civic terminal for the registry, stewardship and clinic reserve.
 
-const FACTION_COLORS := ["#8babae", "#d0a970", "#7bb39a"]
+const FactionAppearance = preload("res://faction_appearance.gd")
 const STATUS := {
     "JoinCircle": "Join the Civic Circle at its desk.",
     "Contribute": "Complete a workshop shift or help deliver the clinic parcel.",
@@ -21,13 +21,12 @@ var terminal: Vector3
 var screen: Label3D
 var control_sign: Label3D
 var support_strip: MeshInstance3D
-var organization_names: Dictionary
+var organizations: Array
 var east_gate := StaticBody3D.new()
 var quay_sign: Label3D
 
 func build(yard: Node3D, snapshot: Dictionary, orgs: Array, member_ids: Array) -> void:
-    for org in orgs:
-        organization_names[int(org.id)] = str(org.name)
+    organizations = orgs
     terminal = _point(snapshot.layout.terminal)
 
     yard._box(self, Vector3(0, -0.25, 45.9), Vector3(35, 0.5, 24.0), "#656d65", true)
@@ -57,10 +56,10 @@ func build(yard: Node3D, snapshot: Dictionary, orgs: Array, member_ids: Array) -
         var id := int(desk.organization)
         var at := _point(desk.at)
         yard._box(self, at + Vector3(0, 0.46, 0.26), Vector3(1.7, 0.92, 0.7), "#52625b", true)
-        yard._box(self, at + Vector3(0, 1.02, 0.28), Vector3(1.84, 0.12, 0.80), FACTION_COLORS[posmod(id - 1, FACTION_COLORS.size())])
+        var trim: MeshInstance3D = yard._box(self, at + Vector3(0, 1.02, 0.28), Vector3(1.84, 0.12, 0.80), "#a5aca6")
         var sign := _sign("", at + Vector3.UP * 1.86, 28)
-        desks.push_back({"id": id, "at": at, "sign": sign})
-    update_model(snapshot, member_ids)
+        desks.push_back({"id": id, "at": at, "sign": sign, "trim": trim})
+    update_model(snapshot, member_ids, orgs)
 
 func _point(point: Dictionary) -> Vector3:
     return Vector3(point.x * 0.01, 0, point.z * 0.01)
@@ -75,15 +74,21 @@ func _sign(value: String, at: Vector3, size: int) -> Label3D:
     add_child(sign)
     return sign
 
-func update_model(snapshot: Dictionary, member_ids: Array) -> void:
+func update_model(snapshot: Dictionary, member_ids: Array, orgs: Array) -> void:
     model = snapshot
+    organizations = orgs
     memberships = member_ids
     screen.text = "STEWARD  %s\nRESERVE  %d UNITS\n%s" % [model.steward_name, model.treasury_stock, STATUS[model.status]]
-    control_sign.text = "CANAL CIVIC PLAZA\nControl: %s · Civic support: %d%%" % [model.controller_name, roundi(float(model.support_basis_points) / 100)]
+    var controller := FactionAppearance.find(organizations, int(model.controller))
+    control_sign.text = "CANAL CIVIC PLAZA\nControl: %s · Civic support: %d%%" % [FactionAppearance.caption(controller, model.controller_name), roundi(float(model.support_basis_points) / 100)]
+    var circle := FactionAppearance.find(organizations, int(model.circle))
+    support_strip.material_override.albedo_color = FactionAppearance.tint(circle)
     support_strip.scale.x = maxf(0.03, float(model.support_basis_points) / 10000.0)
     for desk in desks:
         var joined := memberships.has(float(desk.id))
-        desk.sign.text = "%s\n%s" % [organization_names[desk.id], "MEMBER" if joined else "PUBLIC REGISTRY"]
+        var organization := FactionAppearance.find(organizations, desk.id)
+        desk.trim.material_override.albedo_color = FactionAppearance.tint(organization)
+        desk.sign.text = "%s\n%s" % [FactionAppearance.caption(organization, "Public registry"), "MEMBER" if joined else "PUBLIC REGISTRY"]
 
 func action(yard: Node3D) -> Variant:
     for desk in desks:
@@ -112,9 +117,9 @@ func hint(yard: Node3D) -> String:
     var choice: Variant = action(yard)
     if choice is Dictionary:
         if choice.has("Join"):
-            return "E  Join %s" % organization_names[choice.Join.organization]
+            return "E  Join %s" % FactionAppearance.find(organizations, choice.Join.organization).name
         if choice.has("Leave"):
-            return "E  Leave %s" % organization_names[choice.Leave.organization]
+            return "E  Leave %s" % FactionAppearance.find(organizations, choice.Leave.organization).name
     return ""
 
 func set_quay_access(open: bool) -> void:

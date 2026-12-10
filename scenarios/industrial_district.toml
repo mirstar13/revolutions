@@ -1,5 +1,5 @@
 schema = 1
-content_version = "industrial-district-1"
+content_version = "industrial-district-2"
 name = "Velin industrial district"
 control_day = 10
 incident_day = 2
@@ -17,12 +17,15 @@ shipment_days = 1
 [[organizations]]
 id = 1
 name = "Aster Directorate"
+appearance = { color_rgb = [98, 148, 166], emblem = "▲" }
 [[organizations]]
 id = 2
 name = "Lantern Assembly"
+appearance = { color_rgb = [193, 139, 73], emblem = "◈" }
 [[organizations]]
 id = 3
 name = "Velin Civic Circle"
+appearance = { color_rgb = [102, 160, 122], emblem = "●" }
 
 [[locations]]
 id = 1

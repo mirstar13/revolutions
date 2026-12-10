@@ -21,6 +21,15 @@ id!(PersonId, OrgId, LocationId, InstitutionId, EventId);
 pub struct Organization {
     pub id: OrgId,
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appearance: Option<FactionAppearance>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FactionAppearance {
+    pub color_rgb: [u8; 3],
+    pub emblem: String,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

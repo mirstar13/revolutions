@@ -72,3 +72,5 @@ The east end of the quay has a traversable freight basin. Marked gantry jumps an
 ## M2.6 action sandbox and visual identity
 
 The first increment records local player control and protects that character’s political decisions while NPCs keep their autonomous affiliations. Windows and Linux CI run all seven Godot suites. The proposed reference location, faction presentation, and gameplay acceptance checks are in [the M2.6 assignment](M2_6_CODEX_PROMPT.md).
+
+The Service Yard now has a textured relay bay, modular industrial fixtures, new automaton feedback and distinct service states. Faction styles are authored in scenario data and appear on the yard board and plaza registries. The next increment in the M2.6 assignment covers the reusable encounter, physical object custody and terminal interactions.

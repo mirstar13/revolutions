@@ -32,3 +32,9 @@ Blender to glTF 2.0 with defined units, origin, naming, materials, LODs, collisi
 ## Service Yard assets
 
 The district figure uses Godot primitives with feet at the origin and one world unit per metre. Mira's standing height is about 1.7 m. The coat uses an original 8×8 grayscale weave, lossless import, nearest filtering and no mipmaps. Residents instance the same scene and tint the coat. Shoulder and hip pivots allow the pawn to swing limbs independently of the collision capsule. The two original mono PCM cues use rising and falling tones. The project renders 3D at 75% of each window dimension and draws the HUD on a separate canvas.
+
+## M2.6 relay bay and faction presentation
+
+Boots, visible hands and a tool pocket add detail to the shared workwear silhouette. The relay bay uses metre-scale fabricated frames, bulkheads, station shells and mounting panels. Shared triplanar concrete and tread materials tile at fixed world scales with nearest mipmapped sampling. The two 64×64 textures and the mono relay loop are original project assets. The loop is a sum of periodic tones at 22,050 Hz. Separate emissive fixtures and a status sign communicate the amber offline and teal operating states. The automaton’s eye shows its warning and recovery phases, then flashes when Rust accepts a pulse that lowers integrity.
+
+Faction appearance is public scenario data. The yard shows the controller’s official colors and emblem above a separate measure of the largest public support share, including neutral. Civic Plaza registry desks use the same faction data. An organization without a profile keeps its name and uses neutral styling.

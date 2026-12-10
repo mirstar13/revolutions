@@ -4,6 +4,7 @@ extends Node3D
 const Pawn = preload("res://yard_pawn.gd")
 const ClinicBlock = preload("res://clinic_block.gd")
 const CompanionActor = preload("res://companion_actor.gd")
+const IndustrialYard = preload("res://industrial_yard.gd")
 const CYCLE := 3.1
 const WARNING := 0.85
 
@@ -17,6 +18,9 @@ var companion: CompanionActor
 var targets: Dictionary
 var gate: StaticBody3D
 var automaton: MeshInstance3D
+var automaton_eye: MeshInstance3D
+var industrial := IndustrialYard.new()
+var pulse_flash := 0.0
 var vanes: Array[MeshInstance3D] = []
 var hazard_ring: MeshInstance3D
 var relay: MeshInstance3D
@@ -49,10 +53,14 @@ func _ready() -> void:
         "UseAid": _position("aid"),
         "PulseAutomaton": _position("automaton"),
     }
-    _box(self, Vector3(0, -0.25, 0.25), Vector3(20.8, 0.5, 16.3), "#3a4143", true)
+    add_child(industrial)
+    var floor_mesh := _box(self, Vector3(0, -0.25, 0.25), Vector3(20.8, 0.5, 16.3), "#3a4143", true)
+    floor_mesh.material_override = industrial.concrete
     for x in [-10.2, 10.2]:
-        _box(self, Vector3(x, 1.8, 0.25), Vector3(0.45, 3.6, 16.3), "#495052", true)
-    _box(self, Vector3(0, 1.8, -7.8), Vector3(20.8, 3.6, 0.45), "#495052", true)
+        var wall := _box(self, Vector3(x, 1.8, 0.25), Vector3(0.45, 3.6, 16.3), "#495052", true)
+        wall.material_override = industrial.concrete
+    var end_wall := _box(self, Vector3(0, 1.8, -7.8), Vector3(20.8, 3.6, 0.45), "#495052", true)
+    end_wall.material_override = industrial.concrete
     if district_model.is_empty():
         _box(self, Vector3(0, 1.8, 8.25), Vector3(20.8, 3.6, 0.45), "#495052", true)
     else:
@@ -64,11 +72,17 @@ func _ready() -> void:
     var gate_pos := _position("gate")
     for side in [-1, 1]:
         var width := 10.2 - (1.3 + gate_pos.x * float(side))
-        _box(self, gate_pos + Vector3(side * (1.3 + width * 0.5), 1.8, 0), Vector3(width, 3.6, 0.45), "#596161", true)
+        var bulkhead := _box(self, gate_pos + Vector3(side * (1.3 + width * 0.5), 1.8, 0), Vector3(width, 3.6, 0.45), "#596161", true)
+        bulkhead.material_override = industrial.steel
+        _box(self, gate_pos + Vector3(side * (1.3 + width * 0.5), 1.12, 0.239), Vector3(width, 0.14, 0.025), "#a7854e")
     gate = StaticBody3D.new()
     gate.position = gate_pos
     add_child(gate)
-    _box(gate, Vector3(0, 1.6, 0), Vector3(2.6, 3.2, 0.32), "#a27b50", true)
+    _box(gate, Vector3(0, 1.6, 0), Vector3(2.6, 3.2, 0.32), "#626b64", true)
+    for y in [0.42, 0.85, 1.28, 1.71, 2.14, 2.57, 3.0]:
+        var shutter := _box(gate, Vector3(0, y, 0.17), Vector3(2.55, 0.36, 0.09), "#ffffff")
+        shutter.material_override = industrial.steel
+    industrial.build(self, gate_pos, targets.RestoreRelay)
     _station("SERVICE CONTROL", targets.ConsoleShutdown, "#429e95")
     console_display = _sign("", targets.ConsoleShutdown + Vector3(0, 1.16, 0.21))
     terminal_camera.position = targets.ConsoleShutdown + Vector3(0, 1.45, 1.95)
@@ -81,11 +95,16 @@ func _ready() -> void:
     sound.max_distance = 15.0
     add_child(sound)
     _station("FIRST AID", targets.UseAid, "#689b78")
-    relay = _station("RELAY", targets.RestoreRelay, "#a9644e")
-    _sign("SERVICE GATE", gate_pos + Vector3(0, 3.45, 0.28))
+    relay = _station("", targets.RestoreRelay, "#a9644e")
+    _sign("SERVICE GATE", gate_pos + Vector3(0, 3.43, 0.49))
 
-    automaton = _box(self, _position("automaton") + Vector3(0, 0.95, 0), Vector3(0.85, 1.3, 0.85), "#d67d58")
-    _box(automaton, Vector3(0, 0.16, 0.45), Vector3(0.56, 0.12, 0.06), "#f6d2a3")
+    automaton = _box(self, _position("automaton") + Vector3(0, 0.95, 0), Vector3(0.82, 0.78, 0.64), "#a78360")
+    _box(automaton, Vector3(0, 0.45, 0), Vector3(0.48, 0.23, 0.46), "#495659")
+    _box(automaton, Vector3(0, 0.17, 0.34), Vector3(0.69, 0.27, 0.12), "#343f44")
+    automaton_eye = _box(automaton, Vector3(0, 0.17, 0.412), Vector3(0.44, 0.095, 0.036), "#ffba76")
+    automaton_eye.material_override.emission_enabled = true
+    for side in [-1, 1]:
+        _box(automaton, Vector3(side * 0.28, -0.41, 0), Vector3(0.17, 0.44, 0.26), "#596565")
     for side in [-1, 1]:
         var vane := _box(automaton, Vector3(side * 0.53, 0.22, 0), Vector3(0.52, 0.11, 0.48), "#9aac9e")
         vanes.append(vane)
@@ -108,9 +127,13 @@ func _ready() -> void:
     # Low trim marks the two side lanes without blocking either route.
     for x in [-6.9, 6.9]:
         _box(self, Vector3(x, 0.015, 5.75), Vector3(0.16, 0.03, 3.4), "#699488")
+    for z in [3.7, 4.5, 5.3, 6.1]:
+        for x in [-1.08, 1.08]:
+            _box(self, Vector3(x, 0.007, z), Vector3(0.10, 0.014, 0.40), "#b0a078")
     var light := DirectionalLight3D.new()
     light.rotation_degrees = Vector3(-58, -35, 0)
-    light.light_energy = 1.2
+    light.light_energy = 0.94
+    light.light_color = Color("#d5e0dc")
     add_child(light)
     var atmosphere := WorldEnvironment.new()
     atmosphere.environment = Environment.new()
@@ -118,7 +141,7 @@ func _ready() -> void:
     atmosphere.environment.background_color = Color("#566765")
     atmosphere.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     atmosphere.environment.ambient_light_color = Color("#b2c3bd")
-    atmosphere.environment.ambient_light_energy = 0.6
+    atmosphere.environment.ambient_light_energy = 0.53
     add_child(atmosphere)
 
     pawn = Pawn.new()
@@ -155,8 +178,10 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, color: String, solid: bool
 
 func _station(text: String, at: Vector3, color: String) -> MeshInstance3D:
     _box(self, at + Vector3.UP * 0.39, Vector3(0.8, 0.78, 0.6), "#4d5858", true)
+    industrial.decorate_station(self, at)
     var lamp := _box(self, at + Vector3.UP * 0.96, Vector3(0.62, 0.34, 0.39), color)
-    _sign(text, at + Vector3.UP * 1.48)
+    if not text.is_empty():
+        _sign(text, at + Vector3.UP * 1.48)
     return lamp
 
 func _sign(text: String, at: Vector3) -> Label3D:
@@ -215,6 +240,7 @@ func update_model(snapshot: Dictionary) -> void:
         if node is CollisionShape3D:
             node.set_deferred("disabled", model.gate_open)
     relay.material_override.albedo_color = Color("#80c6a4") if model.relay_restored else Color("#a9644e")
+    industrial.set_service(model.relay_restored)
     if offline:
         hazard_ring.hide()
     pawn.movement_enabled = not paused and not console_focused and model.own_health > 0
@@ -249,6 +275,7 @@ func reset_position() -> void:
         companion.reset_at_checkpoint()
     encounter_clock = CYCLE
     pulse_cooldown = 0.0
+    pulse_flash = 0.0
     pending_action = ""
 
 func close_console() -> void:
@@ -427,7 +454,10 @@ func _physics_process(delta: float) -> void:
         action_requested.emit("Dismiss", pawn.global_position)
     elif pending_action == "pulse" and can_pulse:
         pulse_cooldown = 0.65
+        var integrity_before: int = model.integrity
         action_requested.emit("PulseAutomaton", pawn.global_position)
+        if model.integrity < integrity_before:
+            pulse_flash = 0.20
     elif pending_action == "pulse" and model.route == null and model.own_health > 0 and pulse_cooldown <= 0.0:
         flash_notice("Pulse missed · face the automaton and move closer")
         notice_time = 0.75
@@ -447,6 +477,14 @@ func _physics_process(delta: float) -> void:
     automaton.rotation.y += delta * (0.65 + charge * 4.0)
     for index in vanes.size():
         vanes[index].rotation.z = (-1.0 if index == 0 else 1.0) * (0.15 + charge * 1.0)
+    var eye_color := Color("#ffc087").lerp(Color("#ff684b"), charge)
+    if recovery > 0.0:
+        eye_color = Color("#6d99a0")
+    if pulse_flash > 0.0:
+        eye_color = Color("#e6feff")
+        pulse_flash = maxf(0.0, pulse_flash - delta)
+    automaton_eye.material_override.albedo_color = eye_color
+    automaton_eye.material_override.emission = eye_color * 0.8
     automaton.scale.y = 1.0 + charge * 0.32 - recovery * 0.24
     if encounter_clock <= 0.0:
         sound.stream = DISCHARGE

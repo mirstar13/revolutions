@@ -41,6 +41,30 @@ material = SubResource("Coat")
 size = Vector3(0.19, 0.69, 0.22)
 material = SubResource("Dark")
 
+[sub_resource type="BoxMesh" id="Boot"]
+size = Vector3(0.20, 0.13, 0.33)
+material = SubResource("Dark")
+
+[sub_resource type="BoxMesh" id="Hand"]
+size = Vector3(0.115, 0.13, 0.145)
+material = SubResource("Skin")
+
+[sub_resource type="BoxMesh" id="Eye"]
+size = Vector3(0.035, 0.023, 0.012)
+material = SubResource("Dark")
+
+[sub_resource type="StandardMaterial3D" id="Webbing"]
+albedo_color = Color(0.35, 0.35, 0.29, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="Belt"]
+size = Vector3(0.50, 0.063, 0.33)
+material = SubResource("Webbing")
+
+[sub_resource type="BoxMesh" id="Pocket"]
+size = Vector3(0.13, 0.13, 0.045)
+material = SubResource("Webbing")
+
 [node name="DistrictFigure" type="Node3D"]
 
 [node name="Torso" type="Node3D" parent="."]
@@ -88,3 +112,35 @@ position = Vector3(0.13, 0.72, 0)
 [node name="Shape" type="MeshInstance3D" parent="LegR"]
 mesh = SubResource("LegRMesh")
 position = Vector3(0, -0.345, 0)
+
+[node name="Belt" type="MeshInstance3D" parent="Torso"]
+mesh = SubResource("Belt")
+position = Vector3(0, -0.22, 0)
+
+[node name="Pocket" type="MeshInstance3D" parent="Torso"]
+mesh = SubResource("Pocket")
+position = Vector3(0.125, 0.075, -0.15)
+
+[node name="EyeL" type="MeshInstance3D" parent="Face"]
+mesh = SubResource("Eye")
+position = Vector3(-0.063, 0.025, -0.145)
+
+[node name="EyeR" type="MeshInstance3D" parent="Face"]
+mesh = SubResource("Eye")
+position = Vector3(0.063, 0.025, -0.145)
+
+[node name="Hand" type="MeshInstance3D" parent="ArmL"]
+mesh = SubResource("Hand")
+position = Vector3(0, -0.54, 0)
+
+[node name="Hand" type="MeshInstance3D" parent="ArmR"]
+mesh = SubResource("Hand")
+position = Vector3(0, -0.54, 0)
+
+[node name="Boot" type="MeshInstance3D" parent="LegL"]
+mesh = SubResource("Boot")
+position = Vector3(0, -0.645, -0.035)
+
+[node name="Boot" type="MeshInstance3D" parent="LegR"]
+mesh = SubResource("Boot")
+position = Vector3(0, -0.645, -0.035)

@@ -77,8 +77,13 @@ func _run() -> void:
     check(scene.state.yard.gate_open, "Nearby E opens authorized gate")
     await walk(&"yard_forward", 40)
     check(scene.yard.pawn.position.z < -4.6, "Pawn crosses the opened gate")
+    check(scene.yard.industrial.relay_status.text == "RELAY OFFLINE", "The way into the relay bay shows the offline state")
+    var unpowered_color: Color = scene.yard.industrial.relay_lights[0].light_color
+    await capture("bay-offline")
     await key(KEY_E)
     check(scene.state.yard.relay_restored, "Physical console route restores the relay")
+    check(scene.yard.industrial.relay_status.text == "RELAY IN SERVICE" and scene.yard.industrial.relay_lights[0].light_color != unpowered_color, "The relay bay takes its presentation from saved service state")
+    await capture("bay-operating")
 
     if not OS.get_environment("REVOLUTION_YARD_CAPTURE_PREFIX").is_empty():
         scene.yard.reset_position()
@@ -109,6 +114,7 @@ func _run() -> void:
     for remaining in [2, 1, 0]:
         await pulse()
         check(scene.state.yard.integrity == remaining, "Click sends one in-range pulse to Rust")
+        check(scene.yard.pulse_flash > 0.0, "Accepted pulse gives visual feedback")
         await frames(41)
     check(scene.state.yard.route == "Pulse" and not scene.yard.automaton.visible, "Action route stops and hides the automaton")
     await walk(&"yard_forward", 85)
@@ -118,6 +124,8 @@ func _run() -> void:
     check(scene.state.yard.relay_restored, "Action route restores the same relay")
     var loaded: Dictionary = JSON.parse_string(scene.bridge.load_campaign(export_path))
     check(loaded.ok and loaded.value.yard.route == "Console" and loaded.value.yard.relay_restored, "Godot reloads the committed route")
+    scene._receive(JSON.stringify(loaded))
+    check(scene.yard.industrial.relay_status.text == "RELAY IN SERVICE", "Reload restores the relay sign")
     scene.queue_free()
     await process_frame
     if remove_save:
