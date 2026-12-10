@@ -28,6 +28,7 @@ var relay: MeshInstance3D
 var hud: Label
 var base_hud_text := ""
 var prompt: Label
+var reticle: Label
 var note: Label
 var encounter_clock := CYCLE
 var console_focused := false
@@ -255,7 +256,7 @@ func _build_hud() -> void:
     prompt.add_theme_font_size_override("font_size", 21)
     prompt.add_theme_constant_override("outline_size", 5)
     canvas.add_child(prompt)
-    var reticle := Label.new()
+    reticle = Label.new()
     reticle.set_anchors_preset(Control.PRESET_CENTER)
     reticle.offset_left = -8
     reticle.offset_top = -12
@@ -350,6 +351,8 @@ func reset_position() -> void:
 func close_console() -> void:
     if console_focused:
         pawn.set_third_person(pawn.third_person)
+        reticle.show()
+        note.show()
     console_focused = false
     pending_action = ""
     focused_action = ""
@@ -519,6 +522,9 @@ func _physics_process(delta: float) -> void:
         console_focused = true
         pawn.velocity = Vector3.ZERO
         pawn.movement_enabled = false
+        pawn.body_mesh.hide()
+        reticle.hide()
+        note.hide()
         terminals[focused_action].focus()
         _update_terminals()
     elif pending_action == "talk" and near_partner:
