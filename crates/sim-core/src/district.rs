@@ -65,6 +65,8 @@ pub(crate) struct Parcel {
     holder: PersonId,
     units: u64,
     pickup: EventId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    handoff: Option<EventId>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,6 +93,30 @@ impl DistrictState {
         self.parcel.as_ref().map_or(0, |p| p.units)
     }
 
+    pub(crate) fn delegated_holder(&self) -> Option<PersonId> {
+        self.parcel
+            .as_ref()
+            .filter(|parcel| parcel.handoff.is_some())
+            .map(|parcel| parcel.holder)
+    }
+
+    pub(crate) fn handoff(
+        &mut self,
+        from: PersonId,
+        to: PersonId,
+        event: EventId,
+    ) -> Result<EventId> {
+        let parcel = self
+            .parcel
+            .as_mut()
+            .filter(|p| p.holder == from)
+            .ok_or("actor does not carry the parcel")?;
+        let previous = parcel.handoff.unwrap_or(parcel.pickup);
+        parcel.holder = to;
+        parcel.handoff = Some(event);
+        Ok(previous)
+    }
+
     pub(crate) fn validate(&self, world: &World, layout: &DistrictLayout) -> Result<()> {
         let location = world.institutions[&world.scenario.clinic].location;
         if world.opportunity.is_none()
@@ -105,19 +131,49 @@ impl DistrictState {
                             && e.participants == [*actor]
                     })
             })
-            || self.parcel.as_ref().is_some_and(|p| {
-                p.units != layout.parcel_units
-                    || !self.briefed.contains_key(&p.holder)
-                    || !world.events.iter().any(|e| {
-                        e.id == p.pickup
-                            && e.kind == (EventKind::ParcelCollected { units: p.units })
-                            && e.participants == [p.holder]
-                    })
-            })
+            || self
+                .parcel
+                .as_ref()
+                .is_some_and(|p| !self.valid_parcel(world, layout, p))
         {
             return Err("invalid clinic district state".into());
         }
         Ok(())
+    }
+    fn valid_parcel(&self, world: &World, layout: &DistrictLayout, p: &Parcel) -> bool {
+        let Some(pickup) = p
+            .pickup
+            .0
+            .checked_sub(1)
+            .and_then(|i| world.events.get(i as usize))
+        else {
+            return false;
+        };
+        let [original] = pickup.participants.as_slice() else {
+            return false;
+        };
+        if p.units != layout.parcel_units
+            || !self.briefed.contains_key(original)
+            || pickup.kind != (EventKind::ParcelCollected { units: p.units })
+        {
+            return false;
+        }
+        let mut holder = *original;
+        let mut last = None;
+        for event in world.events.iter().skip(p.pickup.0 as usize) {
+            let previous = last.unwrap_or(p.pickup);
+            match event.kind {
+                EventKind::ParcelHanded { from, to }
+                    if from == holder && event.causes == [previous] =>
+                {
+                    holder = to;
+                    last = Some(event.id);
+                }
+                EventKind::ParcelDelivered { .. } if event.causes == [previous] => return false,
+                _ => {}
+            }
+        }
+        p.holder == holder && p.handoff == last
     }
 }
 
@@ -245,6 +301,7 @@ impl World {
                     holder: actor.id,
                     units: layout.parcel_units,
                     pickup: EventId(self.next_event),
+                    handoff: None,
                 });
                 Ok(LocalOutcome {
                     kind: EventKind::ParcelCollected {
@@ -255,25 +312,30 @@ impl World {
                     causes: vec![*briefing],
                 })
             }
-            DistrictAction::DeliverParcel => {
-                let parcel = district
-                    .parcel
-                    .as_ref()
-                    .filter(|p| p.holder == actor.id)
-                    .ok_or("actor does not carry the parcel")?;
-                let units = parcel.units;
-                let pickup = parcel.pickup;
-                self.check_stock_capacity(clinic, units)?;
-                let destination = self.institutions.get_mut(&clinic).ok_or("missing clinic")?;
-                destination.stock += units;
-                self.district.as_mut().ok_or("district unavailable")?.parcel = None;
-                Ok(LocalOutcome {
-                    kind: EventKind::ParcelDelivered { units },
-                    location,
-                    institutions: vec![clinic],
-                    causes: vec![pickup],
-                })
-            }
+            DistrictAction::DeliverParcel => self.deliver_district_parcel(actor.id),
         }
+    }
+
+    pub(crate) fn deliver_district_parcel(&mut self, holder: PersonId) -> Result<LocalOutcome> {
+        let clinic = self.scenario.clinic;
+        let parcel = self
+            .district
+            .as_ref()
+            .and_then(|district| district.parcel.as_ref())
+            .filter(|p| p.holder == holder)
+            .ok_or("actor does not carry the parcel")?;
+        let units = parcel.units;
+        let custody = parcel.handoff.unwrap_or(parcel.pickup);
+        self.check_stock_capacity(clinic, units)?;
+        let destination = self.institutions.get_mut(&clinic).ok_or("missing clinic")?;
+        destination.stock += units;
+        let location = destination.location;
+        self.district.as_mut().ok_or("district unavailable")?.parcel = None;
+        Ok(LocalOutcome {
+            kind: EventKind::ParcelDelivered { units },
+            location,
+            institutions: vec![clinic],
+            causes: vec![custody],
+        })
     }
 }

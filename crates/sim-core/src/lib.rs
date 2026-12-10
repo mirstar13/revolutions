@@ -1,5 +1,6 @@
 //! Single-writer, engine-independent strategic simulation. One tick is one day.
 //! All persisted ordering is explicit. No I/O, wall clock, engine or database lives here.
+mod companion;
 mod district;
 mod model;
 mod neighborhood;
@@ -7,6 +8,8 @@ mod query;
 mod validation;
 mod workshop;
 mod yard;
+use companion::CompanionState;
+pub use companion::{CompanionAction, CompanionLayout, CompanionOrder, CompanionView};
 use district::DistrictState;
 pub use district::{DistrictAction, DistrictLayout, DistrictView, Relief};
 pub use model::*;
@@ -57,6 +60,8 @@ pub struct World {
     district: Option<DistrictState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     workshop: Option<WorkshopState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    companion: Option<CompanionState>,
 }
 
 struct LocalOutcome {
@@ -71,6 +76,12 @@ impl Scenario {
         let scenario: Self = toml::from_str(text).map_err(|e| format!("scenario: {e}"))?;
         scenario.validate()?;
         Ok(scenario)
+    }
+
+    pub fn with_companion(mut self, companion: CompanionLayout) -> Result<Self> {
+        self.companion = Some(companion);
+        self.validate()?;
+        Ok(self)
     }
 
     pub fn with_workshop(mut self, workshop: WorkshopLayout) -> Result<Self> {
@@ -145,6 +156,10 @@ impl World {
             yard: scenario.yard.as_ref().map(YardState::new),
             district: scenario.district.as_ref().map(|_| DistrictState::default()),
             workshop: scenario.workshop.as_ref().map(WorkshopState::new),
+            companion: scenario
+                .companion
+                .as_ref()
+                .map(|_| CompanionState::default()),
             initial_money: checked_sum(
                 scenario.people.iter().map(|p| p.balance).chain(
                     scenario
@@ -285,6 +300,26 @@ impl World {
         let mut audience = Audience::Public;
         let mut causes = vec![];
         let kind = match envelope.command.clone() {
+            Command::Companion { action, at, peer } => {
+                let outcome = self.apply_companion(&actor, action, at, peer)?;
+                people.push(
+                    self.scenario
+                        .companion
+                        .as_ref()
+                        .ok_or("companion unavailable")?
+                        .resident,
+                );
+                if matches!(
+                    outcome.kind,
+                    EventKind::CompanionOrderChanged { .. } | EventKind::ParcelHanded { .. }
+                ) {
+                    audience = Audience::Restricted(people.iter().copied().collect());
+                }
+                location = outcome.location;
+                institutions = outcome.institutions;
+                causes = outcome.causes;
+                outcome.kind
+            }
             Command::Workshop { action, at } => {
                 let outcome = self.apply_workshop(&actor, action, at)?;
                 location = outcome.location;
@@ -783,6 +818,7 @@ impl World {
             .filter(|p| {
                 p.active
                     && Self::works_today(p, self.tick)
+                    && !self.is_accompanying(p.id)
                     && p.employment == Some(id)
                     && p.location == self.institutions[&id].location
             })

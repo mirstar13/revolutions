@@ -8,6 +8,7 @@ pub enum Activity {
     Market,
     Canal,
     Home,
+    Accompanying,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,6 +99,9 @@ impl World {
     }
 
     fn resident_activity(&self, person: &Person) -> Activity {
+        if self.is_accompanying(person.id) {
+            return Activity::Accompanying;
+        }
         if Self::works_today(person, self.tick) {
             if person.employment == Some(self.scenario.clinic)
                 && person.location == self.institutions[&self.scenario.clinic].location
@@ -141,7 +145,17 @@ impl World {
             };
             // Rotate the observed subset each day. IDs and work participation remain independent of visibility.
             let offset = self.tick as usize % group.len();
-            let rotation = group.iter().cycle().skip(offset).take(group.len());
+            let rotation = group
+                .iter()
+                .cycle()
+                .skip(offset)
+                .take(group.len())
+                .filter(|p| {
+                    self.scenario
+                        .companion
+                        .as_ref()
+                        .is_none_or(|layout| p.id != layout.resident)
+                });
             for (slot, person) in (0..path.slots).zip(rotation) {
                 street.push(StreetResident {
                     id: person.id,

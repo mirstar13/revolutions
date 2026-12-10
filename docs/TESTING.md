@@ -53,3 +53,7 @@ Record release build, CPU/RAM, seed, scenario size, ticks, elapsed time, events 
 ## M2 paid workshop shifts
 
 `crates/sim-core/tests/workshop.rs` checks range, contention, cancellation, single payout, treasury depletion, stock accounting, rollover and replay. It also checks that a snapshot cannot restore a paid batch as pending. `frontends/godot/workshop_smoke.gd` walks to both stations, cancels and reclaims a shift, saves a packed batch and reloads it before checkout. It checks the confirmed wage and the workshop stock. Set `REVOLUTION_WORKSHOP_SMOKE_SAVE` to an absolute path to retain the completed SQLite save for CLI replay. Set `REVOLUTION_WORKSHOP_LEGACY_SAVE` to a preceding M2 district save to verify that it opens without the new stations.
+
+## M2 clinic companion
+
+`crates/sim-core/tests/companion.rs` checks proximity, order ownership, wait-anchor persistence, history visibility, custody transfer, duplicate delivery, attendance and replay. `frontends/godot/companion_smoke.gd` recruits Neri using normal inputs, waits and resumes, walks through the open gate and delegates the parcel. It saves and reloads the carrying state, then completes the shared delivery. Set `REVOLUTION_COMPANION_SMOKE_SAVE` to an absolute path for CLI replay or `REVOLUTION_COMPANION_LEGACY_SAVE` to a preceding M2 save for a compatibility check.

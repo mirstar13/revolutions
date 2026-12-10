@@ -15,6 +15,7 @@ var start: Vector3
 var finish: Vector3
 var clock := 0.0
 var paused := false
+var route_motion := true
 var street_length := 1.0
 
 func _ready() -> void:
@@ -72,7 +73,7 @@ func _update_pose() -> void:
     figure.position.y = absf(sin(clock * 8.0)) * 0.027
 
 func _process(delta: float) -> void:
-    if not paused:
+    if route_motion and not paused:
         clock = fposmod(clock + delta * 0.73, street_length * 2.0)
         _update_pose()
     var camera := get_viewport().get_camera_3d()

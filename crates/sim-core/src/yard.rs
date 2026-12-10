@@ -144,6 +144,10 @@ impl YardState {
         Ok(())
     }
 
+    pub(crate) fn gate_open(&self) -> bool {
+        self.gate_open
+    }
+
     pub(crate) fn relay_restored(&self) -> bool {
         self.relay_restored
     }

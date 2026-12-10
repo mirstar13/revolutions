@@ -1,8 +1,8 @@
 //! Trusted local presentation adapter. Commands are bound to character 1, never a caller-selected actor.
 use godot::prelude::*;
 use sim_core::{
-    Command, Controller, DistrictLayout, Envelope, NeighborhoodContent, OrgId, PersonId, Scenario,
-    ViewContext, WorkshopLayout, World, YardLayout, YardPoint,
+    Command, CompanionLayout, Controller, DistrictLayout, Envelope, NeighborhoodContent, OrgId,
+    PersonId, Scenario, ViewContext, WorkshopLayout, World, YardLayout, YardPoint,
 };
 
 struct RevolutionExtension;
@@ -55,6 +55,9 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
             ))?)?
             .with_workshop(WorkshopLayout::parse(include_str!(
                 "../../../scenarios/workshop_shift.toml"
+            ))?)?
+            .with_companion(CompanionLayout::parse(include_str!(
+                "../../../scenarios/clinic_companion.toml"
             ))?)?
     } else {
         scenario
@@ -153,6 +156,29 @@ impl SimBridge {
             self.submit(Command::Workshop {
                 action,
                 at: YardPoint { x: x_cm, z: z_cm },
+            })
+        })())
+    }
+
+    #[func]
+    fn companion_action(
+        &mut self,
+        action: GString,
+        x_cm: i32,
+        z_cm: i32,
+        peer_x_cm: i32,
+        peer_z_cm: i32,
+    ) -> GString {
+        response((|| {
+            let action = serde_json::from_value(serde_json::Value::String(action.to_string()))
+                .map_err(|error| format!("invalid companion action: {error}"))?;
+            self.submit(Command::Companion {
+                action,
+                at: YardPoint { x: x_cm, z: z_cm },
+                peer: YardPoint {
+                    x: peer_x_cm,
+                    z: peer_z_cm,
+                },
             })
         })())
     }

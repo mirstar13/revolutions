@@ -55,3 +55,9 @@ When a proposed choice conflicts with approved design, preserve approved design 
 - An optional versioned workshop layout adds a desk, a packing bench, a batch size and a financed wage. Earlier scenarios and saves omit the layout and ledger, retain their digest, and open without the new stations.
 - The workshop offers one completed paid shift per strategic day. Workers reserve at the desk, pack at the bench, and complete or cancel at the desk. A pending order carries no stock or wages. Checkout transfers the wage from workshop payroll and posts declared production into the existing workshop inventory in one transaction. Normal production and courier dispatch continue independently.
 - Shift history links the reservation, packing and checkout. Snapshot validation reconstructs the shift ledger from these events and rejects an attempt to restore a previously paid batch as pending. Person balances plus remaining payroll are conserved.
+
+## M2 clinic companion
+
+- The optional companion fixture refers to existing resident ID 7. The street view omits her duplicate routine marker. While in the party she is counted as accompanying and leaves the clinic attendance list. Older scenarios omit the fixture and retain their replay digests.
+- The core records companionship orders, wait anchors and custody changes in ordered history. One existing parcel changes holder at a handoff, and intake requires both sampled positions for a shared delivery. No new stock is produced by a handoff. A companion carrying the parcel must return or deliver it before dismissal.
+- The local Godot follower walks through collision-resolved player steps and avoids the active automaton's warning area. A waiting companion keeps the last sampled ground position. On load a following companion joins the player at the entrance. The physics path itself is transient and is not part of strategic replay.

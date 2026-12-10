@@ -1,5 +1,6 @@
 use crate::district::{DistrictAction, DistrictLayout};
 use crate::yard::{YardAction, YardLayout, YardPoint};
+use crate::{CompanionAction, CompanionLayout};
 use crate::{NeighborhoodLayout, WorkshopAction, WorkshopLayout};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -92,6 +93,8 @@ pub struct Scenario {
     pub neighborhood: Option<NeighborhoodLayout>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workshop: Option<WorkshopLayout>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub companion: Option<CompanionLayout>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.
@@ -101,6 +104,11 @@ pub struct Controller {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    Companion {
+        action: CompanionAction,
+        at: YardPoint,
+        peer: YardPoint,
+    },
     Workshop {
         action: WorkshopAction,
         at: YardPoint,
@@ -164,6 +172,14 @@ pub enum Entity {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
+    CompanionOrderChanged {
+        action: CompanionAction,
+        at: YardPoint,
+    },
+    ParcelHanded {
+        from: PersonId,
+        to: PersonId,
+    },
     WorkshopClaimed,
     WorkshopPacked,
     WorkshopCompleted {

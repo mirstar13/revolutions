@@ -106,6 +106,7 @@ func _receive(encoded: String) -> bool:
     state = response.value
     status.text = "Day %d · actor: Mira Venn · Observe: %s" % [state.tick, observe]
     yard.district_model = state.get("district", {})
+    yard.update_companion(state.get("companion", {}))
     yard.update_model(state.yard)
     if yard.block != null:
         yard.block.update_neighborhood(state.get("neighborhood", {}))
@@ -114,8 +115,19 @@ func _receive(encoded: String) -> bool:
     var lines := PackedStringArray()
     if district_enabled:
         lines.append("CANAL CLINIC")
-        lines.append(yard.block.objective(state.yard))
+        lines.append(yard.block.objective(state.yard, state.get("companion", {})))
         lines.append("Stock: %d units · %s" % [state.district.clinic_stock, "Serving patients" if state.district.service_ready else "Limited service"])
+        lines.append("")
+    if state.has("companion"):
+        var partner: Dictionary = state.companion
+        var objective := "Meet %s at the clinic approach." % partner.name
+        if partner.order is Dictionary:
+            objective = "%s is waiting where you last spoke." % partner.name
+        elif partner.order == "Following":
+            objective = "%s is following." % partner.name
+        if partner.carrying:
+            objective += " %s has the clinic parcel." % partner.name
+        lines.append(objective)
         lines.append("")
     if state.has("workshop"):
         var job: Dictionary = state.workshop
@@ -136,6 +148,8 @@ func _receive(encoded: String) -> bool:
         lines.append("%d persistent people · %d visible on the street" % [state.people.size(), state.neighborhood.street.size()])
         lines.append("Clinic shift %d · Workshop shift %d" % [routines.get("ClinicShift", 0), routines.get("WorkshopShift", 0)])
         lines.append("Market %d · Canal %d · Home %d" % [routines.get("Market", 0), routines.get("Canal", 0), routines.get("Home", 0)])
+        if routines.has("Accompanying"):
+            lines.append("Accompanying %d" % routines.Accompanying)
         lines.append("")
     lines.append("CHARACTERS / public affiliations")
     for person in state.people:
@@ -185,6 +199,14 @@ func _load() -> void:
 func _yard_action(action: String, at: Vector3) -> void:
     var x_cm := roundi(at.x * 100)
     var z_cm := roundi(at.z * 100)
+    if action in ["Invite", "Wait", "Follow", "Dismiss", "HandParcel", "TakeParcelBack", "DeliverTogether"]:
+        var peer: Vector3 = yard.companion.position
+        if _receive(bridge.companion_action(action, x_cm, z_cm, roundi(peer.x * 100), roundi(peer.z * 100))):
+            if action == "HandParcel":
+                yard.flash_notice("%s is carrying the parcel" % state.companion.name)
+            elif action == "DeliverTogether":
+                yard.flash_notice("Delivered together · Canal Clinic resupplied")
+        return
     if action in ["ClaimShift", "PackBatch", "CompleteShift", "CancelShift"]:
         if _receive(bridge.workshop_action(action, x_cm, z_cm)) and action == "CompleteShift":
             yard.flash_notice("Paid %d credits · balance %d" % [state.workshop.layout.wage, state.own_balance])
@@ -230,6 +252,12 @@ func _input(event: InputEvent) -> void:
             yard.pending_action = "interact"
         elif event.physical_keycode == KEY_G:
             yard.pending_action = "cancel_work"
+        elif event.physical_keycode == KEY_C:
+            yard.pending_action = "companion_order"
+        elif event.physical_keycode == KEY_H:
+            yard.pending_action = "companion_handoff"
+        elif event.physical_keycode == KEY_R:
+            yard.pending_action = "companion_dismiss"
     if not journal.visible:
         if event is InputEventMouseMotion:
             yard.pawn.look_motion(event.relative)

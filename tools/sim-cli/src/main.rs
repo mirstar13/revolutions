@@ -82,6 +82,9 @@ struct NewWorld {
     /// Enable paid workshop shifts with a versioned work layout.
     #[arg(long, requires = "district_layout")]
     workshop_layout: Option<PathBuf>,
+    /// Enable a named district companion and supply handoffs.
+    #[arg(long, requires = "district_layout")]
+    companion_layout: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -122,6 +125,10 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
         let layout =
             std::fs::read_to_string(path).map_err(|e| format!("read workshop layout: {e}"))?;
         scenario = scenario.with_workshop(sim_core::WorkshopLayout::parse(&layout)?)?;
+    }
+    if let Some(path) = &options.companion_layout {
+        let layout = std::fs::read_to_string(path).map_err(|e| format!("read companion: {e}"))?;
+        scenario = scenario.with_companion(sim_core::CompanionLayout::parse(&layout)?)?;
     }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;

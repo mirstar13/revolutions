@@ -3,6 +3,7 @@ extends Node3D
 
 const Pawn = preload("res://yard_pawn.gd")
 const ClinicBlock = preload("res://clinic_block.gd")
+const CompanionActor = preload("res://companion_actor.gd")
 const CYCLE := 3.1
 const WARNING := 0.85
 
@@ -12,6 +13,7 @@ var pawn: Pawn
 var model: Dictionary
 var district_model: Dictionary
 var block: ClinicBlock
+var companion: CompanionActor
 var targets: Dictionary
 var gate: StaticBody3D
 var automaton: MeshInstance3D
@@ -196,7 +198,7 @@ func update_model(snapshot: Dictionary) -> void:
         objective = "Service restored · %s route" % model.route
     if block != null:
         block.update_model(district_model)
-        objective = block.objective(model)
+        objective = block.objective(model, companion.model if companion != null else {})
     var automaton_status := "Automaton offline" if offline else "Automaton integrity %d / %d" % [model.integrity, model.layout.integrity]
     hud.text = ("VELIN DISTRICT" if block != null else "VELIN SERVICE YARD") + "\nCondition %d / %d  ·  %s\n%s" % [model.own_health, model.max_health, automaton_status, objective]
 
@@ -205,12 +207,16 @@ func set_paused(value: bool) -> void:
     if block != null:
         block.set_street_paused(value)
     pawn.movement_enabled = not paused and model.own_health > 0
+    if companion != null:
+        companion.paused = paused
     prompt.visible = not paused
     if paused:
         pending_action = ""
 
 func reset_position() -> void:
     pawn.reset_at(_position("entrance"))
+    if companion != null:
+        companion.reset_at_checkpoint()
     encounter_clock = CYCLE
     pulse_cooldown = 0.0
     pending_action = ""
@@ -230,6 +236,34 @@ func _can_pulse() -> bool:
         flat_direction.length_squared() < 0.04 or -pawn.basis.z.dot(flat_direction.normalized()) > 0.60
     ) and _visible_target(target)
 
+func update_companion(view: Dictionary) -> void:
+    if companion != null and (view.is_empty() or companion.model.layout != view.layout):
+        remove_child(companion)
+        companion.queue_free()
+        companion = null
+    if view.is_empty():
+        pawn.carrying_parcel = false
+        return
+    if companion == null:
+        companion = CompanionActor.new()
+        companion.yard = self
+        companion.model = view
+        companion.paused = paused
+        add_child(companion)
+    else:
+        companion.update_model(view)
+    pawn.carrying_parcel = district_model.get("carrying", 0) > 0
+
+func _near_companion() -> bool:
+    return companion != null and companion.model.available_to_actor and _near(companion.position, companion.model.use_cm * 0.01) and _visible_target(companion.position)
+
+func companion_at_intake() -> bool:
+    if companion == null or not companion.model.carrying or not companion.model.available_to_actor:
+        return false
+    var limit: float = companion.model.intake_cm * 0.01
+    var intake: Vector3 = block.intake
+    return companion.position.distance_to(intake) <= limit and _near(companion.position, limit) and _visible_target(companion.position)
+
 func _interaction() -> String:
     if model.own_health == 0:
         return "ReturnToEntrance"
@@ -237,6 +271,8 @@ func _interaction() -> String:
         var district_contact := block.contact(self)
         if not district_contact.is_empty():
             return district_contact
+    if _near_companion() and companion.mode() == "AtPost":
+        return "Invite"
     for action in ["ConsoleShutdown", "UseAid", "OpenGate", "RestoreRelay"]:
         if action == "ConsoleShutdown" and model.route != null:
             continue
@@ -262,6 +298,8 @@ func _physics_process(delta: float) -> void:
     var can_pulse: bool = _can_pulse() and model.own_health > 0
     var hint: String = {
         "ReturnToEntrance": "E  Return to entrance",
+        "Invite": "E  Invite Neri to come along",
+        "DeliverTogether": "E  Deliver the parcel together",
         "ClaimShift": "E  Take paid shift",
         "PackBatch": "E  Pack clinic supplies",
         "CompleteShift": "E  Turn in batch and collect pay",
@@ -276,12 +314,27 @@ func _physics_process(delta: float) -> void:
     var can_cancel: bool = model.own_health > 0 and block != null and block.workshop != null and block.workshop.can_cancel(self)
     if can_cancel:
         hint = hint + "  ·  G  Cancel shift" if not hint.is_empty() else "G  Cancel shift"
+    var near_partner: bool = model.own_health > 0 and _near_companion()
+    var party_controls: bool = near_partner and companion.mode() != "AtPost"
+    var can_handoff: bool = party_controls and (companion.model.carrying or district_model.carrying > 0)
+    if party_controls:
+        var inputs := "C  Follow" if companion.mode() == "Waiting" else "C  Wait"
+        inputs += "  ·  H  Take parcel" if companion.model.carrying else ("  ·  H  Hand over parcel" if can_handoff else "")
+        if not companion.model.carrying:
+            inputs += "  ·  R  Part ways"
+        hint = inputs if hint.is_empty() else hint + "\n" + inputs
     notice_time = maxf(0.0, notice_time - delta)
     prompt.text = notice_text if notice_time > 0.0 else hint
     if pending_action == "interact" and action != "":
         action_requested.emit(action, pawn.global_position)
     elif pending_action == "cancel_work" and can_cancel:
         action_requested.emit("CancelShift", pawn.global_position)
+    elif pending_action == "companion_order" and party_controls:
+        action_requested.emit("Follow" if companion.mode() == "Waiting" else "Wait", pawn.global_position)
+    elif pending_action == "companion_handoff" and can_handoff:
+        action_requested.emit("TakeParcelBack" if companion.model.carrying else "HandParcel", pawn.global_position)
+    elif pending_action == "companion_dismiss" and party_controls and not companion.model.carrying:
+        action_requested.emit("Dismiss", pawn.global_position)
     elif pending_action == "pulse" and can_pulse:
         pulse_cooldown = 0.65
         action_requested.emit("PulseAutomaton", pawn.global_position)

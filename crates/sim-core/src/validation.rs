@@ -95,6 +95,9 @@ impl Scenario {
         if let Some(workshop) = &self.workshop {
             workshop.validate(self)?;
         }
+        if let Some(companion) = &self.companion {
+            companion.validate(self)?;
+        }
         checked_sum(
             self.people
                 .iter()
@@ -365,6 +368,11 @@ impl World {
                 return Err("invalid opportunity resolution".into());
             }
             _ => {}
+        }
+        match (&self.scenario.companion, &self.companion) {
+            (Some(layout), Some(companion)) => companion.validate(self, layout)?,
+            (None, None) => {}
+            _ => return Err("companion snapshot does not match scenario".into()),
         }
         match (&self.scenario.workshop, &self.workshop) {
             (Some(layout), Some(workshop)) => workshop.validate(self, layout)?,

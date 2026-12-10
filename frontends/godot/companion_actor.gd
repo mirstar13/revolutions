@@ -1,0 +1,103 @@
+extends CharacterBody3D
+## Follows collision-resolved footsteps. Only orders and parcel contacts cross into Rust.
+
+const Resident = preload("res://street_resident.gd")
+const GAP := 1.0
+const STEP := 0.53
+const MAX_STEPS := 160
+
+var model: Dictionary
+var yard: Node3D
+var figure: Resident
+var parcel := MeshInstance3D.new()
+var footsteps: Array[Vector3] = []
+var last_step: Vector3
+var paused := false
+
+func _ready() -> void:
+    collision_layer = 0
+    collision_mask = 1
+    add_collision_exception_with(yard.pawn)
+    var capsule := CapsuleShape3D.new()
+    capsule.radius = 0.30
+    capsule.height = 1.6
+    var collision := CollisionShape3D.new()
+    collision.shape = capsule
+    collision.position.y = 0.80
+    add_child(collision)
+
+    figure = Resident.new()
+    figure.route_motion = false
+    figure.set_meta("person_id", int(model.layout.resident))
+    figure.scale = Vector3.ONE * 1.15
+    add_child(figure)
+    var box := BoxMesh.new()
+    box.size = Vector3(0.35, 0.32, 0.23)
+    parcel.mesh = box
+    parcel.position = Vector3(0, 0.79, 0.23)
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color("#d1ad68")
+    parcel.material_override = material
+    figure.add_child(parcel)
+    reset_at_checkpoint()
+
+func mode() -> String:
+    if model.order is Dictionary:
+        return "Waiting"
+    return str(model.order)
+
+func update_model(snapshot: Dictionary) -> void:
+    var previous := mode()
+    model = snapshot
+    if mode() != previous:
+        footsteps.clear()
+        if mode() != "Following":
+            reset_at_checkpoint()
+        else:
+            last_step = yard.pawn.position
+    update_appearance()
+
+func point(data: Dictionary) -> Vector3:
+    return Vector3(data.x * 0.01, 0, data.z * 0.01)
+
+func reset_at_checkpoint() -> void:
+    footsteps.clear()
+    last_step = yard.pawn.position
+    match mode():
+        "AtPost": position = point(model.layout.post)
+        "Waiting": position = point(model.order.Waiting.at)
+        "Following": position = yard.pawn.position + Vector3(0.85, 0, -0.75)
+    velocity = Vector3.ZERO
+    update_appearance()
+
+func update_appearance() -> void:
+    var detail := {"AtPost": "Clinic volunteer", "Following": "Following", "Waiting": "Waiting"}
+    figure.label.text = "%s\n%s" % [model.name, "Carrying clinic supplies" if model.carrying else detail[mode()]]
+    parcel.visible = model.carrying
+
+func _physics_process(delta: float) -> void:
+    if paused or mode() != "Following":
+        return
+    var player := Vector3(yard.pawn.position.x, 0, yard.pawn.position.z)
+    if last_step.distance_to(player) >= STEP and footsteps.size() < MAX_STEPS:
+        footsteps.push_back(player)
+        last_step = player
+    while not footsteps.is_empty() and _flat_distance(footsteps[0]) < 0.35:
+        footsteps.pop_front()
+    var target := player if footsteps.is_empty() else footsteps[0]
+    var direction := Vector3(target.x - position.x, 0, target.z - position.z)
+    var keep_distance := footsteps.is_empty() and direction.length() < GAP
+    var avoid_automaton: bool = yard.model.route == null and target.distance_to(yard._position("automaton")) < yard.model.hazard_cm * 0.01 + 0.25
+    var motion := Vector3.ZERO
+    if not keep_distance and not avoid_automaton:
+        motion = direction.normalized() * 5.3
+        if motion.length_squared() > 0.01:
+            rotation.y = atan2(-motion.x, -motion.z)
+    velocity.x = motion.x
+    velocity.z = motion.z
+    if not is_on_floor():
+        velocity.y -= 16.0 * delta
+    move_and_slide()
+
+func _flat_distance(target: Vector3) -> float:
+    return Vector2(target.x - position.x, target.z - position.z).length()

@@ -95,6 +95,8 @@ func update_workshop(yard: Node3D, view: Dictionary) -> void:
 
 func contact(yard: Node3D) -> String:
     if yard._near(intake, model.use_cm * 0.01) and yard._visible_target(intake):
+        if yard.companion_at_intake():
+            return "DeliverTogether"
         if model.carrying > 0:
             return "DeliverParcel"
         if model.relief == null and not model.briefed:
@@ -103,7 +105,9 @@ func contact(yard: Node3D) -> String:
         return "TakeParcel"
     return workshop.contact(yard) if workshop != null else ""
 
-func objective(yard_model: Dictionary) -> String:
+func objective(yard_model: Dictionary, companion_model: Dictionary = {}) -> String:
+    if companion_model.get("carrying", false):
+        return "Meet %s at the clinic intake to deliver together." % companion_model.name
     if model.carrying > 0:
         return "Bring the parcel to Canal Clinic."
     if model.relief == "HandDelivery":
