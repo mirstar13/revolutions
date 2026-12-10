@@ -27,12 +27,12 @@ jobs:
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot-engine"
           mv "$RUNNER_TEMP/godot-engine/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/godot-engine/godot"
           echo "$RUNNER_TEMP/godot-engine" >> "$GITHUB_PATH"
-      - name: Import, drive yard and quay routes, and replay both saves
+      - name: Run all seven Godot smoke suites and replay yard and quay saves
         if: runner.os == 'Linux'
         run: |
           export REVOLUTION_YARD_SMOKE_SAVE="$RUNNER_TEMP/yard.db"
           export REVOLUTION_QUAY_SMOKE_SAVE="$RUNNER_TEMP/quay.db"
-          bash tools/test-godot.sh yard_smoke quay_smoke
+          bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_YARD_SMOKE_SAVE"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_QUAY_SMOKE_SAVE"
 
@@ -61,7 +61,7 @@ jobs:
           }
           $env:REVOLUTION_YARD_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP yard.db
           $env:REVOLUTION_QUAY_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP quay.db
-          foreach ($suite in @('yard_smoke', 'quay_smoke')) {
+          foreach ($suite in @('smoke', 'yard_smoke', 'district_smoke', 'workshop_smoke', 'companion_smoke', 'civic_smoke', 'quay_smoke')) {
             $log = Join-Path $env:RUNNER_TEMP "$suite.log"
             godot --headless --fixed-fps 60 --path frontends/godot --script "$suite.gd" 2>&1 | Tee-Object -FilePath $log
             if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path $log -Pattern '^\s*(SCRIPT )?ERROR:')) {

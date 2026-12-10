@@ -68,3 +68,7 @@ The Service Yard now has a focused side terminal, two signaled encounter phases,
 ## M2 Freight Basin
 
 The east end of the quay has a traversable freight basin. Marked gantry jumps and two walkway releases lead to the same freight lock. Each route is recorded, and the crew can reopen the basin on its own. Opening the link improves market welfare when water is available. The map is still below the provisional M2 area target.
+
+## M2.6 action sandbox and visual identity
+
+The first increment records local player control and protects that character’s political decisions while NPCs keep their autonomous affiliations. Windows and Linux CI run all seven Godot suites. The proposed reference location, faction presentation, and gameplay acceptance checks are in [the M2.6 assignment](M2_6_CODEX_PROMPT.md).

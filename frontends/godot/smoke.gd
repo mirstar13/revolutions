@@ -32,6 +32,7 @@ func _run() -> void:
     require(snapshot.value.people[0].memberships == joined.value.people[0].memberships, "Rejected command changed state")
     scene._receive(scene.bridge.advance_days(10))
     require(scene.state.tick == 10, "Step did not advance Rust clock")
+    require(scene.state.people[0].memberships == joined.value.people[0].memberships, "Daily simulation must preserve the player’s faction decision")
     require(scene.state.locations[0].controller == 2, "Core control transition missing")
     require(scene.controller_banner.material_override.albedo_color != original_banner, "Controller presentation did not change")
     require(is_equal_approx(scene.support_marker.scale.x, original_support), "Controller falsely changed support presentation")

@@ -68,7 +68,9 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
     } else {
         scenario
     };
-    World::new(scenario, seed)
+    let mut world = World::new(scenario, seed)?;
+    world.bind_local_player()?;
+    Ok(world)
 }
 
 impl SimBridge {
@@ -224,7 +226,7 @@ impl SimBridge {
     #[func]
     fn load_campaign(&mut self, path: GString) -> GString {
         response((|| {
-            let world = sim_store::load(path.to_string())?;
+            let mut world = sim_store::load(path.to_string())?;
             let view = world.snapshot(ViewContext::Actor(world.player_controller().character))?;
             let expected = yard_layout()?;
             if !view
@@ -248,6 +250,7 @@ impl SimBridge {
             {
                 return Err("save does not match the current district mode".into());
             }
+            world.bind_local_player()?;
             let value = serde_json::to_value(view).map_err(|error| error.to_string())?;
             self.world = Some(world);
             Ok(value)

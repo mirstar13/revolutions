@@ -359,6 +359,11 @@ impl World {
             return Err("history index mismatch".into());
         }
         let mut previous_tick = 0;
+        let mut bound_character = None;
+        let mut bindings = self
+            .events
+            .iter()
+            .filter(|event| event.kind == EventKind::PlayerControlBound);
         for (index, a) in self.accepted.iter().enumerate() {
             if a.envelope.id != index as u64 + 1
                 || a.tick < previous_tick
@@ -367,7 +372,41 @@ impl World {
             {
                 return Err("invalid accepted input stream".into());
             }
+            match a.envelope.command {
+                Command::BindPlayer { character } => {
+                    let before = a.envelope.actor;
+                    let people = if character == before {
+                        vec![before]
+                    } else {
+                        vec![before, character]
+                    };
+                    if a.origin != Origin::External
+                        || before != bound_character.unwrap_or(self.scenario.neutral_actor)
+                        || bound_character == Some(character)
+                        || !self.people.contains_key(&character)
+                        || bindings.next().is_none_or(|event| {
+                            event.tick != a.tick
+                                || event.participants != people
+                                || event.audience
+                                    != Audience::Restricted(people.into_iter().collect())
+                        })
+                    {
+                        return Err("invalid local player assignment history".into());
+                    }
+                    bound_character = Some(character);
+                }
+                Command::Join { .. } | Command::Leave { .. }
+                    if a.origin == Origin::Autonomous
+                        && bound_character == Some(a.envelope.actor) =>
+                {
+                    return Err("autonomous affiliation command for controlled character".into());
+                }
+                _ => {}
+            }
             previous_tick = a.tick;
+        }
+        if bound_character != self.player_character || bindings.next().is_some() {
+            return Err("local player binding does not match history".into());
         }
         for c in &self.claims {
             if c.about.0 == 0

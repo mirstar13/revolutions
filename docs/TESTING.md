@@ -90,3 +90,7 @@ For a Windows playtest, launch the game using the README commands and add `-- --
 ## M2 Freight Basin
 
 `bash tools/test-godot.sh quay_smoke` drives both freight routes using real movement, tests fall recovery, checks the market board and reloads a completed route. Set `REVOLUTION_FREIGHT_LEGACY_SAVE` to a pre-basin East Quay campaign to exercise its original boundary. Core tests cover remote and repeated interactions, replay, the autonomous crew opening and the water requirement for the freight welfare bonus.
+
+## M2.6 local player ownership
+
+The acceptance test binds a local player after seven simulated days, exercises autonomous NPC affiliation and explicit player affiliation, reassigns control, checks that the former character resumes the NPC routine, and verifies snapshot and replay equality. The native `smoke.gd` suite checks that the player’s membership survives stepping through the daily affiliation phase. The Windows and Linux CI jobs both run the full smoke suite.

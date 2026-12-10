@@ -72,6 +72,9 @@ pub struct World {
     companion: Option<CompanionState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     waterfront: Option<WaterfrontState>,
+    // Absent in pre-binding sessions and autonomous observer runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    player_character: Option<PersonId>,
 }
 
 struct LocalOutcome {
@@ -176,6 +179,7 @@ impl World {
         scenario.institutions.sort_by_key(|i| i.id);
         let mut world = Self {
             schema: SCHEMA,
+            player_character: None,
             rules: RULES.into(),
             scenario: scenario.clone(),
             seed,
@@ -249,11 +253,30 @@ impl World {
         world.validate()?;
         Ok(world)
     }
-    /// Trusted local session binding from validated scenario content.
+    /// Resolve the local controller, including the legacy protagonist before binding.
     pub fn player_controller(&self) -> Controller {
         Controller {
-            character: self.scenario.neutral_actor,
+            character: self.player_character.unwrap_or(self.scenario.neutral_actor),
         }
+    }
+
+    /// Claim the local protagonist at the current tick. Repeated calls leave an existing
+    /// binding intact. Recording the input keeps earlier autonomous decisions replayable.
+    pub fn bind_local_player(&mut self) -> Result<()> {
+        if self.player_character.is_none() {
+            let controller = self.player_controller();
+            self.submit(
+                controller,
+                Envelope {
+                    id: self.next_command_id(),
+                    actor: controller.character,
+                    command: Command::BindPlayer {
+                        character: controller.character,
+                    },
+                },
+            )?;
+        }
+        Ok(())
     }
 
     pub fn tick(&self) -> u64 {
@@ -365,6 +388,15 @@ impl World {
         if !actor.active {
             return Err("actor unavailable".into());
         }
+        if origin == Origin::Autonomous
+            && self.player_character == Some(actor.id)
+            && matches!(
+                envelope.command,
+                Command::Join { .. } | Command::Leave { .. }
+            )
+        {
+            return Err("only the controlling player can change this actor's affiliations".into());
+        }
         let mut people = vec![actor.id];
         let mut institutions = vec![];
         let mut organizations = vec![];
@@ -372,6 +404,25 @@ impl World {
         let mut audience = Audience::Public;
         let mut causes = vec![];
         let kind = match envelope.command.clone() {
+            Command::BindPlayer { character } => {
+                if origin != Origin::External
+                    || actor.id != self.player_controller().character
+                    || self.player_character == Some(character)
+                    || self
+                        .people
+                        .get(&character)
+                        .is_none_or(|person| !person.active)
+                {
+                    return Err("local player assignment unavailable".into());
+                }
+                self.player_character = Some(character);
+                if character != actor.id {
+                    people.push(character);
+                }
+                audience = Audience::Restricted(people.iter().copied().collect());
+                EventKind::PlayerControlBound
+            }
+
             Command::Quay { action, at } => {
                 let outcome = self.apply_quay(&actor, action, at)?;
                 location = outcome.location;
@@ -710,7 +761,7 @@ impl World {
             let people: Vec<_> = self
                 .people
                 .values()
-                .filter(|p| p.active)
+                .filter(|p| p.active && self.player_character != Some(p.id))
                 .map(|p| p.id)
                 .collect();
             for id in people {

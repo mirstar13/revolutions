@@ -88,3 +88,8 @@ When a proposed choice conflicts with approved design, preserve approved design 
 
 - The basin is optional East Quay content. Earlier saves keep their original layout and welfare rules. The two releases, completion route and crew opening use existing waterfront commands and the public history. That history reconstructs the deck and validates the daily welfare effect.
 - Godot owns jumping, collisions and fall recovery. The core validates the actor and a sampled contact at each enabled station. The route records whether both releases were set when the east lock opened. The continuous deck stays down after access opens, and followers wait at the near bank while the gaps are exposed.
+
+## M2.6 local player ownership
+
+- The first local control assignment is a recorded `BindPlayer` command. It starts at tick zero in a new Godot campaign and at the loaded tick for an older campaign. Replay runs the original autonomous rules until the recorded assignment. Observer campaigns continue to run every active resident autonomously. Opening an existing campaign binds its protagonist in memory, and saving commits the binding along with later commands.
+- The controlled character is excluded from daily affiliation decisions. The trusted core command can reassign local control to another active character. The former character then resumes the daily affiliation routine. Godot uses the saved binding for commands and actor views.

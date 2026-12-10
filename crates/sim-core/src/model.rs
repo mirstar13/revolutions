@@ -197,6 +197,10 @@ pub struct Controller {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    /// Trusted local session assignment, recorded at the current simulation tick.
+    BindPlayer {
+        character: PersonId,
+    },
     Quay {
         action: QuayAction,
         at: YardPoint,
@@ -273,6 +277,7 @@ pub enum Entity {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
+    PlayerControlBound,
     QuayInteraction {
         action: QuayAction,
     },

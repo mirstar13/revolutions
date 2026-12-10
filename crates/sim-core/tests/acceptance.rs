@@ -535,3 +535,91 @@ fn keyed_scenario_text_and_configured_station_reach() {
         w.replay().unwrap()
     );
 }
+
+#[test]
+fn local_control_preserves_player_affiliations_and_releases_the_previous_character() {
+    let mut world = world(42);
+    // Keep an older campaign's autonomous decisions before the first local binding.
+    world.advance(7).unwrap();
+    let mut world = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    assert_eq!(world.replay().unwrap(), world);
+    let player = world.player_controller().character;
+    assert!(!world.people()[&player].memberships.is_empty());
+    world.bind_local_player().unwrap();
+    let bound = world.clone();
+    world.bind_local_player().unwrap();
+    assert_eq!(world, bound);
+    let before = world.people()[&player].memberships.clone();
+    let tick = world.tick();
+    world.advance(14).unwrap();
+    assert_eq!(world.people()[&player].memberships, before);
+    let politics = |event: &&Event| {
+        matches!(
+            event.kind,
+            EventKind::Joined { .. } | EventKind::Left { .. }
+        )
+    };
+    assert!(
+        world
+            .events()
+            .iter()
+            .filter(politics)
+            .any(|event| event.tick > tick && event.participants != [player])
+    );
+    assert!(
+        !world
+            .events()
+            .iter()
+            .filter(politics)
+            .any(|event| event.tick > tick && event.participants == [player])
+    );
+
+    let next = PersonId(2);
+    let assignment = Command::BindPlayer { character: next };
+    let before = world.clone();
+    assert!(submit(&mut world, next.0, assignment.clone()).is_err());
+    assert!(
+        submit(
+            &mut world,
+            player.0,
+            Command::BindPlayer {
+                character: PersonId(999)
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(world, before);
+    submit(&mut world, player.0, assignment).unwrap();
+    world = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    assert_eq!(world.player_controller().character, next);
+    let tick = world.tick();
+    let before = world.people()[&next].memberships.clone();
+    world.advance(7).unwrap();
+    assert_eq!(world.people()[&next].memberships, before);
+    assert!(
+        world
+            .events()
+            .iter()
+            .filter(politics)
+            .any(|event| event.tick > tick && event.participants == [player])
+    );
+
+    let faction = OrgId(2);
+    let player_choice = if before.contains(&faction) {
+        Command::Leave {
+            organization: faction,
+        }
+    } else {
+        Command::Join {
+            organization: faction,
+        }
+    };
+    submit(&mut world, next.0, player_choice).unwrap();
+    assert_ne!(world.people()[&next].memberships, before);
+    assert_eq!(world.replay().unwrap(), world);
+
+    let mut snapshot: serde_json::Value =
+        serde_json::from_slice(&world.canonical_bytes().unwrap()).unwrap();
+    snapshot["player_character"] = serde_json::json!(player);
+    assert!(World::from_snapshot(&serde_json::to_vec(&snapshot).unwrap()).is_err());
+}
