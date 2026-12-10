@@ -243,6 +243,7 @@ func update_model(snapshot: Dictionary) -> void:
     industrial.set_service(model.relay_restored)
     if offline:
         hazard_ring.hide()
+        sound.stop()
     pawn.movement_enabled = not paused and not console_focused and model.own_health > 0
     var objective := "Stop the automaton or use the side console."
     if offline:
@@ -267,6 +268,10 @@ func set_paused(value: bool) -> void:
     prompt.visible = not paused
     if paused:
         pending_action = ""
+
+func _exit_tree() -> void:
+    sound.stop()
+    sound.stream = null
 
 func reset_position() -> void:
     close_console()
