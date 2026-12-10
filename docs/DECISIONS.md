@@ -82,3 +82,9 @@ When a proposed choice conflicts with approved design, preserve approved design 
 - The workshop roster currently assigns whole-day shifts from a seven-day rotation. An opening hour would need ordered shift-start and shift-end events and a rule for a worker arriving mid-shift. Current production consumes one daily staffing decision. Keep the existing logical day until a playable schedule depends on within-day arrival.
 
 - M2.5 added imported audio and textures. The regular launch requires Godot's import cache after a clean checkout or an asset update. The prepare script registers the extension and completes the headless import before launch. CI exercises this path on Linux and Windows.
+
+
+## M2 Freight Basin
+
+- The basin is optional East Quay content. Earlier saves keep their original layout and welfare rules. The two releases, completion route and crew opening use existing waterfront commands and the public history. That history reconstructs the deck and validates the daily welfare effect.
+- Godot owns jumping, collisions and fall recovery. The core validates the actor and a sampled contact at each enabled station. The route records whether both releases were set when the east lock opened. The continuous deck stays down after access opens, and followers wait at the near bank while the gaps are exposed.

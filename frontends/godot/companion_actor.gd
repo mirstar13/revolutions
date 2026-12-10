@@ -79,6 +79,9 @@ func _physics_process(delta: float) -> void:
     if paused or mode() != "Following":
         return
     var player := Vector3(yard.pawn.position.x, 0, yard.pawn.position.z)
+    var basin = yard.block.quay.freight if yard.block != null and yard.block.quay != null else null
+    if basin != null and not basin.deck.visible and player.x > basin.WALKWAY_START - 0.65:
+        player = last_step
     if last_step.distance_to(player) >= STEP and footsteps.size() < MAX_STEPS:
         footsteps.push_back(player)
         last_step = player

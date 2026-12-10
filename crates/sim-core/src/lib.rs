@@ -24,7 +24,10 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use waterfront::WaterfrontState;
-pub use waterfront::{PumpMode, QuayAction, WaterfrontContent, WaterfrontLayout, WaterfrontView};
+pub use waterfront::{
+    FreightLayout, FreightRoute, FreightState, PumpMode, QuayAction, WaterfrontContent,
+    WaterfrontLayout, WaterfrontView,
+};
 use workshop::WorkshopState;
 pub use workshop::{WorkshopAction, WorkshopLayout, WorkshopStatus, WorkshopView};
 use yard::YardState;

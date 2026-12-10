@@ -1,6 +1,8 @@
 extends Node3D
 ## The quay presents separate pump and market stocks and the next repair action.
 
+const FreightBasin = preload("res://freight_basin.gd")
+
 const MODE := {
     "Offline": "Pump offline",
     "Full": "Full service",
@@ -8,6 +10,7 @@ const MODE := {
     "CrewStandby": "Limited service · restored by crew",
 }
 
+var freight: FreightBasin
 var model: Dictionary
 var stations: Dictionary
 var pump_sign: Label3D
@@ -15,6 +18,7 @@ var market_sign: Label3D
 var spares_sign: Label3D
 var signal_a_sign: Label3D
 var signal_b_sign: Label3D
+var market_freight: Node3D
 var water_indicator: MeshInstance3D
 var spare_mesh: MeshInstance3D
 
@@ -24,7 +28,14 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     yard._box(self, Vector3(29.67, -0.25, 49.2), Vector3(25.15, 0.5, 16.25), "#626b64", true)
     for z in [41.1, 57.3]:
         yard._box(self, Vector3(29.7, 1.65, z), Vector3(25.1, 3.3, 0.45), "#596763", true)
-    yard._box(self, Vector3(42.15, 1.65, 49.2), Vector3(0.42, 3.3, 16.2), "#586561", true)
+    if snapshot.get("freight") != null:
+        yard._box(self, Vector3(42.15, 1.65, 42.45), Vector3(0.42, 3.3, 2.7), "#586561", true)
+        yard._box(self, Vector3(42.15, 1.65, 53.85), Vector3(0.42, 3.3, 6.9), "#586561", true)
+        freight = FreightBasin.new()
+        add_child(freight)
+        freight.build(yard, snapshot.layout.freight)
+    else:
+        yard._box(self, Vector3(42.15, 1.65, 49.2), Vector3(0.42, 3.3, 16.2), "#586561", true)
     yard._box(self, Vector3(29.6, 0.012, 47.2), Vector3(24.6, 0.024, 1.5), "#8f8067")
     yard._box(self, Vector3(39.1, 2.4, 51.2), Vector3(5.5, 4.8, 3.3), "#756c60", true)
     yard._box(self, Vector3(39.1, 4.95, 51.2), Vector3(5.8, 0.3, 3.6), "#4c655f")
@@ -39,6 +50,12 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     yard._box(self, stations.market + Vector3(0, 2.75, -0.03), Vector3(4.0, 0.18, 2.1), "#556f66")
     spare_mesh = yard._box(self, stations.spares + Vector3(0, 1.07, 0.3), Vector3(0.68, 0.4, 0.48), "#d8b27b")
     water_indicator = yard._box(self, stations.market + Vector3(0, 1.55, -0.15), Vector3(1.45, 0.22, 0.06), "#b99566")
+    if freight != null:
+        market_freight = Node3D.new()
+        add_child(market_freight)
+        var cargo_pos: Vector3 = stations.market + Vector3(2.15, 0, 0.18)
+        yard._box(market_freight, cargo_pos + Vector3.UP * 0.31, Vector3(1.05, 0.62, 0.74), "#927d5f")
+        yard._box(market_freight, cargo_pos + Vector3(0.13, 0.87, 0.03), Vector3(0.69, 0.5, 0.58), "#ae9872")
     pump_sign = yard._sign("", stations.controls + Vector3.UP * 1.98)
     market_sign = yard._sign("", stations.market + Vector3.UP * 3.32)
     spares_sign = yard._sign("", stations.spares + Vector3.UP * 1.77)
@@ -55,8 +72,14 @@ func _station(yard: Node3D, at: Vector3, color: String) -> void:
 
 func update_model(snapshot: Dictionary) -> void:
     model = snapshot
+    if freight != null:
+        freight.update_model(snapshot.freight)
     pump_sign.text = "PUMP CONTROLS\n" + MODE[model.mode]
     market_sign.text = "MARKET CISTERN\nDaily water %d / %d · Stock %d\nLocal welfare %d / 100" % [model.last_served, model.layout.market_demand, model.market_stock, model.welfare]
+    if freight != null:
+        var open: bool = model.freight.route != null
+        market_freight.visible = open
+        market_sign.text += "\nFreight access open" if open else "\nFreight access closed"
     var spare_status := "CARTRIDGE READY" if model.spare_available else "CARTRIDGE CHECKED OUT"
     if model.mode == "Full":
         spare_status = "CARTRIDGE INSTALLED"
@@ -87,7 +110,7 @@ func contact(yard: Node3D) -> String:
             return "SetSignalA"
         if not model.signal_b and _at(yard, "signal_b"):
             return "SetSignalB"
-    return ""
+    return freight.contact(yard, model.use_cm * 0.01) if freight != null else ""
 
 func hint(yard: Node3D) -> String:
     if model.mode == "Offline" and _at(yard, "controls") and contact(yard).is_empty():

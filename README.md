@@ -100,6 +100,8 @@ From Civic Plaza, take the east exit to **East Quay**. Collect the spare from th
 
 The **Market Cistern** displays how much of its three-unit daily demand was met, the stored water and local welfare. Standby meets two units a day. Full repair can meet all three and improve welfare. Let a day pass, or use **Wait a day**, to see service on the market display.
 
+Past the pump house, enter the **Freight Basin** through the opening in the east wall. Use Space to jump the marked gantry gaps, or press E at releases A and B to lower a continuous walkway. Release A is on the quay near the pump house. Release B is on the near bank of the basin. Press E at the east freight lock to open access and leave the deck down for the return. A fall returns you to the near bank. Once freight is open, the market gains one extra welfare point on days it receives water. The quay crew can open access from day 9 if the player leaves it sealed. The basin is available in fresh campaigns.
+
 Use **Save** and **Load** in the civic journal. The district slot is `user://clinic-district.db`. Loading places the character at the yard entrance and restores condition, carried stock, the encounter route, and the clinic's state and history. The exact camera pose and momentary encounter timers reset. Earlier clinic district saves keep their original roster and rules. Start a fresh campaign to open East Quay and use the newest district features. Older saves retain the map and institutions they began with. To play M1 and use the original `user://service-yard.db` slot, run `godot --path frontends/godot -- --yard-only`.
 
 To observe the courier delivery and the quay crew’s standby recovery from the CLI:
@@ -133,7 +135,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-For core-only development: `cargo test -p sim-core -p sim-store -p sim-cli`. Godot is not needed to compile/test the Rust workspace because bindings use the pinned pre-generated 4.7 API. The separate Godot smoke commands cover the engine round-trip, physical yard routes, and both player deliveries plus the courier fallback. The Foundation workflow builds both native adapters and runs the pinned Godot import, both yard routes and SQLite replay on Linux and Windows. After building the extension, run the Linux engine checks with `bash tools/test-godot.sh yard_smoke`.
+For core-only development: `cargo test -p sim-core -p sim-store -p sim-cli`. Godot is not needed to compile/test the Rust workspace because bindings use the pinned pre-generated 4.7 API. The separate Godot smoke commands cover the engine round-trip, physical yard routes, and both player deliveries plus the courier fallback. The Foundation workflow builds both native adapters and runs the pinned Godot import, the yard and quay routes, and SQLite replay on Linux and Windows. After building the extension, run the Linux engine checks with `bash tools/test-godot.sh yard_smoke quay_smoke`.
 
 Tests cover [T01–T17](docs/TESTING.md): actual transitions, same-seed state and event equality, changed affiliations under different seeds, external command replay, pending-delivery save/load continuation, permission/lifecycle checks, rollback on rejection, conservation, controller/support/owner independence, contradictory/scoped reports, read-only views, valid history links, corrupt/versioned saves and atomic rollback on an injected SQL failure. No tests are ignored. [M0 status](docs/M0_STATUS.md) records current results and a measured smoke workload.
 

@@ -27,12 +27,14 @@ jobs:
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot-engine"
           mv "$RUNNER_TEMP/godot-engine/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/godot-engine/godot"
           echo "$RUNNER_TEMP/godot-engine" >> "$GITHUB_PATH"
-      - name: Import, drive both yard routes and replay the SQLite save
+      - name: Import, drive yard and quay routes, and replay both saves
         if: runner.os == 'Linux'
         run: |
           export REVOLUTION_YARD_SMOKE_SAVE="$RUNNER_TEMP/yard.db"
-          bash tools/test-godot.sh yard_smoke
+          export REVOLUTION_QUAY_SMOKE_SAVE="$RUNNER_TEMP/quay.db"
+          bash tools/test-godot.sh yard_smoke quay_smoke
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_YARD_SMOKE_SAVE"
+          cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_QUAY_SMOKE_SAVE"
 
       - name: Prepare and playtest a clean Windows checkout
         if: runner.os == 'Windows'
@@ -58,8 +60,14 @@ jobs:
             throw 'Windows Godot launch failed'
           }
           $env:REVOLUTION_YARD_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP yard.db
-          godot --headless --fixed-fps 60 --path frontends/godot --script yard_smoke.gd 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/godot-yard.log"
-          if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$env:RUNNER_TEMP/godot-yard.log" -Pattern '^\s*(SCRIPT )?ERROR:')) {
-            throw 'Windows yard smoke test failed'
+          $env:REVOLUTION_QUAY_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP quay.db
+          foreach ($suite in @('yard_smoke', 'quay_smoke')) {
+            $log = Join-Path $env:RUNNER_TEMP "$suite.log"
+            godot --headless --fixed-fps 60 --path frontends/godot --script "$suite.gd" 2>&1 | Tee-Object -FilePath $log
+            if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path $log -Pattern '^\s*(SCRIPT )?ERROR:')) {
+              throw "Windows Godot smoke test failed ($suite)"
+            }
           }
           cargo run --locked -p sim-cli -- replay --save "$env:REVOLUTION_YARD_SMOKE_SAVE"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows yard replay failed' }
+          cargo run --locked -p sim-cli -- replay --save "$env:REVOLUTION_QUAY_SMOKE_SAVE"

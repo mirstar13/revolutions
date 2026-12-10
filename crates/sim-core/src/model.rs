@@ -277,6 +277,7 @@ pub enum EventKind {
         action: QuayAction,
     },
     QuayCrewStarted,
+    QuayFreightCrewOpened,
     QuayWaterDay {
         pumped: u64,
         piped: u64,

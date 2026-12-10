@@ -340,10 +340,15 @@ func flash_notice(message: String) -> void:
 func _physics_process(delta: float) -> void:
     if paused:
         return
+    if block != null and block.quay != null and block.quay.freight != null:
+        block.quay.freight.recover_fall(self)
     var action := _interaction()
     var can_pulse: bool = _can_pulse() and model.own_health > 0
     var hint: String = {
         "ReturnToEntrance": "E  Return to entrance",
+        "SetFreightReleaseA": "E  Set walkway release A",
+        "SetFreightReleaseB": "E  Set walkway release B",
+        "OpenFreight": "E  Reopen freight access",
         "TakeSpare": "E  Collect spare cartridge",
         "ReturnSpare": "E  Return spare cartridge",
         "InstallSpare": "E  Install the spare",

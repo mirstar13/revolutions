@@ -62,4 +62,9 @@ East Quay adds a connected waterfront block and two working institutions, the pu
 
 ## M2.5 district consolidation
 
-The Service Yard now has a focused side terminal, two signaled encounter phases, an animated shared figure, and local dialogue with Neri. The consolidation also covers variable faction rosters, scenario-bound player identity, station reach and supply withdrawals. Linux native regression and timing commands are in [TESTING.md](TESTING.md). The Windows playtest for this increment is pending.
+The Service Yard now has a focused side terminal, two signaled encounter phases, an animated shared figure, and local dialogue with Neri. The consolidation also covers variable faction rosters, scenario-bound player identity, station reach and supply withdrawals. Linux native regression and timing commands are in [TESTING.md](TESTING.md). The project owner verified this increment on Windows after the asset import fix.
+
+
+## M2 Freight Basin
+
+The east end of the quay has a traversable freight basin. Marked gantry jumps and two walkway releases lead to the same freight lock. Each route is recorded, and the crew can reopen the basin on its own. Opening the link improves market welfare when water is available. The map is still below the provisional M2 area target.

@@ -131,6 +131,8 @@ func _receive(encoded: String) -> bool:
         lines.append("%s · Water served %d/%d · Market stock %d" % [
             yard.block.quay.MODE[water.mode], water.last_served, water.layout.market_demand, water.market_stock,
         ])
+        if yard.block.quay.freight != null:
+            lines.append("Freight Basin · " + yard.block.quay.freight.status())
         if water.carrying_spare:
             lines.append("You have the spare cartridge. Bring it to the pump controls.")
         lines.append("")
@@ -226,9 +228,11 @@ func _load() -> void:
 func _yard_action(action: String, at: Vector3) -> void:
     var x_cm := roundi(at.x * 100)
     var z_cm := roundi(at.z * 100)
-    if action in ["TakeSpare", "ReturnSpare", "InstallSpare", "SetSignalA", "SetSignalB", "StartStandby"]:
+    if action in ["TakeSpare", "ReturnSpare", "InstallSpare", "SetSignalA", "SetSignalB", "StartStandby", "SetFreightReleaseA", "SetFreightReleaseB", "OpenFreight"]:
         if _receive(bridge.quay_action(action, x_cm, z_cm)):
-            if action == "InstallSpare":
+            if action == "OpenFreight":
+                yard.flash_notice("Freight access open · the market can receive goods")
+            elif action == "InstallSpare":
                 yard.flash_notice("Pump restored to full service")
             elif action == "StartStandby":
                 yard.flash_notice("Standby water service online")

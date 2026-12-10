@@ -85,3 +85,8 @@ The timing example uses seed 42, the clinic district with and without the neighb
 | 100 | 60 / 949 | 280.8 | 82.3 | 295.6 |
 
 For a Windows playtest, launch the game using the README commands and add `-- --yard-only` for the isolated encounter. Try V at the entrance, sprint along the left wall, brake and jump. At the side console, press E, Escape, E, Enter. The display should release the interlock and restore the previous camera. Open the gate and restore the relay. In a fresh run, approach the automaton, listen for a rising charge and a lower discharge, step clear of the lit ring, then pulse it three times. In the full district, talk to Neri with F before and after resupplying the clinic. Check sign readability and camera clearance at your normal window size. A rendered run of `yard_smoke.gd` with `REVOLUTION_YARD_CAPTURE_PREFIX` set to a writable file prefix saves comparable online and restored views.
+
+
+## M2 Freight Basin
+
+`bash tools/test-godot.sh quay_smoke` drives both freight routes using real movement, tests fall recovery, checks the market board and reloads a completed route. Set `REVOLUTION_FREIGHT_LEGACY_SAVE` to a pre-basin East Quay campaign to exercise its original boundary. Core tests cover remote and repeated interactions, replay, the autonomous crew opening and the water requirement for the freight welfare bonus.

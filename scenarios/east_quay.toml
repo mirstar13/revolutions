@@ -14,6 +14,12 @@ market_demand = 3
 pipe_rate = 4
 storage = 12
 
+[layout.freight]
+release_a = { x = 3930, z = 4360 }
+release_b = { x = 4420, z = 4960 }
+east_lock = { x = 5920, z = 4710 }
+crew_day = 9
+
 [quay]
 id = 5
 name = "East Quay"
