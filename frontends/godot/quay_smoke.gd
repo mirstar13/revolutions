@@ -83,6 +83,7 @@ func _run() -> void:
     check(not basin.deck.visible, "The sealed freight basin has real gaps")
     await move_axis(pawn, 2, 47.1)
     await move_axis(pawn, 0, 46.15)
+    check(scene.yard.hud.text.contains("marked gantry gaps"), "The HUD shows the local route at the basin")
     Input.action_press(&"yard_right")
     await frames(21)
     Input.action_release(&"yard_right")

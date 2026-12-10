@@ -85,9 +85,12 @@ func contact(yard: Node3D, reach: float) -> String:
 func _at(yard: Node3D, at: Vector3, reach: float) -> bool:
     return yard.pawn.position.y >= -0.15 and yard._near(at, reach) and yard._visible_target(at)
 
+func contains(at: Vector3) -> bool:
+    return at.x >= 42.0 and absf(at.z - CENTER_Z) <= WIDTH * 0.5
+
 func recover_fall(yard: Node3D) -> void:
     var at: Vector3 = yard.pawn.position
-    if at.y < -1.35 and at.x >= 42.0 and at.z >= 43.8 and at.z <= 50.4:
+    if at.y < -1.35 and contains(at):
         yard.pawn.position = ENTRY
         yard.pawn.velocity = Vector3.ZERO
         yard.pawn.reset_physics_interpolation()

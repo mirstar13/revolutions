@@ -21,6 +21,7 @@ var vanes: Array[MeshInstance3D] = []
 var hazard_ring: MeshInstance3D
 var relay: MeshInstance3D
 var hud: Label
+var base_hud_text := ""
 var prompt: Label
 var note: Label
 var encounter_clock := CYCLE
@@ -226,7 +227,8 @@ func update_model(snapshot: Dictionary) -> void:
         block.update_model(district_model)
         objective = block.objective(model, companion.model if companion != null else {})
     var automaton_status := "Automaton offline" if offline else "Automaton integrity %d / %d" % [model.integrity, model.layout.integrity]
-    hud.text = ("VELIN DISTRICT" if block != null else "VELIN SERVICE YARD") + "\nCondition %d / %d  ·  %s\n%s" % [model.own_health, model.max_health, automaton_status, objective]
+    base_hud_text = ("VELIN DISTRICT" if block != null else "VELIN SERVICE YARD") + "\nCondition %d / %d  ·  %s\n%s" % [model.own_health, model.max_health, automaton_status, objective]
+    hud.text = base_hud_text
 
 func set_paused(value: bool) -> void:
     close_console()
@@ -340,8 +342,14 @@ func flash_notice(message: String) -> void:
 func _physics_process(delta: float) -> void:
     if paused:
         return
+    var status_text := base_hud_text
     if block != null and block.quay != null and block.quay.freight != null:
-        block.quay.freight.recover_fall(self)
+        var basin = block.quay.freight
+        basin.recover_fall(self)
+        if basin.contains(pawn.position):
+            status_text = "FREIGHT BASIN\nCondition %d / %d\n%s" % [model.own_health, model.max_health, basin.status()]
+    if hud.text != status_text:
+        hud.text = status_text
     var action := _interaction()
     var can_pulse: bool = _can_pulse() and model.own_health > 0
     var hint: String = {
