@@ -168,4 +168,8 @@ func objective(yard_model: Dictionary, companion_model: Dictionary = {}) -> Stri
         return "Clear the automaton or use the side console."
     if not yard_model.gate_open:
         return "Open the service gate."
+    if yard_model.get("cartridge") == "AtRack":
+        return "Collect the relay cartridge from the rack inside the gate."
+    if yard_model.get("cartridge") == "Carried":
+        return "Install the cartridge at the relay controls."
     return "Restore the relay to release clinic supplies."

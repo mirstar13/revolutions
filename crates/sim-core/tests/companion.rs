@@ -59,6 +59,7 @@ fn collect(world: &mut World) -> YardPoint {
     for (action, at) in [
         (YardAction::ConsoleShutdown, yard.console),
         (YardAction::OpenGate, yard.gate),
+        (YardAction::TakeCartridge, yard.cartridge_rack.unwrap()),
         (YardAction::RestoreRelay, yard.relay),
     ] {
         submit(world, 1, Command::Yard { action, at }).unwrap();

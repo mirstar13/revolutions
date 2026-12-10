@@ -229,10 +229,12 @@ impl SimBridge {
             let mut world = sim_store::load(path.to_string())?;
             let view = world.snapshot(ViewContext::Actor(world.player_controller().character))?;
             let expected = yard_layout()?;
+            let mut legacy_yard = expected.clone();
+            legacy_yard.cartridge_rack = None;
             if !view
                 .yard
                 .as_ref()
-                .is_some_and(|yard| yard.layout == expected)
+                .is_some_and(|yard| yard.layout == expected || yard.layout == legacy_yard)
             {
                 return Err("save does not use this service-yard layout".into());
             }

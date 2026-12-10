@@ -73,6 +73,8 @@ pub struct YardLayout {
     pub relay: YardPoint,
     pub aid: YardPoint,
     pub integrity: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cartridge_rack: Option<YardPoint>,
 }
 
 impl YardLayout {
@@ -98,6 +100,11 @@ impl YardLayout {
                 .into_iter()
                 .all(|point| i64::from(point.z) > i64::from(self.gate.z) + 60)
             || i64::from(self.relay.z) >= i64::from(self.gate.z) - USE_CM
+            || self.cartridge_rack.is_some_and(|rack| {
+                !rack.in_bounds()
+                    || i64::from(rack.z) >= i64::from(self.gate.z) - USE_CM
+                    || rack.near(self.relay, 2 * USE_CM)
+            })
             || self.console.near(self.automaton, HAZARD_CM + USE_CM)
             || self.aid.near(self.automaton, HAZARD_CM + USE_CM)
         {
@@ -113,6 +120,8 @@ pub enum YardAction {
     ConsoleShutdown,
     OpenGate,
     RestoreRelay,
+    TakeCartridge,
+    ReturnCartridge,
     HazardContact,
     UseAid,
     ReturnToEntrance,
@@ -131,7 +140,17 @@ pub(crate) struct YardState {
     route: Option<YardRoute>,
     gate_open: bool,
     relay_restored: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cartridge_holder: Option<PersonId>,
     health: BTreeMap<PersonId, u8>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum CartridgeStatus {
+    AtRack,
+    Carried,
+    CheckedOut,
+    Installed,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -142,6 +161,7 @@ pub struct YardView {
     pub gate_open: bool,
     pub relay_restored: bool,
     pub own_health: Option<u8>,
+    pub cartridge: Option<CartridgeStatus>,
     pub max_health: u8,
     pub use_cm: i64,
     pub pulse_cm: i64,
@@ -155,6 +175,7 @@ impl YardState {
             route: None,
             gate_open: false,
             relay_restored: false,
+            cartridge_holder: None,
             health: BTreeMap::new(),
         }
     }
@@ -163,6 +184,7 @@ impl YardState {
         &self,
         layout: &YardLayout,
         people: &BTreeMap<PersonId, Person>,
+        events: &[Event],
     ) -> Result<()> {
         if self.integrity > layout.integrity
             || (self.integrity == 0) != (self.route == Some(YardRoute::Pulse))
@@ -175,7 +197,53 @@ impl YardState {
         {
             return Err("invalid service-yard snapshot".into());
         }
+        self.validate_cartridge_history(layout, events)
+    }
+
+    fn validate_cartridge_history(&self, layout: &YardLayout, events: &[Event]) -> Result<()> {
+        let mut holder = None;
+        let mut installed = false;
+        for event in events {
+            let EventKind::YardInteraction { action } = event.kind else {
+                continue;
+            };
+            let relevant = matches!(
+                action,
+                YardAction::TakeCartridge | YardAction::ReturnCartridge
+            ) || (layout.cartridge_rack.is_some()
+                && action == YardAction::RestoreRelay);
+            if !relevant {
+                continue;
+            }
+            let [actor] = event.participants.as_slice() else {
+                return Err("invalid relay cartridge history".into());
+            };
+            if layout.cartridge_rack.is_none() || installed || event.location != layout.location {
+                return Err("invalid relay cartridge history".into());
+            }
+            holder = Self::cartridge_transition(holder, action, *actor)?;
+            installed = action == YardAction::RestoreRelay;
+        }
+        if holder != self.cartridge_holder
+            || (layout.cartridge_rack.is_some() && installed != self.relay_restored)
+        {
+            return Err("relay cartridge custody does not match history".into());
+        }
         Ok(())
+    }
+
+    fn cartridge_transition(
+        holder: Option<PersonId>,
+        action: YardAction,
+        actor: PersonId,
+    ) -> Result<Option<PersonId>> {
+        match action {
+            YardAction::TakeCartridge if holder.is_none() => Ok(Some(actor)),
+            YardAction::ReturnCartridge | YardAction::RestoreRelay if holder == Some(actor) => {
+                Ok(None)
+            }
+            _ => Err("relay cartridge unavailable to this actor".into()),
+        }
     }
 
     pub(crate) fn gate_open(&self) -> bool {
@@ -198,6 +266,17 @@ impl YardState {
             gate_open: self.gate_open,
             relay_restored: self.relay_restored,
             own_health: actor.map(|id| self.health(id)),
+            cartridge: layout.cartridge_rack.map(|_| {
+                if self.relay_restored {
+                    CartridgeStatus::Installed
+                } else {
+                    match self.cartridge_holder {
+                        None => CartridgeStatus::AtRack,
+                        Some(holder) if actor == Some(holder) => CartridgeStatus::Carried,
+                        Some(_) => CartridgeStatus::CheckedOut,
+                    }
+                }
+            }),
             max_health: FULL_HEALTH,
             use_cm: USE_CM,
             pulse_cm: PULSE_CM,
@@ -235,6 +314,12 @@ impl YardState {
             YardAction::ConsoleShutdown => (layout.console, USE_CM),
             YardAction::OpenGate => (layout.gate, USE_CM),
             YardAction::RestoreRelay => (layout.relay, USE_CM),
+            YardAction::TakeCartridge | YardAction::ReturnCartridge => (
+                layout
+                    .cartridge_rack
+                    .ok_or("relay cartridge rack unavailable")?,
+                USE_CM,
+            ),
             YardAction::UseAid => (layout.aid, USE_CM),
             YardAction::ReturnToEntrance => (layout.entrance, USE_CM),
         };
@@ -263,8 +348,18 @@ impl YardState {
             YardAction::OpenGate if self.route.is_some() && !self.gate_open => {
                 self.gate_open = true
             }
+            YardAction::TakeCartridge | YardAction::ReturnCartridge
+                if self.gate_open && !self.relay_restored =>
+            {
+                self.cartridge_holder =
+                    Self::cartridge_transition(self.cartridge_holder, action, actor.id)?;
+            }
             YardAction::RestoreRelay if self.gate_open && !self.relay_restored => {
-                self.relay_restored = true
+                if layout.cartridge_rack.is_some() {
+                    self.cartridge_holder =
+                        Self::cartridge_transition(self.cartridge_holder, action, actor.id)?;
+                }
+                self.relay_restored = true;
             }
             YardAction::UseAid if health < FULL_HEALTH => {
                 self.health.remove(&actor.id);

@@ -5,6 +5,7 @@ const Pawn = preload("res://yard_pawn.gd")
 const ClinicBlock = preload("res://clinic_block.gd")
 const CompanionActor = preload("res://companion_actor.gd")
 const IndustrialYard = preload("res://industrial_yard.gd")
+const YardTerminal = preload("res://yard_terminal.gd")
 const CYCLE := 3.1
 const WARNING := 0.85
 
@@ -30,8 +31,13 @@ var prompt: Label
 var note: Label
 var encounter_clock := CYCLE
 var console_focused := false
-var terminal_camera := Camera3D.new()
-var console_display: Label3D
+var focused_action := ""
+var terminals: Dictionary = {}
+var rack: StaticBody3D
+var rack_cartridge: MeshInstance3D
+var rack_label: Label3D
+var held_cartridge: MeshInstance3D
+var installed_cartridge: MeshInstance3D
 var sound := AudioStreamPlayer3D.new()
 const CHARGE := preload("res://assets/charge.wav")
 const DISCHARGE := preload("res://assets/discharge.wav")
@@ -84,18 +90,23 @@ func _ready() -> void:
         shutter.material_override = industrial.steel
     industrial.build(self, gate_pos, targets.RestoreRelay)
     _station("SERVICE CONTROL", targets.ConsoleShutdown, "#429e95")
-    console_display = _sign("", targets.ConsoleShutdown + Vector3(0, 1.16, 0.21))
-    terminal_camera.position = targets.ConsoleShutdown + Vector3(0, 1.45, 1.95)
-    add_child(terminal_camera)
-    terminal_camera.look_at(console_display.global_position)
-    console_display.font_size = 27
-    console_display.modulate = Color("#a3f4cb")
+    _add_terminal("ConsoleShutdown", targets.ConsoleShutdown + Vector3(0, 1.16, 0.21), targets.ConsoleShutdown + Vector3(0, 1.45, 1.95))
     sound.position = targets.PulseAutomaton + Vector3.UP
     sound.unit_size = 3.0
     sound.max_distance = 15.0
     add_child(sound)
     _station("FIRST AID", targets.UseAid, "#689b78")
     relay = _station("", targets.RestoreRelay, "#a9644e")
+    _add_terminal("RestoreRelay", industrial.relay_status.position, targets.RestoreRelay + Vector3(0, 1.54, 2.48))
+    rack = StaticBody3D.new()
+    add_child(rack)
+    _box(rack, Vector3(0, 0.38, 0), Vector3(1.0, 0.76, 0.72), "#536966", true)
+    _box(rack, Vector3(0, 0.77, 0), Vector3(1.10, 0.1, 0.78), "#768480")
+    rack_cartridge = _cartridge(rack, Vector3(0, 0.94, 0), Vector3(0.48, 0.22, 0.32))
+    rack_label = _sign("RELAY CARTRIDGE", Vector3.ZERO)
+    rack_label.reparent(rack, false)
+    rack_label.position.y = 1.39
+    installed_cartridge = _cartridge(self, targets.RestoreRelay + Vector3(0.20, 1.14, 0.0), Vector3(0.30, 0.13, 0.22))
     _sign("SERVICE GATE", gate_pos + Vector3(0, 3.43, 0.49))
 
     automaton = _box(self, _position("automaton") + Vector3(0, 0.95, 0), Vector3(0.82, 0.78, 0.64), "#a78360")
@@ -147,6 +158,7 @@ func _ready() -> void:
     pawn = Pawn.new()
     pawn.position = _position("entrance")
     add_child(pawn)
+    held_cartridge = _cartridge(pawn.head, Vector3(0.37, -0.33, -0.54), Vector3(0.23, 0.12, 0.16))
     _build_hud()
     update_model(model)
 
@@ -193,6 +205,38 @@ func _sign(text: String, at: Vector3) -> Label3D:
     add_child(label)
     return label
 
+func _cartridge(parent: Node3D, at: Vector3, size: Vector3) -> MeshInstance3D:
+    var casing := _box(parent, at, size, "#b8a476")
+    _box(casing, Vector3(0, size.y * 0.52, 0), Vector3(size.x * 0.55, 0.018, size.z * 0.85), "#558b81")
+    return casing
+
+func _add_terminal(action: String, screen_at: Vector3, camera_at: Vector3) -> void:
+    var terminal := YardTerminal.new()
+    terminal.position = camera_at
+    terminal.screen = _sign("", screen_at)
+    terminal.screen.font_size = 27
+    terminal.screen.modulate = Color("#a3f4cb")
+    add_child(terminal)
+    terminal.look_at(terminal.screen.global_position)
+    terminals[action] = terminal
+
+func _update_terminals() -> void:
+    var console: YardTerminal = terminals.ConsoleShutdown
+    var interlock := "AUTOMATON ONLINE" if model.route == null else "INTERLOCK RELEASED"
+    if model.relay_restored:
+        interlock += "\nRELAY IN SERVICE"
+    console.configure(interlock, "Shut down", model.route == null)
+    var relay_terminal: YardTerminal = terminals.RestoreRelay
+    relay_terminal.screen.visible = console_focused and focused_action == "RestoreRelay"
+    industrial.relay_status.visible = not relay_terminal.screen.visible
+    var status_text: String = {
+        "AtRack": "RELAY OFFLINE\nCollect the cartridge from the rack.",
+        "CheckedOut": "RELAY OFFLINE\nCartridge checked out.",
+        "Carried": "RELAY OFFLINE\nCartridge ready for installation.",
+        "Installed": "RELAY IN SERVICE",
+    }.get(model.get("cartridge"), "RELAY OFFLINE")
+    relay_terminal.configure(status_text, "Install cartridge", model.get("cartridge") == "Carried")
+
 func _build_hud() -> void:
     var canvas := CanvasLayer.new()
     canvas.layer = 1
@@ -229,11 +273,27 @@ func _build_hud() -> void:
 func update_model(snapshot: Dictionary) -> void:
     model = snapshot
     var offline: bool = model.route != null
-    if console_focused and (offline or model.own_health == 0):
+    if console_focused and (model.own_health == 0 or (focused_action == "ConsoleShutdown" and offline) or (focused_action == "RestoreRelay" and model.relay_restored)):
         close_console()
-    console_display.text = "INTERLOCK RELEASED" if offline else "AUTOMATON ONLINE"
-    if model.relay_restored:
-        console_display.text = "RELAY IN SERVICE"
+    _update_terminals()
+    rack.visible = model.layout.has("cartridge_rack")
+    if rack.visible:
+        rack.position = _position("cartridge_rack")
+    for node in rack.get_children():
+        if node is CollisionShape3D:
+            node.set_deferred("disabled", not rack.visible)
+    var cartridge: Variant = model.get("cartridge")
+    rack_cartridge.visible = cartridge == "AtRack"
+    rack_label.text = "CARTRIDGE RACK"
+    if cartridge == "AtRack":
+        rack_label.text = "RELAY CARTRIDGE"
+    elif cartridge == "Installed":
+        rack_label.text += "\nINSTALLED"
+    elif cartridge != null:
+        rack_label.text += "\nCHECKED OUT"
+    held_cartridge.visible = cartridge == "Carried"
+    installed_cartridge.visible = cartridge == "Installed"
+    pawn.carrying_cartridge = cartridge == "Carried"
     automaton.visible = not offline
     gate.visible = not model.gate_open
     for node in gate.get_children():
@@ -248,6 +308,10 @@ func update_model(snapshot: Dictionary) -> void:
     var objective := "Stop the automaton or use the side console."
     if offline:
         objective = "Open the service gate." if not model.gate_open else "Reach and restore the relay."
+    if model.gate_open and cartridge == "AtRack":
+        objective = "Collect the relay cartridge from the rack."
+    elif cartridge == "Carried":
+        objective = "Install the cartridge at the relay controls."
     if model.relay_restored:
         objective = "Service restored · %s route" % model.route
     if block != null:
@@ -288,8 +352,9 @@ func close_console() -> void:
         pawn.set_third_person(pawn.third_person)
     console_focused = false
     pending_action = ""
-    if console_display != null and model.route == null:
-        console_display.text = "AUTOMATON ONLINE"
+    focused_action = ""
+    if not terminals.is_empty():
+        _update_terminals()
     pawn.movement_enabled = not paused and model.own_health > 0
 
 func resident_reply() -> String:
@@ -353,6 +418,11 @@ func _interaction() -> String:
             return district_contact
     if _near_companion() and companion.mode() == "AtPost":
         return "Invite"
+    if rack.visible and model.gate_open and _near(rack.position, model.use_cm * 0.01) and _visible_target(rack.position):
+        if model.get("cartridge") == "AtRack":
+            return "TakeCartridge"
+        if model.get("cartridge") == "Carried":
+            return "ReturnCartridge"
     for action in ["ConsoleShutdown", "UseAid", "OpenGate", "RestoreRelay"]:
         if action == "ConsoleShutdown" and model.route != null:
             continue
@@ -405,7 +475,9 @@ func _physics_process(delta: float) -> void:
         "DeliverParcel": "E  Hand supplies to the clinic",
         "ConsoleShutdown": "E  Inspect side console",
         "OpenGate": "E  Open gate" if model.route != null else "Gate locked · stop the automaton",
-        "RestoreRelay": "E  Restore relay",
+        "TakeCartridge": "E  Collect relay cartridge",
+        "ReturnCartridge": "E  Return relay cartridge",
+        "RestoreRelay": "E  Inspect relay controls" if rack.visible else "E  Restore relay",
         "UseAid": "E  Use first aid",
     }.get(action, "Click  Pulse automaton" if can_pulse else "")
     var can_cancel: bool = model.own_health > 0 and block != null and block.workshop != null and block.workshop.can_cancel(self)
@@ -431,18 +503,24 @@ func _physics_process(delta: float) -> void:
         hint = block.quay.hint(self)
     notice_time = maxf(0.0, notice_time - delta)
     prompt.text = notice_text if notice_time > 0.0 else hint
-    if console_focused and action != "ConsoleShutdown":
+    if console_focused and action != focused_action:
         close_console()
     if console_focused:
-        prompt.text = "Service interlock   ·   Enter  Shut down   ·   Esc  Back"
-        if pending_action == "confirm":
+        var terminal: YardTerminal = terminals[focused_action]
+        if pending_action == "terminal_page":
+            terminal.navigate()
+        prompt.text = terminal.hint()
+        if pending_action == "confirm" and terminal.can_confirm():
+            var confirmed := focused_action
             close_console()
-            action_requested.emit("ConsoleShutdown", pawn.global_position)
-    elif pending_action == "interact" and action == "ConsoleShutdown":
+            action_requested.emit(confirmed, pawn.global_position)
+    elif pending_action == "interact" and (action == "ConsoleShutdown" or (action == "RestoreRelay" and rack.visible)):
+        focused_action = action
         console_focused = true
-        terminal_camera.make_current()
+        pawn.velocity = Vector3.ZERO
         pawn.movement_enabled = false
-        console_display.text = "SHUT DOWN?"
+        terminals[focused_action].focus()
+        _update_terminals()
     elif pending_action == "talk" and near_partner:
         flash_notice(resident_reply())
     elif pending_action == "interact" and action != "":

@@ -17,6 +17,7 @@ var landing := 0.0
 var third_person := false
 var movement_enabled := true
 var carrying_parcel := false
+var carrying_cartridge := false
 
 func _ready() -> void:
     for action: StringName in ACTION_KEYS:
@@ -76,7 +77,7 @@ func _physics_process(delta: float) -> void:
     if movement_enabled:
         direction = Input.get_vector(&"yard_left", &"yard_right", &"yard_forward", &"yard_back")
     var world_direction := basis * Vector3(direction.x, 0, direction.y)
-    var speed := WALK_SPEED * (1.45 if Input.is_action_pressed(&"yard_run") and not carrying_parcel else 1.0)
+    var speed := WALK_SPEED * (1.45 if Input.is_action_pressed(&"yard_run") and not carrying_parcel and not carrying_cartridge else 1.0)
     var rate := 66.0 if direction == Vector2.ZERO else 48.0
     var horizontal := Vector2(velocity.x, velocity.z).move_toward(Vector2(world_direction.x, world_direction.z) * speed, rate * delta)
     velocity.x = horizontal.x

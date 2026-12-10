@@ -81,6 +81,15 @@ fn collect(world: &mut World, route: YardRoute) {
         world,
         1,
         Command::Yard {
+            action: YardAction::TakeCartridge,
+            at: yard.cartridge_rack.unwrap(),
+        },
+    )
+    .unwrap();
+    submit(
+        world,
+        1,
+        Command::Yard {
             action: YardAction::RestoreRelay,
             at: yard.relay,
         },

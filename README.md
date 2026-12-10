@@ -73,7 +73,8 @@ godot --path frontends/godot
 | Shift, Space | Sprint and jump |
 | V | Switch first and third person |
 | E | Use a nearby station, open the gate, or return to the entrance after a knockdown |
-| Enter / Escape at the side console | Confirm shutdown / leave the terminal |
+| Enter / Escape at a yard terminal | Confirm the selected action / leave the terminal |
+| Up / Down at a yard terminal | Switch between the action and status pages |
 | F near Neri | Talk about the local service status |
 | Left click | Pulse the automaton while facing it at close range |
 | G at the workshop desk | Cancel your current shift |
@@ -84,7 +85,7 @@ godot --path frontends/godot
 | Tab or Escape | Open or close the civic journal |
 | + / − | Adjust journal text size |
 
-Start at the yard entrance as Mira Venn. Turn around, follow the open street to **Canal Clinic**, and press E at its intake to ask about the shortage. Return to the service yard and clear the automaton with three close-range pulses, or take the left lane to the shutdown console. Press E to focus it, then Enter to release the interlock. Escape backs out. Use the gate and restore the relay, then collect the parcel from the marked workshop loading bay. Carry it back to the clinic. The intake sign changes from limited service to open as soon as the clinic has supplies. The next simulation day uses that stock to serve patients.
+Start at the yard entrance as Mira Venn. Turn around, follow the open street to **Canal Clinic**, and press E at its intake to ask about the shortage. Return to the service yard and clear the automaton with three close-range pulses, or take the left lane to the shutdown console. Press E to focus it, then Enter to release the interlock. Escape backs out. Open the gate. In a fresh campaign, pick up the **relay cartridge** from the rack on the left with E. Use E at the relay controls, then Enter to install it and restore service. The rack also accepts the cartridge back with E. Once service is restored, collect the parcel from the marked workshop loading bay. Carry it back to the clinic. The intake sign changes from limited service to open as soon as the clinic has supplies. The next simulation day uses that stock to serve patients.
 
 One district day takes 60 seconds outside the journal. **Wait a day** in the journal advances that same clock. A district courier is scheduled to dispatch on day 3 and reaches the clinic on day 4 in the default layout. A courier delivery can resolve the shortage while you explore or carry a parcel. You can still deliver a parcel already in your care, and the original resolution stays in the ledger.
 

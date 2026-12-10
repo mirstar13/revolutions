@@ -31,7 +31,9 @@ pub use waterfront::{
 use workshop::WorkshopState;
 pub use workshop::{WorkshopAction, WorkshopLayout, WorkshopStatus, WorkshopView};
 use yard::YardState;
-pub use yard::{StationContact, YardAction, YardLayout, YardPoint, YardRoute, YardView};
+pub use yard::{
+    CartridgeStatus, StationContact, YardAction, YardLayout, YardPoint, YardRoute, YardView,
+};
 pub type Result<T> = std::result::Result<T, String>;
 pub const SCHEMA: u32 = 1;
 pub const RULES: &str = "m0-daily-1-splitmix64";

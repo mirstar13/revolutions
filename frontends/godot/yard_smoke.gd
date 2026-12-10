@@ -41,6 +41,12 @@ func capture(label: String) -> void:
     await RenderingServer.frame_post_draw
     check(root.get_texture().get_image().save_png(prefix + "-" + label + ".png") == OK, "Save rendered yard capture")
 
+func collect_cartridge(scene: Node3D) -> void:
+    await walk(&"yard_left", 56)
+    await key(KEY_E)
+    check(scene.state.yard.cartridge == "Carried" and scene.yard.held_cartridge.visible, "Pickup moves the cartridge from rack to pawn")
+    await walk(&"yard_right", 56)
+
 func _run() -> void:
     var fixture := load("res://main.tscn") as PackedScene
     if fixture == null:
@@ -63,6 +69,9 @@ func _run() -> void:
     check(scene.yard.pawn.position.x < start.x - 6.0 and scene.yard.pawn.is_on_floor(), "Third-person movement uses grounded collision")
     await key(KEY_E)
     check(scene.yard.console_focused and scene.state.yard.route == null, "Focus leaves the interlock live")
+    await key(KEY_DOWN)
+    await key(KEY_ENTER)
+    check(scene.yard.console_focused and scene.state.yard.route == null, "Confirming the read-only page changes nothing")
     await key(KEY_ESCAPE)
     check(scene.yard.pawn.movement_enabled and not scene.journal.visible, "Cancel returns control")
     await key(KEY_E)
@@ -81,7 +90,20 @@ func _run() -> void:
     var unpowered_color: Color = scene.yard.industrial.relay_lights[0].light_color
     await capture("bay-offline")
     await key(KEY_E)
-    check(scene.state.yard.relay_restored, "Physical console route restores the relay")
+    await key(KEY_ENTER)
+    check(scene.yard.console_focused and not scene.state.yard.relay_restored, "Empty relay terminal shows instructions")
+    await key(KEY_ESCAPE)
+    await collect_cartridge(scene)
+    var carry_path := ProjectSettings.globalize_path("user://yard-cartridge-%d.db" % OS.get_process_id())
+    var carried: Dictionary = JSON.parse_string(scene.bridge.save_campaign(carry_path))
+    check(carried.ok and scene._receive(scene.bridge.load_campaign(carry_path)), "Cartridge can be saved and loaded in transit")
+    check(scene.state.yard.cartridge == "Carried" and not scene.yard.rack_cartridge.visible, "Reload keeps the unique cartridge with the player")
+    DirAccess.remove_absolute(carry_path)
+    await key(KEY_E)
+    check(not scene.state.yard.relay_restored and scene.yard.console_focused, "Relay waits for an explicit confirmation")
+    await capture("relay-terminal")
+    await key(KEY_ENTER)
+    check(scene.state.yard.relay_restored and scene.yard.installed_cartridge.visible and not scene.yard.held_cartridge.visible, "Physical console route installs the cartridge once")
     check(scene.yard.industrial.relay_status.text == "RELAY IN SERVICE" and scene.yard.industrial.relay_lights[0].light_color != unpowered_color, "The relay bay takes its presentation from saved service state")
     await capture("bay-operating")
 
@@ -120,7 +142,9 @@ func _run() -> void:
     await walk(&"yard_forward", 85)
     await key(KEY_E)
     await walk(&"yard_forward", 40)
+    await collect_cartridge(scene)
     await key(KEY_E)
+    await key(KEY_ENTER)
     check(scene.state.yard.relay_restored, "Action route restores the same relay")
     var loaded: Dictionary = JSON.parse_string(scene.bridge.load_campaign(export_path))
     check(loaded.ok and loaded.value.yard.route == "Console" and loaded.value.yard.relay_restored, "Godot reloads the committed route")

@@ -7,3 +7,4 @@ gate = { x = 0, z = -230 }
 relay = { x = 0, z = -570 }
 aid = { x = 690, z = 360 }
 integrity = 3
+cartridge_rack = { x = -450, z = -540 }

@@ -221,7 +221,7 @@ impl World {
         }
         self.scenario.validate()?;
         match (&self.scenario.yard, &self.yard) {
-            (Some(layout), Some(yard)) => yard.validate(layout, &self.people)?,
+            (Some(layout), Some(yard)) => yard.validate(layout, &self.people, &self.events)?,
             (None, None) => {}
             _ => return Err("service-yard snapshot does not match scenario".into()),
         }

@@ -129,6 +129,9 @@ func _receive(encoded: String) -> bool:
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
     var lines := PackedStringArray()
+    if state.yard.get("cartridge") == "Carried":
+        lines.append("You have the relay cartridge. Install it at the relay controls.")
+        lines.append("")
     if district_enabled:
         lines.append("CANAL CLINIC")
         lines.append(yard.block.objective(state.yard, state.get("companion", {})))
@@ -310,6 +313,8 @@ func _input(event: InputEvent) -> void:
                 yard.pending_action = "confirm"
             elif event.physical_keycode == KEY_ESCAPE:
                 yard.close_console()
+            elif event.physical_keycode in [KEY_UP, KEY_DOWN]:
+                yard.pending_action = "terminal_page"
         get_viewport().set_input_as_handled()
         return
     if event is InputEventKey and event.pressed and not event.echo:

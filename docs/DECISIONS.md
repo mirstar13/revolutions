@@ -98,3 +98,9 @@ When a proposed choice conflicts with approved design, preserve approved design 
 
 - A faction can declare an RGB color and a short emblem in `Organization.appearance`. Saves from earlier content omit the field and retain their original canonical bytes. The renderer uses neutral styling when a profile is absent. Official signage takes its identity from territorial control. The local support board takes its share from public support and resolves ties in deterministic order.
 - The relay bay uses the current Rust service flag for its sign, lights and audio. Decorative assemblies share surfaces and retain the established movement collision shapes, contact points and consequences.
+
+## M2.6 relay cartridge and yard terminals
+
+- The relay cartridge is a single object with an authored rack contact. Fresh yard layouts require its holder to confirm installation at the relay. The accepted action releases workshop supplies through the established service rules. Layouts without a rack retain the direct relay interaction and replay with their original canonical data.
+- The side console and relay reuse a focus camera and two terminal pages. Navigation and cancellation are local presentation actions. Rust validates pickup, return and installation and reconstructs custody from recorded yard interactions.
+- The civic sign uses the explicit controller identity when the native snapshot supplies it. With an earlier adapter it uses the public controller name already carried by that snapshot.
