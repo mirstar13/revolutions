@@ -1,0 +1,38 @@
+[layout]
+version = 1
+office = 3
+convenor = 33
+terminal = { x = 0, z = 4950 }
+reserve_batch = 8
+
+[[layout.desks]]
+organization = 1
+at = { x = -690, z = 3810 }
+
+[[layout.desks]]
+organization = 2
+at = { x = 0, z = 4040 }
+
+[[layout.desks]]
+organization = 3
+at = { x = 690, z = 3810 }
+
+[plaza]
+id = 4
+name = "Canal civic plaza"
+parent = 1
+controller = 1
+successor = 2
+support = [1600, 2400, 4700, 1300]
+welfare = 58
+condition = 76
+
+[office]
+id = 3
+name = "Velin Civic Hall and Reserve"
+kind = "CivicOffice"
+location = 4
+owner = 3
+operator = 3
+officer = 33
+stock = 16

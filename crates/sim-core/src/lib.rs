@@ -1,5 +1,6 @@
 //! Single-writer, engine-independent strategic simulation. One tick is one day.
 //! All persisted ordering is explicit. No I/O, wall clock, engine or database lives here.
+mod civic;
 mod companion;
 mod district;
 mod model;
@@ -8,6 +9,7 @@ mod query;
 mod validation;
 mod workshop;
 mod yard;
+pub use civic::{AffiliationDesk, CivicAction, CivicContent, CivicLayout, CivicStatus, CivicView};
 use companion::CompanionState;
 pub use companion::{CompanionAction, CompanionLayout, CompanionOrder, CompanionView};
 use district::DistrictState;
@@ -76,6 +78,27 @@ impl Scenario {
         let scenario: Self = toml::from_str(text).map_err(|e| format!("scenario: {e}"))?;
         scenario.validate()?;
         Ok(scenario)
+    }
+
+    pub fn with_civic(mut self, content: CivicContent) -> Result<Self> {
+        if self.civic.is_some() {
+            return Err("civic plaza already configured".into());
+        }
+        let convenor = self
+            .people
+            .iter_mut()
+            .find(|p| p.id == content.layout.convenor)
+            .ok_or("missing civic convenor")?;
+        if convenor.employment.is_some() {
+            return Err("civic convenor already employed".into());
+        }
+        convenor.employment = Some(content.office.id);
+        convenor.location = content.plaza.id;
+        self.civic = Some(content.layout);
+        self.locations.push(content.plaza);
+        self.institutions.push(content.office);
+        self.validate()?;
+        Ok(self)
     }
 
     pub fn with_companion(mut self, companion: CompanionLayout) -> Result<Self> {
@@ -300,6 +323,14 @@ impl World {
         let mut audience = Audience::Public;
         let mut causes = vec![];
         let kind = match envelope.command.clone() {
+            Command::Civic { action, at } => {
+                let outcome =
+                    self.apply_civic(&actor, action, at, &mut people, &mut organizations)?;
+                location = outcome.location;
+                institutions = outcome.institutions;
+                causes = outcome.causes;
+                outcome.kind
+            }
             Command::Companion { action, at, peer } => {
                 let outcome = self.apply_companion(&actor, action, at, peer)?;
                 people.push(
@@ -349,37 +380,12 @@ impl World {
                 EventKind::YardInteraction { action }
             }
             Command::Join { organization } => {
-                if !self.organizations.contains_key(&organization)
-                    || actor.memberships.contains(&organization)
-                {
-                    return Err("membership action unavailable".into());
-                }
-                self.people
-                    .get_mut(&actor.id)
-                    .ok_or("actor unavailable")?
-                    .memberships
-                    .insert(organization);
                 organizations.push(organization);
-                EventKind::Joined { organization }
+                self.change_membership(&actor, organization, true)?
             }
             Command::Leave { organization } => {
-                if !actor.memberships.contains(&organization)
-                    || self
-                        .institutions
-                        .values()
-                        .any(|i| i.officer == actor.id && i.operator == organization)
-                {
-                    return Err(
-                        "membership action unavailable; transfer office before leaving".into(),
-                    );
-                }
-                self.people
-                    .get_mut(&actor.id)
-                    .ok_or("actor unavailable")?
-                    .memberships
-                    .remove(&organization);
                 organizations.push(organization);
-                EventKind::Left { organization }
+                self.change_membership(&actor, organization, false)?
             }
             Command::Transfer { recipient, amount } => {
                 let other = self.people.get(&recipient).ok_or("recipient unavailable")?;
@@ -420,7 +426,8 @@ impl World {
                     .institutions
                     .get(&destination)
                     .ok_or("shipment unavailable")?;
-                if source == destination
+                if src.kind == InstitutionKind::CivicOffice
+                    || source == destination
                     || amount == 0
                     || src.officer != actor.id
                     || src.location != actor.location
@@ -433,27 +440,10 @@ impl World {
                             .into(),
                     );
                 }
-                let arrival = self
-                    .tick
-                    .checked_add(self.scenario.shipment_days)
-                    .ok_or("clock overflow")?;
-                self.check_stock_capacity(destination, amount)?;
-                self.institutions
-                    .get_mut(&source)
-                    .ok_or("shipment unavailable")?
-                    .stock -= amount;
-                self.shipments.push(Shipment {
-                    source,
-                    destination,
-                    amount,
-                    arrival,
-                    dispatch: EventId(self.next_event),
-                    courier: actor.id,
-                });
                 institutions.extend([source, destination]);
                 organizations.push(src.owner);
                 location = src.location;
-                EventKind::ShipmentDispatched { amount, arrival }
+                self.schedule_shipment(source, destination, amount, actor.id)?
             }
             Command::Appoint {
                 institution,
@@ -467,7 +457,8 @@ impl World {
                     .people
                     .get(&successor)
                     .ok_or("appointment unavailable")?;
-                if i.officer != actor.id
+                if i.kind == InstitutionKind::CivicOffice
+                    || i.officer != actor.id
                     || successor == actor.id
                     || !next.active
                     || !next.memberships.contains(&i.operator)
@@ -673,10 +664,7 @@ impl World {
                 // A local officeholder must delegate the office before resigning.
                 // Do not propose an ineligible intent; unexpected gateway errors propagate.
                 if matches!(command, Command::Leave { .. })
-                    && self
-                        .institutions
-                        .values()
-                        .any(|i| i.officer == id && i.operator == org)
+                    && !self.can_leave(&self.people[&id], org)
                 {
                     continue;
                 }
@@ -795,6 +783,37 @@ impl World {
             self.opportunity = Some(Opportunity::Resolved { cause, resolution });
         }
         Ok(())
+    }
+
+    fn schedule_shipment(
+        &mut self,
+        source: InstitutionId,
+        destination: InstitutionId,
+        amount: u64,
+        courier: PersonId,
+    ) -> Result<EventKind> {
+        let arrival = self
+            .tick
+            .checked_add(self.scenario.shipment_days)
+            .ok_or("clock overflow")?;
+        self.check_stock_capacity(destination, amount)?;
+        let stock = &mut self
+            .institutions
+            .get_mut(&source)
+            .ok_or("shipment source unavailable")?
+            .stock;
+        *stock = stock
+            .checked_sub(amount)
+            .ok_or("insufficient shipment stock")?;
+        self.shipments.push(Shipment {
+            source,
+            destination,
+            amount,
+            arrival,
+            dispatch: EventId(self.next_event),
+            courier,
+        });
+        Ok(EventKind::ShipmentDispatched { amount, arrival })
     }
 
     fn check_stock_capacity(&self, destination: InstitutionId, amount: u64) -> Result<()> {

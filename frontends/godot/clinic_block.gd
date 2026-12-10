@@ -3,6 +3,9 @@ extends Node3D
 
 const StreetResident = preload("res://street_resident.gd")
 const WorkshopStations = preload("res://workshop_stations.gd")
+const CivicPlaza = preload("res://civic_plaza.gd")
+var plaza: CivicPlaza
+var back_wall := StaticBody3D.new()
 var workshop: WorkshopStations
 var street_residents: Dictionary = {}
 var street_paused := false
@@ -23,7 +26,8 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     yard._box(self, Vector3(0, 0.014, 11.6), Vector3(2.4, 0.028, 8.0), "#766f5b")
     for x in [-17.2, 17.2]:
         yard._box(self, Vector3(x, 1.65, 21.2), Vector3(0.45, 3.3, 26.4), "#54615c", true)
-    yard._box(self, Vector3(0, 1.8, 34.2), Vector3(34.6, 3.6, 0.44), "#596564", true)
+    add_child(back_wall)
+    yard._box(back_wall, Vector3(0, 1.8, 34.2), Vector3(34.6, 3.6, 0.44), "#596564", true)
     for x in [-13.0, 13.0]:
         yard._box(self, Vector3(x, 2.8, 24), Vector3(6, 5.6, 7.6), "#777a6e", true)
         yard._box(self, Vector3(x, 3.45, 20.15), Vector3(4.5, 0.72, 0.12), "#b0a380")
@@ -93,6 +97,24 @@ func update_workshop(yard: Node3D, view: Dictionary) -> void:
     else:
         workshop.update_model(view)
 
+func update_civic(yard: Node3D, view: Dictionary, orgs: Array, memberships: Array) -> void:
+    if plaza != null and (view.is_empty() or plaza.model.layout != view.layout):
+        remove_child(plaza)
+        plaza.queue_free()
+        plaza = null
+    back_wall.visible = view.is_empty()
+    for node in back_wall.get_children():
+        if node is CollisionShape3D:
+            node.set_deferred("disabled", not view.is_empty())
+    if view.is_empty():
+        return
+    if plaza == null:
+        plaza = CivicPlaza.new()
+        add_child(plaza)
+        plaza.build(yard, view, orgs, memberships)
+    else:
+        plaza.update_model(view, memberships)
+
 func contact(yard: Node3D) -> String:
     if yard._near(intake, model.use_cm * 0.01) and yard._visible_target(intake):
         if yard.companion_at_intake():
@@ -112,6 +134,8 @@ func objective(yard_model: Dictionary, companion_model: Dictionary = {}) -> Stri
         return "Bring the parcel to Canal Clinic."
     if model.relief == "HandDelivery":
         return "You resupplied Canal Clinic."
+    if model.relief == "CivicReserve":
+        return "The civic reserve resupplied Canal Clinic."
     if model.relief == "Courier":
         return "The district courier resupplied Canal Clinic."
     if not model.briefed:

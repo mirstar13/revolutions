@@ -57,3 +57,7 @@ Record release build, CPU/RAM, seed, scenario size, ticks, elapsed time, events 
 ## M2 clinic companion
 
 `crates/sim-core/tests/companion.rs` checks proximity, order ownership, wait-anchor persistence, history visibility, custody transfer, duplicate delivery, attendance and replay. `frontends/godot/companion_smoke.gd` recruits Neri using normal inputs, waits and resumes, walks through the open gate and delegates the parcel. It saves and reloads the carrying state, then completes the shared delivery. Set `REVOLUTION_COMPANION_SMOKE_SAVE` to an absolute path for CLI replay or `REVOLUTION_COMPANION_LEGACY_SAVE` to a preceding M2 save for a compatibility check.
+
+## M2 civic plaza
+
+`crates/sim-core/tests/civic.rs` checks the three registries, proximity, eligibility, exclusive stewardship, authority, reserve stock, actual delivery and replay. It also checks that the normal courier still works and that territorial control can change independently of popular support and office ownership. `frontends/godot/civic_smoke.gd` completes a shift, walks around Canal Clinic to the plaza, joins the Civic Circle, requests office, dispatches and reloads a pending shipment, observes reserve relief, returns the office and verifies the public control sign. `REVOLUTION_CIVIC_SMOKE_SAVE` retains the SQLite save for CLI replay. `REVOLUTION_CIVIC_LEGACY_SAVE` tests loading a preceding M2 campaign without the plaza.

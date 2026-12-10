@@ -1,5 +1,6 @@
 use crate::district::{DistrictAction, DistrictLayout};
 use crate::yard::{YardAction, YardLayout, YardPoint};
+use crate::{CivicAction, CivicLayout};
 use crate::{CompanionAction, CompanionLayout};
 use crate::{NeighborhoodLayout, WorkshopAction, WorkshopLayout};
 use serde::{Deserialize, Serialize};
@@ -48,6 +49,7 @@ pub struct Location {
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum InstitutionKind {
+    CivicOffice,
     Clinic,
     Factory,
 }
@@ -95,6 +97,8 @@ pub struct Scenario {
     pub workshop: Option<WorkshopLayout>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub companion: Option<CompanionLayout>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub civic: Option<CivicLayout>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.
@@ -104,6 +108,10 @@ pub struct Controller {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    Civic {
+        action: CivicAction,
+        at: YardPoint,
+    },
     Companion {
         action: CompanionAction,
         at: YardPoint,
@@ -172,6 +180,10 @@ pub enum Entity {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
+    CivicStewardship {
+        before: PersonId,
+        after: PersonId,
+    },
     CompanionOrderChanged {
         action: CompanionAction,
         at: YardPoint,

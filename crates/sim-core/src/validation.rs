@@ -23,9 +23,10 @@ impl Scenario {
             return Err("M0 support slots require organizations 1, 2, 3 exactly".into());
         }
         let max_people = if self.neighborhood.is_some() { 128 } else { 30 };
+        let max_sites = if self.civic.is_some() { 4 } else { 3 };
         if !(12..=max_people).contains(&self.people.len())
-            || !(2..=3).contains(&self.locations.len())
-            || !(2..=3).contains(&self.institutions.len())
+            || !(2..=max_sites).contains(&self.locations.len())
+            || !(2..=max_sites).contains(&self.institutions.len())
         {
             return Err("fixture population or institution count out of bounds".into());
         }
@@ -97,6 +98,9 @@ impl Scenario {
         }
         if let Some(companion) = &self.companion {
             companion.validate(self)?;
+        }
+        if let Some(civic) = &self.civic {
+            civic.validate(self)?;
         }
         checked_sum(
             self.people
@@ -368,6 +372,9 @@ impl World {
                 return Err("invalid opportunity resolution".into());
             }
             _ => {}
+        }
+        if let Some(civic) = &self.scenario.civic {
+            civic.validate_office(self)?;
         }
         match (&self.scenario.companion, &self.companion) {
             (Some(layout), Some(companion)) => companion.validate(self, layout)?,

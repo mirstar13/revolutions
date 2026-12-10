@@ -268,6 +268,8 @@ func _interaction() -> String:
     if model.own_health == 0:
         return "ReturnToEntrance"
     if block != null:
+        if block.plaza != null and block.plaza.action(self) != null:
+            return "Civic"
         var district_contact := block.contact(self)
         if not district_contact.is_empty():
             return district_contact
@@ -323,12 +325,19 @@ func _physics_process(delta: float) -> void:
         if not companion.model.carrying:
             inputs += "  ·  R  Part ways"
         hint = inputs if hint.is_empty() else hint + "\n" + inputs
+    var at_plaza: bool = model.own_health > 0 and block != null and block.plaza != null
+    if at_plaza:
+        var civic_prompt: String = block.plaza.hint(self)
+        if not civic_prompt.is_empty():
+            hint = civic_prompt
     notice_time = maxf(0.0, notice_time - delta)
     prompt.text = notice_text if notice_time > 0.0 else hint
     if pending_action == "interact" and action != "":
         action_requested.emit(action, pawn.global_position)
     elif pending_action == "cancel_work" and can_cancel:
         action_requested.emit("CancelShift", pawn.global_position)
+    elif pending_action == "return_stewardship" and at_plaza and block.plaza.model.can_return and block.plaza.at_terminal(self):
+        action_requested.emit("ReturnStewardship", pawn.global_position)
     elif pending_action == "companion_order" and party_controls:
         action_requested.emit("Follow" if companion.mode() == "Waiting" else "Wait", pawn.global_position)
     elif pending_action == "companion_handoff" and can_handoff:

@@ -16,6 +16,7 @@ const DISTRICT_DAY_SECONDS := 60.0
 var district_elapsed := 0.0
 var yard: Yard
 var journal: PanelContainer
+var legacy_join: Button
 var observe := false
 var observe_elapsed := 0.0
 
@@ -73,7 +74,7 @@ func _build_terminal() -> void:
     _button(buttons, "Wait a day" if district_enabled else "Step day", func(): _receive(bridge.advance_days(1)))
     _button(buttons, "30 days", func(): _receive(bridge.advance_days(30)))
     _button(buttons, "Observe / pause", func(): observe = not observe)
-    _button(column, "Apply / join Lantern Assembly", func(): _receive(bridge.join_organization(2)))
+    legacy_join = _button(column, "Apply / join Lantern Assembly", func(): _receive(bridge.join_organization(2)))
     var saves := HBoxContainer.new()
     column.add_child(saves)
     _button(saves, "Save", _save)
@@ -91,11 +92,12 @@ func _build_terminal() -> void:
     help.text = "Tab Close journal  ·  + / − Text size"
     column.add_child(help)
 
-func _button(parent: Node, title: String, action: Callable) -> void:
+func _button(parent: Node, title: String, action: Callable) -> Button:
     var button := Button.new()
     button.text = title
     button.pressed.connect(action)
     parent.add_child(button)
+    return button
 
 func _receive(encoded: String) -> bool:
     var response: Dictionary = JSON.parse_string(encoded)
@@ -111,12 +113,19 @@ func _receive(encoded: String) -> bool:
     if yard.block != null:
         yard.block.update_neighborhood(state.get("neighborhood", {}))
         yard.block.update_workshop(yard, state.get("workshop", {}))
+        yard.block.update_civic(yard, state.get("civic", {}), state.organizations, state.people[0].memberships)
+    legacy_join.visible = not state.has("civic")
     _refresh_presentation()
     var lines := PackedStringArray()
     if district_enabled:
         lines.append("CANAL CLINIC")
         lines.append(yard.block.objective(state.yard, state.get("companion", {})))
         lines.append("Stock: %d units · %s" % [state.district.clinic_stock, "Serving patients" if state.district.service_ready else "Limited service"])
+        lines.append("")
+    if state.has("civic"):
+        lines.append("CANAL CIVIC PLAZA")
+        lines.append("Walk around Canal Clinic to find the registry desks and Civic Hall.")
+        lines.append("Steward %s · Reserve %d supply units" % [state.civic.steward_name, state.civic.treasury_stock])
         lines.append("")
     if state.has("companion"):
         var partner: Dictionary = state.companion
@@ -199,6 +208,18 @@ func _load() -> void:
 func _yard_action(action: String, at: Vector3) -> void:
     var x_cm := roundi(at.x * 100)
     var z_cm := roundi(at.z * 100)
+    if action in ["Civic", "ReturnStewardship"]:
+        var civic_action: Variant = yard.block.plaza.action(yard) if action == "Civic" else action
+        if civic_action == null:
+            return
+        if _receive(bridge.civic_action(JSON.stringify(civic_action), x_cm, z_cm)):
+            if civic_action is Dictionary:
+                yard.flash_notice("Affiliation updated")
+            elif civic_action == "RequestStewardship":
+                yard.flash_notice("Stewardship delegated")
+            elif civic_action == "ReleaseClinicReserve":
+                yard.flash_notice("Clinic reserve dispatched")
+        return
     if action in ["Invite", "Wait", "Follow", "Dismiss", "HandParcel", "TakeParcelBack", "DeliverTogether"]:
         var peer: Vector3 = yard.companion.position
         if _receive(bridge.companion_action(action, x_cm, z_cm, roundi(peer.x * 100), roundi(peer.z * 100))):
@@ -258,6 +279,8 @@ func _input(event: InputEvent) -> void:
             yard.pending_action = "companion_handoff"
         elif event.physical_keycode == KEY_R:
             yard.pending_action = "companion_dismiss"
+        elif event.physical_keycode == KEY_T:
+            yard.pending_action = "return_stewardship"
     if not journal.visible:
         if event is InputEventMouseMotion:
             yard.pawn.look_motion(event.relative)

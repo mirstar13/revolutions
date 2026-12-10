@@ -57,6 +57,7 @@ pub enum DistrictAction {
 pub enum Relief {
     HandDelivery,
     Courier,
+    CivicReserve,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,17 +191,33 @@ impl World {
         let relief = match self.opportunity {
             Some(Opportunity::Resolved { resolution, .. }) => {
                 let event = &self.events[resolution.0 as usize - 1];
-                let delivered = event.causes.iter().any(|id| {
-                    matches!(
-                        self.events[id.0 as usize - 1].kind,
-                        EventKind::ParcelDelivered { .. }
-                    )
-                });
-                Some(if delivered {
-                    Relief::HandDelivery
-                } else {
-                    Relief::Courier
-                })
+                let arrivals = event
+                    .causes
+                    .iter()
+                    .filter_map(|id| self.events.get(id.0 as usize - 1));
+                Some(
+                    arrivals
+                        .filter_map(|arrival| match arrival.kind {
+                            EventKind::ParcelDelivered { .. } => Some(Relief::HandDelivery),
+                            EventKind::ShipmentArrived { .. } => {
+                                let reserve = self.scenario.civic.as_ref().is_some_and(|civic| {
+                                    arrival.causes.iter().any(|id| {
+                                        self.events.get(id.0 as usize - 1).is_some_and(|dispatch| {
+                                            dispatch.institutions.contains(&civic.office)
+                                        })
+                                    })
+                                });
+                                Some(if reserve {
+                                    Relief::CivicReserve
+                                } else {
+                                    Relief::Courier
+                                })
+                            }
+                            _ => None,
+                        })
+                        .next()
+                        .unwrap_or(Relief::Courier),
+                )
             }
             _ => None,
         };

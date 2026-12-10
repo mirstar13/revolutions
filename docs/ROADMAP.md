@@ -49,3 +49,9 @@ The workshop desk offers a daily shift with packing and checkout stations. Compl
 ## M2 clinic companion
 
 Mira can invite the existing resident Neri Vale, ask her to wait or follow, and hand over or reclaim the clinic parcel. Both actors must reach the intake for a shared delivery. Neri takes time away from her clinical duties while accompanying Mira and returns to work after dismissal. The relationship, orders and parcel custody survive a reload.
+
+The project owner also verified the clinic companion on Windows.
+
+## M2 civic plaza and stewardship
+
+A new walkable plaza adds public faction registry desks and the Civic Hall and Reserve as a third institution. Residents can join or leave each of the three organizations independently. A Civic Circle member who has completed a paid shift or helped deliver clinic supplies can request stewardship. Stewards can send real reserve stock to the clinic through the existing courier system and return the office when finished. The plaza displays public support independently of territorial control. More institutions, mission variety, and geographic expansion remain under M2.

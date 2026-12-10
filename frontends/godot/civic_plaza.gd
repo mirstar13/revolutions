@@ -1,0 +1,111 @@
+extends Node3D
+## Physical desks and a civic terminal for the registry, stewardship and clinic reserve.
+
+const FACTION_COLORS := ["#8babae", "#d0a970", "#7bb39a"]
+const STATUS := {
+    "JoinCircle": "Join the Civic Circle at its desk.",
+    "Contribute": "Complete a workshop shift or help deliver the clinic parcel.",
+    "Request": "E  Request stewardship",
+    "Occupied": "Stewardship is unavailable.",
+    "Release": "E  Dispatch clinic reserve",
+    "InTransit": "Clinic shipment already in transit.",
+    "ClinicSupplied": "Clinic has enough stock for now.",
+    "ReserveLow": "Reserve has less than one batch.",
+    "CourierUnavailable": "Workshop courier unavailable.",
+}
+
+var model: Dictionary
+var memberships: Array
+var desks: Array[Dictionary]
+var terminal: Vector3
+var screen: Label3D
+var control_sign: Label3D
+var support_strip: MeshInstance3D
+var organization_names: Dictionary
+
+func build(yard: Node3D, snapshot: Dictionary, orgs: Array, member_ids: Array) -> void:
+    for org in orgs:
+        organization_names[int(org.id)] = str(org.name)
+    terminal = _point(snapshot.layout.terminal)
+
+    yard._box(self, Vector3(0, -0.25, 45.9), Vector3(35, 0.5, 24.0), "#656d65", true)
+    for x in [-17.2, 17.2]:
+        yard._box(self, Vector3(x, 1.65, 45.9), Vector3(0.45, 3.3, 24), "#59645e", true)
+    yard._box(self, Vector3(0, 1.7, 57.65), Vector3(34.5, 3.4, 0.45), "#59645e", true)
+    yard._box(self, terminal + Vector3(0, 2.45, 3.52), Vector3(11.9, 4.9, 6), "#746f60", true)
+    yard._box(self, terminal + Vector3(0, 3.43, -0.22), Vector3(10.0, 0.32, 2.4), "#555f56")
+    yard._box(self, terminal + Vector3(0, 0.57, 0.45), Vector3(1.7, 1.14, 0.62), "#486a60", true)
+    yard._box(self, terminal + Vector3(0, 1.27, 0.31), Vector3(1.62, 0.48, 0.20), "#243f39")
+    _sign("VELIN CIVIC HALL", terminal + Vector3.UP * 3.84, 37)
+    screen = _sign("", terminal + Vector3(0, 2.35, -0.13), 28)
+    control_sign = _sign("", Vector3(0, 3.16, 36.6), 28)
+    for approach in [-7.8, 7.8]:
+        _sign("CIVIC PLAZA  ↑", Vector3(approach, 2.92, 24.9), 28)
+    support_strip = yard._box(self, Vector3(0, 2.56, 36.6), Vector3(3.2, 0.13, 0.08), "#8fcbac")
+
+    for x in [-11.4, 11.4]:
+        yard._box(self, Vector3(x, 0.52, 46.0), Vector3(3.4, 1.04, 1.55), "#717366", true)
+        yard._box(self, Vector3(x, 1.1, 46.0), Vector3(3.48, 0.2, 1.64), "#5b7a60")
+    for desk in snapshot.layout.desks:
+        var id := int(desk.organization)
+        var at := _point(desk.at)
+        yard._box(self, at + Vector3(0, 0.46, 0.26), Vector3(1.7, 0.92, 0.7), "#52625b", true)
+        yard._box(self, at + Vector3(0, 1.02, 0.28), Vector3(1.84, 0.12, 0.80), FACTION_COLORS[id - 1])
+        var sign := _sign("", at + Vector3.UP * 1.86, 28)
+        desks.push_back({"id": id, "at": at, "sign": sign})
+    update_model(snapshot, member_ids)
+
+func _point(point: Dictionary) -> Vector3:
+    return Vector3(point.x * 0.01, 0, point.z * 0.01)
+
+func _sign(value: String, at: Vector3, size: int) -> Label3D:
+    var sign := Label3D.new()
+    sign.text = value
+    sign.position = at
+    sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    sign.font_size = size
+    sign.outline_size = 8
+    add_child(sign)
+    return sign
+
+func update_model(snapshot: Dictionary, member_ids: Array) -> void:
+    model = snapshot
+    memberships = member_ids
+    screen.text = "STEWARD  %s\nRESERVE  %d UNITS\n%s" % [model.steward_name, model.treasury_stock, STATUS[model.status]]
+    control_sign.text = "CANAL CIVIC PLAZA\nControl: %s · Civic support: %d%%" % [model.controller_name, roundi(float(model.support_basis_points) / 100)]
+    support_strip.scale.x = maxf(0.03, float(model.support_basis_points) / 10000.0)
+    for desk in desks:
+        var joined := memberships.has(float(desk.id))
+        desk.sign.text = "%s\n%s" % [organization_names[desk.id], "MEMBER" if joined else "PUBLIC REGISTRY"]
+
+func action(yard: Node3D) -> Variant:
+    for desk in desks:
+        if yard._near(desk.at, model.use_cm * 0.01) and yard._visible_target(desk.at):
+            if memberships.has(float(desk.id)):
+                if desk.id == int(model.circle) and model.can_return:
+                    return null
+                return {"Leave": {"organization": desk.id}}
+            return {"Join": {"organization": desk.id}}
+    if at_terminal(yard):
+        if model.status == "Request":
+            return "RequestStewardship"
+        if model.status == "Release":
+            return "ReleaseClinicReserve"
+    return null
+
+func at_terminal(yard: Node3D) -> bool:
+    return yard._near(terminal, model.use_cm * 0.01) and yard._visible_target(terminal)
+
+func hint(yard: Node3D) -> String:
+    if at_terminal(yard):
+        var prompt: String = STATUS[model.status]
+        if model.can_return:
+            prompt += "\nT  Return stewardship"
+        return prompt
+    var choice: Variant = action(yard)
+    if choice is Dictionary:
+        if choice.has("Join"):
+            return "E  Join %s" % organization_names[choice.Join.organization]
+        if choice.has("Leave"):
+            return "E  Leave %s" % organization_names[choice.Leave.organization]
+    return ""

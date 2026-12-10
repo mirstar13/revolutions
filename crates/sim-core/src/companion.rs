@@ -88,9 +88,10 @@ pub struct CompanionView {
     pub intake_cm: i64,
 }
 
-fn inside_district(point: YardPoint) -> bool {
+fn inside_district(point: YardPoint, plaza: bool) -> bool {
     let width = if point.z < 825 { 1000 } else { 1680 };
-    (-width..=width).contains(&point.x) && (-750..=3380).contains(&point.z)
+    let far_edge = if plaza { 5750 } else { 3380 };
+    (-width..=width).contains(&point.x) && (-750..=far_edge).contains(&point.z)
 }
 
 impl CompanionState {
@@ -132,7 +133,10 @@ impl CompanionState {
                 let [leader, resident] = event.participants.as_slice() else {
                     return Err("invalid companion participants".into());
                 };
-                if *resident != layout.resident || *leader == *resident || !inside_district(at) {
+                if *resident != layout.resident
+                    || *leader == *resident
+                    || !inside_district(at, world.scenario.civic.is_some())
+                {
                     return Err("invalid companion history".into());
                 }
                 history.update_order(action, *leader, at)?;
@@ -214,8 +218,8 @@ impl World {
             || actor.location != companion.location
             || yard.health(actor.id) == 0
             || yard.health(resident) == 0
-            || !inside_district(at)
-            || !inside_district(peer)
+            || !inside_district(at, self.scenario.civic.is_some())
+            || !inside_district(peer, self.scenario.civic.is_some())
             || !at.near(
                 peer,
                 if action == CompanionAction::DeliverTogether {

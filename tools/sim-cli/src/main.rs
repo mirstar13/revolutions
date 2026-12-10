@@ -85,6 +85,9 @@ struct NewWorld {
     /// Enable a named district companion and supply handoffs.
     #[arg(long, requires = "district_layout")]
     companion_layout: Option<PathBuf>,
+    /// Expand the district with a civic plaza and an authorized reserve.
+    #[arg(long, requires_all = ["district_layout", "neighborhood"])]
+    civic_plaza: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -129,6 +132,11 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
     if let Some(path) = &options.companion_layout {
         let layout = std::fs::read_to_string(path).map_err(|e| format!("read companion: {e}"))?;
         scenario = scenario.with_companion(sim_core::CompanionLayout::parse(&layout)?)?;
+    }
+    if let Some(path) = &options.civic_plaza {
+        let content =
+            std::fs::read_to_string(path).map_err(|e| format!("read civic plaza: {e}"))?;
+        scenario = scenario.with_civic(sim_core::CivicContent::parse(&content)?)?;
     }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;
