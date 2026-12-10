@@ -12,15 +12,12 @@ impl Scenario {
         if self.content_version.is_empty() || self.name.is_empty() {
             return Err("scenario needs name and content_version".into());
         }
-        if self
-            .organizations
-            .iter()
-            .map(|o| o.id)
-            .collect::<BTreeSet<_>>()
-            != [OrgId(1), OrgId(2), OrgId(3)].into()
-            || self.organizations.len() != 3
+        let organizations: BTreeSet<_> = self.organizations.iter().map(|o| o.id).collect();
+        if organizations.is_empty()
+            || organizations.contains(&OrgId(0))
+            || organizations.len() != self.organizations.len()
         {
-            return Err("M0 support slots require organizations 1, 2, 3 exactly".into());
+            return Err("invalid or duplicate organization ID".into());
         }
         let max_people = if self.neighborhood.is_some() { 128 } else { 30 };
         let max_sites = if self.waterfront.is_some() {
@@ -60,7 +57,7 @@ impl Scenario {
         let people = self.people.iter().map(|p| (p.id, p)).collect();
         let locations = self.locations.iter().map(|l| (l.id, l)).collect();
         let institutions = self.institutions.iter().map(|i| (i.id, i)).collect();
-        validate_entities(&people, &locations, &institutions)?;
+        validate_entities(&organizations, &people, &locations, &institutions)?;
         let bounded = |n: u64| (1..=MAX_DAYS).contains(&n);
         if !bounded(self.control_day)
             || !bounded(self.incident_day)
@@ -129,11 +126,12 @@ impl Scenario {
     }
 }
 fn validate_entities(
+    organizations: &BTreeSet<OrgId>,
     people: &BTreeMap<PersonId, &Person>,
     locations: &BTreeMap<LocationId, &Location>,
     institutions: &BTreeMap<InstitutionId, &Institution>,
 ) -> Result<()> {
-    let org = |id: OrgId| (1..=3).contains(&id.0);
+    let org = |id: OrgId| organizations.contains(&id);
     if locations
         .get(&LocationId(1))
         .is_none_or(|l| l.parent.is_some())
@@ -146,7 +144,14 @@ fn validate_entities(
             || l.name.is_empty()
             || !org(l.controller)
             || !org(l.successor)
-            || l.support.iter().map(|n| u32::from(*n)).sum::<u32>() != 10_000
+            || !l.support.factions.keys().eq(organizations.iter())
+            || l.support
+                .factions
+                .values()
+                .try_fold(u32::from(l.support.neutral), |sum, n| {
+                    sum.checked_add(u32::from(*n))
+                })
+                != Some(10_000)
             || l.welfare > 100
             || l.condition > 100
         {
@@ -216,7 +221,12 @@ impl World {
         let people = self.people.iter().map(|(id, p)| (*id, p)).collect();
         let locations = self.locations.iter().map(|(id, l)| (*id, l)).collect();
         let institutions = self.institutions.iter().map(|(id, i)| (*id, i)).collect();
-        validate_entities(&people, &locations, &institutions)?;
+        validate_entities(
+            &self.organizations.keys().copied().collect(),
+            &people,
+            &locations,
+            &institutions,
+        )?;
         if self.scenario.people.iter().any(|baseline| {
             self.people
                 .get(&baseline.id)

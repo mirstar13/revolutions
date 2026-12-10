@@ -1,12 +1,12 @@
 //! Paid workshop orders use the ordinary command, inventory, and history paths.
 use crate::*;
 
-const USE_CM: i64 = 210;
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorkshopLayout {
     pub version: u32,
+    #[serde(default, skip_serializing_if = "StationContact::is_default")]
+    pub contact: StationContact,
     pub desk: YardPoint,
     pub bench: YardPoint,
     pub opening_payroll: u64,
@@ -25,15 +25,19 @@ impl WorkshopLayout {
             .as_ref()
             .ok_or("workshop needs a district")?;
         if self.version != 1
+            || !self.contact.valid()
             || self.wage == 0
             || self.wage > self.opening_payroll
             || !(1..=4_000).contains(&self.supply_units)
             || [self.desk, self.bench].iter().any(|point| {
                 !(-900..=900).contains(&point.x)
                     || !(950..=2250).contains(&point.z)
-                    || point.near(district.intake, 2 * USE_CM)
+                    || point.near(
+                        district.intake,
+                        self.contact.radius() + district.contact.radius(),
+                    )
             })
-            || self.desk.near(self.bench, 2 * USE_CM)
+            || self.desk.near(self.bench, 2 * self.contact.radius())
         {
             return Err("invalid workshop stations, payroll, or batch size".into());
         }
@@ -222,7 +226,7 @@ impl World {
             layout: layout.clone(),
             status: state.status(layout, self.tick, actor),
             payroll: state.payroll,
-            use_cm: USE_CM,
+            use_cm: layout.contact.radius(),
         })
     }
 
@@ -250,9 +254,7 @@ impl World {
         } else {
             layout.desk
         };
-        if !at.near(target, USE_CM) {
-            return Err("move closer to the workshop station".into());
-        }
+        at.require_contact(target, layout.contact.radius())?;
         let factory = self.scenario.factory;
         let location = self.institutions[&factory].location;
         let kind = match action {

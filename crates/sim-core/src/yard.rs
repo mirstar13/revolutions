@@ -8,6 +8,31 @@ const USE_CM: i64 = 210;
 const PULSE_CM: i64 = 270;
 const HAZARD_CM: i64 = 380;
 
+/// Shared station reach in centimetres. Legacy content uses 210 cm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StationContact {
+    pub radius_cm: u16,
+}
+
+impl Default for StationContact {
+    fn default() -> Self {
+        Self { radius_cm: 210 }
+    }
+}
+
+impl StationContact {
+    pub(crate) fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+    pub(crate) fn valid(self) -> bool {
+        (50..=300).contains(&self.radius_cm)
+    }
+    pub(crate) fn radius(self) -> i64 {
+        i64::from(self.radius_cm)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct YardPoint {
@@ -18,6 +43,15 @@ pub struct YardPoint {
 impl YardPoint {
     pub(crate) fn in_bounds(self) -> bool {
         (-1000..=1000).contains(&self.x) && (-750..=800).contains(&self.z)
+    }
+
+    /// Validate station contact after the site-specific permission checks.
+    pub(crate) fn require_contact(self, target: Self, radius: i64) -> Result<()> {
+        if self.near(target, radius) {
+            Ok(())
+        } else {
+            Err("move closer to the station".into())
+        }
     }
 
     pub(crate) fn near(self, target: Self, radius: i64) -> bool {

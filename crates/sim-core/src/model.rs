@@ -37,14 +37,79 @@ pub struct Person {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct PoliticalSupport {
+    pub factions: BTreeMap<OrgId, u16>,
+    pub neutral: u16,
+}
+
+// Keep the canonical v1 bytes of existing campaigns, including replay hashes.
+mod support_wire {
+    use super::*;
+    use serde::{Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(
+        s: &PoliticalSupport,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if s.factions
+            .keys()
+            .copied()
+            .eq([OrgId(1), OrgId(2), OrgId(3)])
+        {
+            return [
+                s.factions[&OrgId(1)],
+                s.factions[&OrgId(2)],
+                s.factions[&OrgId(3)],
+                s.neutral,
+            ]
+            .serialize(serializer);
+        }
+        s.serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<PoliticalSupport, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged, deny_unknown_fields)]
+        enum Wire {
+            Legacy([u16; 4]),
+            Named {
+                factions: BTreeMap<String, u16>,
+                neutral: u16,
+            },
+        }
+        match Wire::deserialize(d)? {
+            Wire::Legacy([a, b, c, neutral]) => Ok(PoliticalSupport {
+                factions: [(OrgId(1), a), (OrgId(2), b), (OrgId(3), c)].into(),
+                neutral,
+            }),
+            Wire::Named { factions, neutral } => {
+                let mut mapped = BTreeMap::new();
+                for (key, value) in factions {
+                    let id = key.parse::<u32>().map_err(serde::de::Error::custom)?;
+                    if id.to_string() != key {
+                        return Err(serde::de::Error::custom("invalid organization ID"));
+                    }
+                    mapped.insert(OrgId(id), value);
+                }
+                Ok(PoliticalSupport {
+                    factions: mapped,
+                    neutral,
+                })
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Location {
     pub id: LocationId,
     pub name: String,
     pub parent: Option<LocationId>,
     pub controller: OrgId,
     pub successor: OrgId,
-    /// Organization 1, 2, 3, neutral; basis points, total 10,000.
-    pub support: [u16; 4],
+    #[serde(with = "support_wire")]
+    pub support: PoliticalSupport,
     pub welfare: u8,
     pub condition: u8,
 }
@@ -73,6 +138,20 @@ pub struct Institution {
     pub officer: PersonId,
     pub stock: u64,
 }
+impl Institution {
+    /// Move local supply units into the caller's staged custody record.
+    pub(crate) fn withdraw_supplies(&mut self, units: u64) -> crate::Result<()> {
+        if self.kind.stores_water() || units == 0 {
+            return Err("invalid supply withdrawal".into());
+        }
+        self.stock = self
+            .stock
+            .checked_sub(units)
+            .ok_or("insufficient shipment stock")?;
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scenario {

@@ -65,3 +65,23 @@ Record release build, CPU/RAM, seed, scenario size, ticks, elapsed time, events 
 ## M2 East Quay
 
 `crates/sim-core/tests/waterfront.rs` checks spare custody, geographic validation, both standby signals, full and partial water coverage, capacity, water conservation, autonomous recovery, incompatible shipments, snapshot validation and replay. `frontends/godot/quay_smoke.gd` walks across Civic Plaza, repairs from the physical depot, reloads the carried spare, tests both signals in another campaign and checks the crew recovery and market display. Set `REVOLUTION_QUAY_SMOKE_SAVE` to retain the SQLite save for CLI replay and `REVOLUTION_QUAY_LEGACY_SAVE` to test an earlier civic plaza campaign.
+
+## M2.5 Service Yard
+
+Build the extension, register it with `python3 tools/prepare-godot.py`, then run:
+
+```sh
+bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke
+cargo run --release --locked -p sim-core --example transaction_timings
+```
+
+The timing example uses seed 42, the clinic district with and without the neighborhood roster, and 31 independent samples per cell. It times a one-credit transfer, a rejected oversized transfer, and one simulated day. The setup clone is outside the measurement. On a Cloud AMD EPYC 9V74, release profile, median microseconds were:
+
+| People | History (days / events) | Accept | Reject | Advance |
+|---:|---:|---:|---:|---:|
+| 12 | 1 / 3 | 6.5 | 2.2 | 7.2 |
+| 12 | 60 / 244 | 58.9 | 21.1 | 62.1 |
+| 100 | 1 / 3 | 23.9 | 10.5 | 26.4 |
+| 100 | 60 / 949 | 280.8 | 82.3 | 295.6 |
+
+For a Windows playtest, launch the game using the README commands and add `-- --yard-only` for the isolated encounter. Try V at the entrance, sprint along the left wall, brake and jump. At the side console, press E, Escape, E, Enter. The display should release the interlock and restore the previous camera. Open the gate and restore the relay. In a fresh run, approach the automaton, listen for a rising charge and a lower discharge, step clear of the lit ring, then pulse it three times. In the full district, talk to Neri with F before and after resupplying the clinic. Check sign readability and camera clearance at your normal window size. A rendered run of `yard_smoke.gd` with `REVOLUTION_YARD_CAPTURE_PREFIX` set to a writable file prefix saves comparable online and restored views.

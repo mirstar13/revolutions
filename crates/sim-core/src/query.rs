@@ -44,7 +44,7 @@ pub struct LocationView {
     pub name: String,
     pub parent: Option<LocationId>,
     pub controller: OrgId,
-    pub support: [u16; 4],
+    pub support: PoliticalSupport,
     pub welfare: u8,
     pub condition: u8,
 }
@@ -113,7 +113,7 @@ impl World {
                     name: l.name.clone(),
                     parent: l.parent,
                     controller: l.controller,
-                    support: l.support,
+                    support: l.support.clone(),
                     welfare: l.welfare,
                     condition: l.condition,
                 })

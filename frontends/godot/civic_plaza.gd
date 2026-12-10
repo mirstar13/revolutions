@@ -57,7 +57,7 @@ func build(yard: Node3D, snapshot: Dictionary, orgs: Array, member_ids: Array) -
         var id := int(desk.organization)
         var at := _point(desk.at)
         yard._box(self, at + Vector3(0, 0.46, 0.26), Vector3(1.7, 0.92, 0.7), "#52625b", true)
-        yard._box(self, at + Vector3(0, 1.02, 0.28), Vector3(1.84, 0.12, 0.80), FACTION_COLORS[id - 1])
+        yard._box(self, at + Vector3(0, 1.02, 0.28), Vector3(1.84, 0.12, 0.80), FACTION_COLORS[posmod(id - 1, FACTION_COLORS.size())])
         var sign := _sign("", at + Vector3.UP * 1.86, 28)
         desks.push_back({"id": id, "at": at, "sign": sign})
     update_model(snapshot, member_ids)

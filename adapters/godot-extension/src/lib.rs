@@ -1,9 +1,8 @@
-//! Trusted local presentation adapter. Commands are bound to character 1, never a caller-selected actor.
+//! Trusted local presentation adapter. Commands are bound to the scenario session character, never a caller-selected actor.
 use godot::prelude::*;
 use sim_core::{
-    CivicContent, Command, CompanionLayout, Controller, DistrictLayout, Envelope,
-    NeighborhoodContent, OrgId, PersonId, Scenario, ViewContext, WaterfrontContent, WorkshopLayout,
-    World, YardLayout, YardPoint,
+    CivicContent, Command, CompanionLayout, DistrictLayout, Envelope, NeighborhoodContent, OrgId,
+    Scenario, ViewContext, WaterfrontContent, WorkshopLayout, World, YardLayout, YardPoint,
 };
 
 struct RevolutionExtension;
@@ -75,9 +74,10 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
 impl SimBridge {
     fn submit(&mut self, command: Command) -> sim_core::Result<serde_json::Value> {
         let world = self.world.as_mut().ok_or("simulation not initialized")?;
-        let character = PersonId(1);
+        let controller = world.player_controller();
+        let character = controller.character;
         world.submit(
-            Controller { character },
+            controller,
             Envelope {
                 id: world.next_command_id(),
                 actor: character,
@@ -88,11 +88,9 @@ impl SimBridge {
     }
 
     fn view(&self) -> sim_core::Result<serde_json::Value> {
+        let world = self.world.as_ref().ok_or("simulation not initialized")?;
         serde_json::to_value(
-            self.world
-                .as_ref()
-                .ok_or("simulation not initialized")?
-                .snapshot(ViewContext::Actor(PersonId(1)))?,
+            world.snapshot(ViewContext::Actor(world.player_controller().character))?,
         )
         .map_err(|e| e.to_string())
     }
@@ -227,7 +225,7 @@ impl SimBridge {
     fn load_campaign(&mut self, path: GString) -> GString {
         response((|| {
             let world = sim_store::load(path.to_string())?;
-            let view = world.snapshot(ViewContext::Actor(PersonId(1)))?;
+            let view = world.snapshot(ViewContext::Actor(world.player_controller().character))?;
             let expected = yard_layout()?;
             if !view
                 .yard
@@ -239,7 +237,9 @@ impl SimBridge {
             let prior_district = self
                 .world
                 .as_ref()
-                .map(|world| world.snapshot(ViewContext::Actor(PersonId(1))))
+                .map(|world| {
+                    world.snapshot(ViewContext::Actor(world.player_controller().character))
+                })
                 .transpose()?
                 .is_some_and(|snapshot| snapshot.district.is_some());
             let expected = district_layout()?;

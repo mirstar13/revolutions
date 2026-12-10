@@ -59,3 +59,7 @@ A new walkable plaza adds public faction registry desks and the Civic Hall and R
 ## M2 East Quay and water service
 
 East Quay adds a connected waterfront block and two working institutions, the pump house and Market Cistern. Full repair, player standby and autonomous crew standby produce different daily service outcomes. The market consumes its own water stock and gains welfare when demand is met. There are now five institutions, 100 persistent people and three organizations in a fresh campaign. The current connected map remains smaller than the provisional M2 area goal.
+
+## M2.5 district consolidation
+
+The Service Yard now has a focused side terminal, two signaled encounter phases, an animated shared figure, and local dialogue with Neri. The consolidation also covers variable faction rosters, scenario-bound player identity, station reach and supply withdrawals. Linux native regression and timing commands are in [TESTING.md](TESTING.md). The Windows playtest for this increment is pending.

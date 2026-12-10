@@ -28,3 +28,7 @@ Physical terminals, radios, notices, notebooks, maps and portable computers. Wor
 ## Asset pipeline
 
 Blender to glTF 2.0 with defined units, origin, naming, materials, LODs, collision proxies and animation conventions. Asset manifest records original creator, source URL, license, attribution, modification and allowed distribution. Use licensed terrain/elevation, OSM data with ODbL attribution and derived-database obligations assessed, owned or licensed photogrammetry/LiDAR and procedural assets. No scraping proprietary mapping imagery or importing unlicensed scans. Preserve source/derived separation and provenance; transform into stylized fictional geography, not a real-world operational map. Build chunks and simulation location IDs from the same manifest. M0 uses original primitive geometry only.
+
+## Service Yard assets
+
+The district figure uses Godot primitives with feet at the origin and one world unit per metre. Mira's standing height is about 1.7 m. The coat uses an original 8×8 grayscale weave, lossless import, nearest filtering and no mipmaps. Residents instance the same scene and tint the coat. Shoulder and hip pivots allow the pawn to swing limbs independently of the collision capsule. The two original mono PCM cues use rising and falling tones. The project renders 3D at 75% of each window dimension and draws the HUD on a separate canvas.

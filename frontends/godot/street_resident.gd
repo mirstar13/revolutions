@@ -9,7 +9,7 @@ const PUBLIC_ACTIVITY := {
     "Canal": "Canal walk",
 }
 
-var figure := Node3D.new()
+var figure := preload("res://assets/district_figure.tscn").instantiate() as Node3D
 var label := Label3D.new()
 var start: Vector3
 var finish: Vector3
@@ -21,30 +21,18 @@ var street_length := 1.0
 func _ready() -> void:
     add_child(figure)
     var id := int(get_meta("person_id"))
-    var coat := Color(COAT_COLORS[id % COAT_COLORS.size()])
-    _part(Vector3(0, 0.68, 0), Vector3(0.37, 0.65, 0.22), coat)
-    _part(Vector3(0, 1.13, 0), Vector3(0.25, 0.27, 0.24), Color("#c4a48a"))
-    _part(Vector3(-0.09, 0.24, 0), Vector3(0.14, 0.48, 0.19), Color("#454b51"))
-    _part(Vector3(0.09, 0.24, 0), Vector3(0.14, 0.48, 0.19), Color("#454b51"))
-    # Forward-facing coat detail makes direction clear when residents turn.
-    _part(Vector3(0, 0.90, -0.12), Vector3(0.14, 0.08, 0.04), coat.lightened(0.25))
-    label.position = Vector3(0, 1.55, 0)
+    figure.scale = Vector3.ONE * 0.8
+    var torso := figure.get_node("Torso/Shape") as MeshInstance3D
+    var coat := torso.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+    coat.albedo_color = Color(COAT_COLORS[id % COAT_COLORS.size()])
+    for piece in ["Torso", "ArmL", "ArmR"]:
+        figure.get_node(piece + "/Shape").material_override = coat
+    label.position = Vector3(0, 1.65, 0)
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.font_size = 30
     label.outline_size = 9
     label.hide()
     add_child(label)
-
-func _part(at: Vector3, size: Vector3, color: Color) -> void:
-    var mesh := BoxMesh.new()
-    mesh.size = size
-    var material := StandardMaterial3D.new()
-    material.albedo_color = color
-    var piece := MeshInstance3D.new()
-    piece.mesh = mesh
-    piece.material_override = material
-    piece.position = at
-    figure.add_child(piece)
 
 func _point(point: Dictionary) -> Vector3:
     return Vector3(point.x * 0.01, 0, point.z * 0.01)

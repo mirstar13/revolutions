@@ -54,6 +54,7 @@ func player_route(scene: Node3D, route: String) -> void:
         await move_axis(pawn, 0, -6.9)
         await move_axis(pawn, 2, 4.65)
         await key(KEY_E)
+        await key(KEY_ENTER)
         await move_axis(pawn, 0, 0.0)
     else:
         await move_axis(pawn, 2, 3.8)

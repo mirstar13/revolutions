@@ -5,6 +5,8 @@ use crate::*;
 #[serde(deny_unknown_fields)]
 pub struct DistrictLayout {
     pub version: u32,
+    #[serde(default, skip_serializing_if = "StationContact::is_default")]
+    pub contact: StationContact,
     pub intake: YardPoint,
     pub loading_bay: YardPoint,
     pub parcel_units: u64,
@@ -30,8 +32,9 @@ impl DistrictLayout {
             .iter()
             .find(|i| i.id == scenario.factory);
         if self.version != 1
+            || !self.contact.valid()
             || !self.loading_bay.in_bounds()
-            || self.loading_bay.z >= yard.gate.z - 210
+            || i64::from(self.loading_bay.z) >= i64::from(yard.gate.z) - self.contact.radius()
             || !(-1600..=1600).contains(&self.intake.x)
             || !(1200..=3000).contains(&self.intake.z)
             || !(scenario.service_per_day..=4000).contains(&self.parcel_units)
@@ -236,7 +239,7 @@ impl World {
             relief,
             clinic_stock: clinic.stock,
             service_ready: self.has_staff(clinic.id) && clinic.stock > 0,
-            use_cm: 210,
+            use_cm: layout.contact.radius(),
         })
     }
 
@@ -263,9 +266,7 @@ impl World {
             DistrictAction::TakeParcel => layout.loading_bay,
             _ => layout.intake,
         };
-        if !at.near(target, 210) {
-            return Err("move closer to the district station".into());
-        }
+        at.require_contact(target, layout.contact.radius())?;
         // A rendered contact behind the locked barrier cannot authorize collection.
         if action == DistrictAction::TakeParcel
             && at.z
@@ -310,10 +311,7 @@ impl World {
                     .institutions
                     .get_mut(&factory)
                     .ok_or("missing workshop")?;
-                source.stock = source
-                    .stock
-                    .checked_sub(layout.parcel_units)
-                    .ok_or("workshop is short of supplies")?;
+                source.withdraw_supplies(layout.parcel_units)?;
                 district.parcel = Some(Parcel {
                     holder: actor.id,
                     units: layout.parcel_units,

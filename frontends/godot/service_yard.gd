@@ -17,12 +17,19 @@ var companion: CompanionActor
 var targets: Dictionary
 var gate: StaticBody3D
 var automaton: MeshInstance3D
+var vanes: Array[MeshInstance3D] = []
 var hazard_ring: MeshInstance3D
 var relay: MeshInstance3D
 var hud: Label
 var prompt: Label
 var note: Label
 var encounter_clock := CYCLE
+var console_focused := false
+var terminal_camera := Camera3D.new()
+var console_display: Label3D
+var sound := AudioStreamPlayer3D.new()
+const CHARGE := preload("res://assets/charge.wav")
+const DISCHARGE := preload("res://assets/discharge.wav")
 var pulse_cooldown := 0.0
 var paused := false
 var pending_action := ""
@@ -61,13 +68,27 @@ func _ready() -> void:
     gate.position = gate_pos
     add_child(gate)
     _box(gate, Vector3(0, 1.6, 0), Vector3(2.6, 3.2, 0.32), "#a27b50", true)
-    _station("CONSOLE", targets.ConsoleShutdown, "#429e95")
+    _station("SERVICE CONTROL", targets.ConsoleShutdown, "#429e95")
+    console_display = _sign("", targets.ConsoleShutdown + Vector3(0, 1.16, 0.21))
+    terminal_camera.position = targets.ConsoleShutdown + Vector3(0, 1.45, 1.95)
+    add_child(terminal_camera)
+    terminal_camera.look_at(console_display.global_position)
+    console_display.font_size = 27
+    console_display.modulate = Color("#a3f4cb")
+    sound.position = targets.PulseAutomaton + Vector3.UP
+    sound.unit_size = 3.0
+    sound.max_distance = 15.0
+    add_child(sound)
     _station("FIRST AID", targets.UseAid, "#689b78")
     relay = _station("RELAY", targets.RestoreRelay, "#a9644e")
     _sign("SERVICE GATE", gate_pos + Vector3(0, 3.45, 0.28))
 
     automaton = _box(self, _position("automaton") + Vector3(0, 0.95, 0), Vector3(0.85, 1.3, 0.85), "#d67d58")
     _box(automaton, Vector3(0, 0.16, 0.45), Vector3(0.56, 0.12, 0.06), "#f6d2a3")
+    for side in [-1, 1]:
+        var vane := _box(automaton, Vector3(side * 0.53, 0.22, 0), Vector3(0.52, 0.11, 0.48), "#9aac9e")
+        vanes.append(vane)
+    _box(automaton, Vector3(0, -0.61, 0), Vector3(1.05, 0.21, 0.95), "#494e4a")
     hazard_ring = MeshInstance3D.new()
     var disk := CylinderMesh.new()
     disk.top_radius = model.hazard_cm * 0.01
@@ -182,6 +203,11 @@ func _build_hud() -> void:
 func update_model(snapshot: Dictionary) -> void:
     model = snapshot
     var offline: bool = model.route != null
+    if console_focused and (offline or model.own_health == 0):
+        close_console()
+    console_display.text = "INTERLOCK RELEASED" if offline else "AUTOMATON ONLINE"
+    if model.relay_restored:
+        console_display.text = "RELAY IN SERVICE"
     automaton.visible = not offline
     gate.visible = not model.gate_open
     for node in gate.get_children():
@@ -190,7 +216,7 @@ func update_model(snapshot: Dictionary) -> void:
     relay.material_override.albedo_color = Color("#80c6a4") if model.relay_restored else Color("#a9644e")
     if offline:
         hazard_ring.hide()
-    pawn.movement_enabled = not paused and model.own_health > 0
+    pawn.movement_enabled = not paused and not console_focused and model.own_health > 0
     var objective := "Stop the automaton or use the side console."
     if offline:
         objective = "Open the service gate." if not model.gate_open else "Reach and restore the relay."
@@ -203,10 +229,11 @@ func update_model(snapshot: Dictionary) -> void:
     hud.text = ("VELIN DISTRICT" if block != null else "VELIN SERVICE YARD") + "\nCondition %d / %d  ·  %s\n%s" % [model.own_health, model.max_health, automaton_status, objective]
 
 func set_paused(value: bool) -> void:
+    close_console()
     paused = value
     if block != null:
         block.set_street_paused(value)
-    pawn.movement_enabled = not paused and model.own_health > 0
+    pawn.movement_enabled = not paused and not console_focused and model.own_health > 0
     if companion != null:
         companion.paused = paused
     prompt.visible = not paused
@@ -214,12 +241,29 @@ func set_paused(value: bool) -> void:
         pending_action = ""
 
 func reset_position() -> void:
+    close_console()
     pawn.reset_at(_position("entrance"))
     if companion != null:
         companion.reset_at_checkpoint()
     encounter_clock = CYCLE
     pulse_cooldown = 0.0
     pending_action = ""
+
+func close_console() -> void:
+    if console_focused:
+        pawn.set_third_person(pawn.third_person)
+    console_focused = false
+    pending_action = ""
+    if console_display != null and model.route == null:
+        console_display.text = "AUTOMATON ONLINE"
+    pawn.movement_enabled = not paused and model.own_health > 0
+
+func resident_reply() -> String:
+    if companion != null and companion.position.distance_to(targets.ConsoleShutdown) < 3.0:
+        return "Neri: The interlock light is clear." if model.route != null else "Neri: The interlock still shows active."
+    if district_model.service_ready:
+        return "Neri: The clinic intake is open. The sign is lit."
+    return "Neri: The intake sign says limited service. We need supplies."
 
 func _near(target: Vector3, radius: float) -> bool:
     var p := pawn.global_position
@@ -314,7 +358,7 @@ func _physics_process(delta: float) -> void:
         "AskClinic": "E  Ask about the shortage",
         "TakeParcel": "E  Collect clinic supplies",
         "DeliverParcel": "E  Hand supplies to the clinic",
-        "ConsoleShutdown": "E  Shut down automaton",
+        "ConsoleShutdown": "E  Inspect side console",
         "OpenGate": "E  Open gate" if model.route != null else "Gate locked · stop the automaton",
         "RestoreRelay": "E  Restore relay",
         "UseAid": "E  Use first aid",
@@ -331,6 +375,8 @@ func _physics_process(delta: float) -> void:
         if not companion.model.carrying:
             inputs += "  ·  R  Part ways"
         hint = inputs if hint.is_empty() else hint + "\n" + inputs
+    if near_partner:
+        hint += "  ·  F  Talk to Neri"
     var at_plaza: bool = model.own_health > 0 and block != null and block.plaza != null
     if at_plaza:
         var civic_prompt: String = block.plaza.hint(self)
@@ -340,7 +386,21 @@ func _physics_process(delta: float) -> void:
         hint = block.quay.hint(self)
     notice_time = maxf(0.0, notice_time - delta)
     prompt.text = notice_text if notice_time > 0.0 else hint
-    if pending_action == "interact" and action != "":
+    if console_focused and action != "ConsoleShutdown":
+        close_console()
+    if console_focused:
+        prompt.text = "Service interlock   ·   Enter  Shut down   ·   Esc  Back"
+        if pending_action == "confirm":
+            close_console()
+            action_requested.emit("ConsoleShutdown", pawn.global_position)
+    elif pending_action == "interact" and action == "ConsoleShutdown":
+        console_focused = true
+        terminal_camera.make_current()
+        pawn.movement_enabled = false
+        console_display.text = "SHUT DOWN?"
+    elif pending_action == "talk" and near_partner:
+        flash_notice(resident_reply())
+    elif pending_action == "interact" and action != "":
         action_requested.emit(action, pawn.global_position)
     elif pending_action == "cancel_work" and can_cancel:
         action_requested.emit("CancelShift", pawn.global_position)
@@ -355,14 +415,30 @@ func _physics_process(delta: float) -> void:
     elif pending_action == "pulse" and can_pulse:
         pulse_cooldown = 0.65
         action_requested.emit("PulseAutomaton", pawn.global_position)
+    elif pending_action == "pulse" and model.route == null and model.own_health > 0 and pulse_cooldown <= 0.0:
+        flash_notice("Pulse missed · face the automaton and move closer")
+        notice_time = 0.75
     pending_action = ""
     pulse_cooldown = maxf(0.0, pulse_cooldown - delta)
     if model.route != null or model.own_health == 0:
         hazard_ring.hide()
         return
     encounter_clock -= delta
+    if encounter_clock <= WARNING and not hazard_ring.visible:
+        sound.stream = CHARGE
+        if DisplayServer.get_name() != "headless":
+            sound.play()
     hazard_ring.visible = encounter_clock <= WARNING
+    var charge := clampf(1.0 - encounter_clock / WARNING, 0.0, 1.0)
+    var recovery := maxf(0.0, (encounter_clock - CYCLE + 0.45) / 0.45)
+    automaton.rotation.y += delta * (0.65 + charge * 4.0)
+    for index in vanes.size():
+        vanes[index].rotation.z = (-1.0 if index == 0 else 1.0) * (0.15 + charge * 1.0)
+    automaton.scale.y = 1.0 + charge * 0.32 - recovery * 0.24
     if encounter_clock <= 0.0:
+        sound.stream = DISCHARGE
+        if DisplayServer.get_name() != "headless":
+            sound.play()
         encounter_clock = CYCLE
         if _near(_position("automaton"), model.hazard_cm * 0.01) and pawn.is_on_floor():
             action_requested.emit("HazardContact", pawn.global_position)

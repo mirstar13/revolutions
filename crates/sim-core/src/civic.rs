@@ -246,7 +246,7 @@ impl World {
             treasury_stock: office.stock,
             batch: layout.reserve_batch,
             controller_name: self.organizations[&plaza.controller].name.clone(),
-            support_basis_points: plaza.support[(office.operator.0 - 1) as usize],
+            support_basis_points: plaza.support.factions[&office.operator],
             use_cm: USE_CM,
         })
     }
@@ -330,9 +330,7 @@ impl World {
             }
             _ => (layout.terminal, office.operator),
         };
-        if !at.near(target, USE_CM) {
-            return Err("move closer to the civic station".into());
-        }
+        at.require_contact(target, USE_CM)?;
         organizations.push(organization);
         let mut institutions = vec![office.id];
         let kind = match action {

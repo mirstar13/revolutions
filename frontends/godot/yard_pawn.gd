@@ -11,7 +11,9 @@ const ACTION_KEYS := {
 var head := Node3D.new()
 var eyes := Camera3D.new()
 var chase := Camera3D.new()
-var body_mesh := MeshInstance3D.new()
+var body_mesh := preload("res://assets/district_figure.tscn").instantiate() as Node3D
+var gait := 0.0
+var landing := 0.0
 var third_person := false
 var movement_enabled := true
 var carrying_parcel := false
@@ -31,14 +33,6 @@ func _ready() -> void:
     collision.position.y = 0.85
     add_child(collision)
 
-    var mesh := CapsuleMesh.new()
-    mesh.radius = capsule.radius
-    mesh.height = capsule.height
-    body_mesh.mesh = mesh
-    body_mesh.position = collision.position
-    var material := StandardMaterial3D.new()
-    material.albedo_color = Color("#d6a86a")
-    body_mesh.material_override = material
     add_child(body_mesh)
 
     head.position.y = 1.58
@@ -46,6 +40,8 @@ func _ready() -> void:
     eyes.near = 0.05
     head.add_child(eyes)
     var arm := SpringArm3D.new()
+    arm.position = Vector3(0.27, 0.30, 0.0)
+    arm.rotation.x = -0.22
     arm.spring_length = 3.2
     arm.margin = 0.11
     arm.collision_mask = 1
@@ -81,10 +77,24 @@ func _physics_process(delta: float) -> void:
         direction = Input.get_vector(&"yard_left", &"yard_right", &"yard_forward", &"yard_back")
     var world_direction := basis * Vector3(direction.x, 0, direction.y)
     var speed := WALK_SPEED * (1.45 if Input.is_action_pressed(&"yard_run") and not carrying_parcel else 1.0)
-    velocity.x = world_direction.x * speed
-    velocity.z = world_direction.z * speed
+    var rate := 66.0 if direction == Vector2.ZERO else 48.0
+    var horizontal := Vector2(velocity.x, velocity.z).move_toward(Vector2(world_direction.x, world_direction.z) * speed, rate * delta)
+    velocity.x = horizontal.x
+    velocity.z = horizontal.y
+    var grounded := is_on_floor()
     if not is_on_floor():
         velocity.y -= 16.0 * delta
     elif movement_enabled and Input.is_action_just_pressed(&"yard_jump"):
         velocity.y = 5.0
     move_and_slide()
+    var pace := Vector2(get_real_velocity().x, get_real_velocity().z).length()
+    gait += pace * delta * 2.4
+    if not grounded and is_on_floor():
+        landing = 0.10
+    landing = move_toward(landing, 0.0, delta * 0.55)
+    var swing := sin(gait) * minf(pace / WALK_SPEED, 1.45) * 0.52
+    body_mesh.position.y = absf(swing) * 0.045 - landing
+    body_mesh.get_node("LegL").rotation.x = swing if is_on_floor() else -0.5
+    body_mesh.get_node("LegR").rotation.x = -swing if is_on_floor() else 0.25
+    body_mesh.get_node("ArmL").rotation.x = -swing if is_on_floor() else -0.65
+    body_mesh.get_node("ArmR").rotation.x = swing if is_on_floor() else -0.65

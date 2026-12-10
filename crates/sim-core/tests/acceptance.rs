@@ -87,7 +87,7 @@ fn t05_invalid_content_and_snapshots_fail_without_partial_changes() {
     s.people.push(s.people[0].clone());
     assert!(s.validate().is_err());
     let mut s = scenario();
-    s.locations[0].support = [1, 2, 3, 4];
+    s.locations[0].support.neutral = u16::MAX;
     assert!(s.validate().is_err());
     let mut w = world(1);
     let before = w.clone();
@@ -253,7 +253,7 @@ fn t07_unauthorized_inactive_and_duplicate_inputs_are_atomic() {
 fn t08_t09_control_is_not_support_ownership_or_institution_identity() {
     let mut w = world(42);
     w.advance(9).unwrap();
-    let support = w.locations()[&LocationId(2)].support;
+    let support = w.locations()[&LocationId(2)].support.clone();
     let institution = w.institutions()[&InstitutionId(1)].clone();
     assert_eq!(w.locations()[&LocationId(2)].controller, OrgId(1));
     w.advance(1).unwrap();
@@ -441,4 +441,97 @@ fn checked_production_overflow_rolls_back_an_entire_advance() {
     let before = w.clone();
     assert!(w.advance(1).unwrap_err().contains("overflow"));
     assert_eq!(w, before);
+}
+
+#[test]
+fn keyed_support_replays_sparse_factions_and_binds_another_protagonist() {
+    for ids in [vec![4, 17], vec![4, 17, 26, 91]] {
+        let mut s = scenario();
+        let org = |old: OrgId| OrgId(ids[(old.0 as usize - 1) % ids.len()]);
+        s.organizations = ids
+            .iter()
+            .map(|id| Organization {
+                id: OrgId(*id),
+                name: format!("Registry {id}"),
+            })
+            .collect();
+        for p in &mut s.people {
+            p.memberships = p.memberships.iter().copied().map(org).collect();
+        }
+        for site in &mut s.institutions {
+            site.owner = org(site.owner);
+            site.operator = org(site.operator);
+        }
+        for l in &mut s.locations {
+            l.controller = org(l.controller);
+            l.successor = org(l.successor);
+            let mut factions = ids
+                .iter()
+                .map(|id| (OrgId(*id), 0))
+                .collect::<std::collections::BTreeMap<_, u16>>();
+            for (id, share) in &l.support.factions {
+                *factions.get_mut(&org(*id)).unwrap() += share;
+            }
+            l.support.factions = factions;
+        }
+        s.neutral_actor = PersonId(2);
+        s.people
+            .iter_mut()
+            .find(|p| p.id == s.neutral_actor)
+            .unwrap()
+            .memberships
+            .clear();
+        let mut invalid = s.clone();
+        invalid.locations[0].support.factions.insert(OrgId(99), 0);
+        assert!(invalid.validate().is_err());
+        let mut world = World::new(s, 42).unwrap();
+        let actor = world.player_controller().character;
+        assert_eq!(actor, PersonId(2));
+        submit(
+            &mut world,
+            actor.0,
+            Command::Join {
+                organization: OrgId(17),
+            },
+        )
+        .unwrap();
+        world.advance(60).unwrap();
+        assert_eq!(
+            World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap(),
+            world.replay().unwrap()
+        );
+    }
+}
+
+#[test]
+fn keyed_scenario_text_and_configured_station_reach() {
+    let source = include_str!("../../../scenarios/industrial_district.toml").replace(
+        "[2500, 2500, 2500, 2500]",
+        "{ factions = { 1 = 2500, 2 = 2500, 3 = 2500 }, neutral = 2500 }",
+    );
+    let scenario = Scenario::parse(&source)
+        .unwrap()
+        .with_yard(YardLayout::parse(include_str!("../../../scenarios/service_yard.toml")).unwrap())
+        .unwrap();
+    let mut district =
+        DistrictLayout::parse(include_str!("../../../scenarios/clinic_district.toml")).unwrap();
+    district.contact.radius_cm = 100;
+    let intake = district.intake;
+    let mut w = World::new(scenario.with_district(district).unwrap(), 42).unwrap();
+    let actor = w.player_controller().character.0;
+    let ask = |dx| Command::District {
+        action: DistrictAction::AskClinic,
+        at: YardPoint {
+            x: intake.x + dx,
+            z: intake.z,
+        },
+    };
+    let before = w.clone();
+    assert!(submit(&mut w, actor, ask(101)).is_err());
+    assert_eq!(before, w);
+    submit(&mut w, actor, ask(100)).unwrap();
+    assert_eq!(
+        World::from_snapshot(&w.canonical_bytes().unwrap()).unwrap(),
+        w.replay().unwrap()
+    );
 }

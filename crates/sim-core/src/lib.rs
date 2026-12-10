@@ -28,7 +28,7 @@ pub use waterfront::{PumpMode, QuayAction, WaterfrontContent, WaterfrontLayout, 
 use workshop::WorkshopState;
 pub use workshop::{WorkshopAction, WorkshopLayout, WorkshopStatus, WorkshopView};
 use yard::YardState;
-pub use yard::{YardAction, YardLayout, YardPoint, YardRoute, YardView};
+pub use yard::{StationContact, YardAction, YardLayout, YardPoint, YardRoute, YardView};
 pub type Result<T> = std::result::Result<T, String>;
 pub const SCHEMA: u32 = 1;
 pub const RULES: &str = "m0-daily-1-splitmix64";
@@ -246,6 +246,13 @@ impl World {
         world.validate()?;
         Ok(world)
     }
+    /// Trusted local session binding from validated scenario content.
+    pub fn player_controller(&self) -> Controller {
+        Controller {
+            character: self.scenario.neutral_actor,
+        }
+    }
+
     pub fn tick(&self) -> u64 {
         self.tick
     }
@@ -704,7 +711,8 @@ impl World {
                 .map(|p| p.id)
                 .collect();
             for id in people {
-                let org = OrgId((self.random() % 3) as u32 + 1);
+                let index = (self.random() % self.organizations.len() as u64) as usize;
+                let org = self.scenario.organizations[index].id;
                 let command = if self.people[&id].memberships.contains(&org) {
                     Command::Leave { organization: org }
                 } else {
@@ -846,14 +854,10 @@ impl World {
             .checked_add(self.scenario.shipment_days)
             .ok_or("clock overflow")?;
         self.check_stock_capacity(destination, amount)?;
-        let stock = &mut self
-            .institutions
+        self.institutions
             .get_mut(&source)
             .ok_or("shipment source unavailable")?
-            .stock;
-        *stock = stock
-            .checked_sub(amount)
-            .ok_or("insufficient shipment stock")?;
+            .withdraw_supplies(amount)?;
         self.shipments.push(Shipment {
             source,
             destination,

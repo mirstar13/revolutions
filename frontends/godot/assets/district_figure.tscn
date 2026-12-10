@@ -1,0 +1,90 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/weave.png" id="1"]
+
+[sub_resource type="StandardMaterial3D" id="Coat"]
+albedo_texture = ExtResource("1")
+texture_filter = 0
+albedo_color = Color(0.42, 0.53, 0.49, 1)
+
+[sub_resource type="StandardMaterial3D" id="Skin"]
+albedo_color = Color(0.76,0.61,0.48,1)
+
+[sub_resource type="StandardMaterial3D" id="Dark"]
+albedo_color = Color(0.21,0.24,0.26,1)
+
+[sub_resource type="BoxMesh" id="TorsoMesh"]
+size = Vector3(0.48, 0.62, 0.31)
+material = SubResource("Coat")
+
+[sub_resource type="BoxMesh" id="FaceMesh"]
+size = Vector3(0.31, 0.36, 0.28)
+material = SubResource("Skin")
+
+[sub_resource type="BoxMesh" id="HairMesh"]
+size = Vector3(0.33, 0.1, 0.29)
+material = SubResource("Dark")
+
+[sub_resource type="BoxMesh" id="ArmLMesh"]
+size = Vector3(0.13, 0.5, 0.22)
+material = SubResource("Coat")
+
+[sub_resource type="BoxMesh" id="LegLMesh"]
+size = Vector3(0.19, 0.69, 0.22)
+material = SubResource("Dark")
+
+[sub_resource type="BoxMesh" id="ArmRMesh"]
+size = Vector3(0.13, 0.5, 0.22)
+material = SubResource("Coat")
+
+[sub_resource type="BoxMesh" id="LegRMesh"]
+size = Vector3(0.19, 0.69, 0.22)
+material = SubResource("Dark")
+
+[node name="DistrictFigure" type="Node3D"]
+
+[node name="Torso" type="Node3D" parent="."]
+position = Vector3(0, 1.0, 0)
+
+[node name="Shape" type="MeshInstance3D" parent="Torso"]
+mesh = SubResource("TorsoMesh")
+
+[node name="Face" type="Node3D" parent="."]
+position = Vector3(0, 1.49, -0.02)
+
+[node name="Shape" type="MeshInstance3D" parent="Face"]
+mesh = SubResource("FaceMesh")
+
+[node name="Hair" type="Node3D" parent="."]
+position = Vector3(0, 1.66, 0)
+
+[node name="Shape" type="MeshInstance3D" parent="Hair"]
+mesh = SubResource("HairMesh")
+
+[node name="ArmL" type="Node3D" parent="."]
+position = Vector3(-0.3, 1.22, 0)
+
+[node name="Shape" type="MeshInstance3D" parent="ArmL"]
+mesh = SubResource("ArmLMesh")
+position = Vector3(0, -0.25, 0)
+
+[node name="LegL" type="Node3D" parent="."]
+position = Vector3(-0.13, 0.72, 0)
+
+[node name="Shape" type="MeshInstance3D" parent="LegL"]
+mesh = SubResource("LegLMesh")
+position = Vector3(0, -0.345, 0)
+
+[node name="ArmR" type="Node3D" parent="."]
+position = Vector3(0.3, 1.22, 0)
+
+[node name="Shape" type="MeshInstance3D" parent="ArmR"]
+mesh = SubResource("ArmRMesh")
+position = Vector3(0, -0.25, 0)
+
+[node name="LegR" type="Node3D" parent="."]
+position = Vector3(0.13, 0.72, 0)
+
+[node name="Shape" type="MeshInstance3D" parent="LegR"]
+mesh = SubResource("LegRMesh")
+position = Vector3(0, -0.345, 0)

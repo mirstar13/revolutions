@@ -106,14 +106,15 @@ func _receive(encoded: String) -> bool:
         yard.prompt.text = status.text
         return false
     state = response.value
-    status.text = "Day %d · actor: Mira Venn · Observe: %s" % [state.tick, observe]
+    var actor: Dictionary = active_person()
+    status.text = "Day %d · actor: %s · Observe: %s" % [state.tick, actor.name, observe]
     yard.district_model = state.get("district", {})
     yard.update_companion(state.get("companion", {}))
     yard.update_model(state.yard)
     if yard.block != null:
         yard.block.update_neighborhood(state.get("neighborhood", {}))
         yard.block.update_workshop(yard, state.get("workshop", {}))
-        yard.block.update_civic(yard, state.get("civic", {}), state.organizations, state.people[0].memberships)
+        yard.block.update_civic(yard, state.get("civic", {}), state.organizations, actor.memberships)
         yard.block.update_waterfront(yard, state.get("waterfront", {}))
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
@@ -177,7 +178,7 @@ func _receive(encoded: String) -> bool:
     lines.append("\nINSTITUTIONS / local inventory")
     for institution in state.institutions:
         lines.append("%s · stock %d · officer %d" % [institution.name, institution.stock, institution.officer])
-    lines.append("\nCOMMUNITY / basis points [Directorate, Assembly, Civic, neutral]")
+    lines.append("\nCOMMUNITY / support in basis points")
     for location in state.locations:
         lines.append("%s: control %d, support %s, welfare %d" % [location.name, location.controller, str(location.support), location.welfare])
     lines.append("\nREPORTS / no objective truth markers")
@@ -187,6 +188,12 @@ func _receive(encoded: String) -> bool:
     terminal.text = "\n".join(lines)
     return true
 
+func active_person() -> Dictionary:
+    for person in state.people:
+        if person.id == state.actor:
+            return person
+    return {}
+
 func _refresh_presentation() -> void:
     var district: Dictionary = state.locations[0]
     var clinic: Dictionary = state.locations[1]
@@ -195,7 +202,7 @@ func _refresh_presentation() -> void:
     # Welfare changes brightness independently from controller colors.
     clinic_material.albedo_color = Color(0.32, 0.36, 0.34).lerp(Color(0.66, 0.68, 0.56), float(clinic.welfare) / 100.0)
     # Community support remains independent from the current controller.
-    support_marker.scale.x = 0.5 + float(district.support[1]) / 5000.0
+    support_marker.scale.x = 0.5 + float(district.support.factions.get("2", 0)) / 5000.0
 
 func _set_journal(open: bool) -> void:
     journal.visible = open
@@ -274,6 +281,14 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
     if yard == null:
         return
+    if yard.console_focused:
+        if event is InputEventKey and event.pressed and not event.echo:
+            if event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
+                yard.pending_action = "confirm"
+            elif event.physical_keycode == KEY_ESCAPE:
+                yard.close_console()
+        get_viewport().set_input_as_handled()
+        return
     if event is InputEventKey and event.pressed and not event.echo:
         if event.physical_keycode in [KEY_TAB, KEY_ESCAPE]:
             _set_journal(not journal.visible)
@@ -289,6 +304,8 @@ func _input(event: InputEvent) -> void:
             yard.pawn.set_third_person(not yard.pawn.third_person)
         elif event.physical_keycode == KEY_E:
             yard.pending_action = "interact"
+        elif event.physical_keycode == KEY_F:
+            yard.pending_action = "talk"
         elif event.physical_keycode == KEY_G:
             yard.pending_action = "cancel_work"
         elif event.physical_keycode == KEY_C:

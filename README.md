@@ -31,7 +31,7 @@ cargo run -p sim-cli -- resume --save /tmp/velin-30.db --days 30 --out /tmp/veli
 cargo run -p sim-cli -- replay --save /tmp/velin-60.db
 ```
 
-Actor 1 is **Mira Venn**, initially neutral. Actor 4, **Ivo Renn**, is the workshop officer/courier. Organizations 1/2/3 are Aster Directorate / Lantern Assembly / Velin Civic Circle. Locations 1/2/3 are the district / clinic building / workshop yard. Institutions 1/2 are the clinic / workshop. The support array is `[organization 1, organization 2, organization 3, neutral]` in basis points totaling 10,000. Entity history also accepts `organization:3` and `institution:1`.
+Actor 1 is **Mira Venn**, initially neutral. Actor 4, **Ivo Renn**, is the workshop officer/courier. Organizations 1/2/3 are Aster Directorate / Lantern Assembly / Velin Civic Circle. Locations 1/2/3 are the district / clinic building / workshop yard. Institutions 1/2 are the clinic / workshop. Actor views report support by organization ID with a separate neutral share, totaling 10,000 basis points. Entity history also accepts `organization:3` and `institution:1`.
 
 Actor 1 sees one public report, not the private contradictory report or the objective explanation. Actor 4 sees both claims. Only the incident witness (actor 2) and the explicit developer view know the objective cause. All affiliations and institutional inventories in this M0 scenario are public; personal balances are private to the actor. Actor history omits raw event IDs, hidden events, causal IDs and hidden counts. Local Rust introspection and save files are privileged, not a security boundary against a user who owns the machine.
 
@@ -63,6 +63,8 @@ On 64-bit Windows, use the same commands in PowerShell with a native x86-64 Rust
 | Shift, Space | Sprint and jump |
 | V | Switch first and third person |
 | E | Use a nearby station, open the gate, or return to the entrance after a knockdown |
+| Enter / Escape at the side console | Confirm shutdown / leave the terminal |
+| F near Neri | Talk about the local service status |
 | Left click | Pulse the automaton while facing it at close range |
 | G at the workshop desk | Cancel your current shift |
 | C near Neri | Ask her to wait or follow |
@@ -72,7 +74,7 @@ On 64-bit Windows, use the same commands in PowerShell with a native x86-64 Rust
 | Tab or Escape | Open or close the civic journal |
 | + / − | Adjust journal text size |
 
-Start at the yard entrance as Mira Venn. Turn around, follow the open street to **Canal Clinic**, and press E at its intake to ask about the shortage. Return to the service yard and clear the automaton with three close-range pulses, or take the left lane to the shutdown console. Use the gate and restore the relay, then collect the parcel from the marked workshop loading bay. Carry it back to the clinic. The intake sign changes from limited service to open as soon as the clinic has supplies. The next simulation day uses that stock to serve patients.
+Start at the yard entrance as Mira Venn. Turn around, follow the open street to **Canal Clinic**, and press E at its intake to ask about the shortage. Return to the service yard and clear the automaton with three close-range pulses, or take the left lane to the shutdown console. Press E to focus it, then Enter to release the interlock. Escape backs out. Use the gate and restore the relay, then collect the parcel from the marked workshop loading bay. Carry it back to the clinic. The intake sign changes from limited service to open as soon as the clinic has supplies. The next simulation day uses that stock to serve patients.
 
 One district day takes 60 seconds outside the journal. **Wait a day** in the journal advances that same clock. A district courier is scheduled to dispatch on day 3 and reaches the clinic on day 4 in the default layout. A courier delivery can resolve the shortage while you explore or carry a parcel. You can still deliver a parcel already in your care, and the original resolution stays in the ledger.
 
@@ -121,7 +123,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-For core-only development: `cargo test -p sim-core -p sim-store -p sim-cli`. Godot is not needed to compile/test the Rust workspace because bindings use the pinned pre-generated 4.7 API. The separate Godot smoke commands cover the engine round-trip, physical yard routes, and both player deliveries plus the courier fallback. CI separates headless domain/CLI tests from adapter compilation; native engine runtime validation is documented locally, not claimed by CI.
+For core-only development: `cargo test -p sim-core -p sim-store -p sim-cli`. Godot is not needed to compile/test the Rust workspace because bindings use the pinned pre-generated 4.7 API. The separate Godot smoke commands cover the engine round-trip, physical yard routes, and both player deliveries plus the courier fallback. The Foundation workflow builds both native adapters and runs the pinned Godot import, both yard routes and SQLite replay on Linux. To run the same engine checks locally after building and registering the extension, use `bash tools/test-godot.sh yard_smoke`.
 
 Tests cover [T01–T17](docs/TESTING.md): actual transitions, same-seed state and event equality, changed affiliations under different seeds, external command replay, pending-delivery save/load continuation, permission/lifecycle checks, rollback on rejection, conservation, controller/support/owner independence, contradictory/scoped reports, read-only views, valid history links, corrupt/versioned saves and atomic rollback on an injected SQL failure. No tests are ignored. [M0 status](docs/M0_STATUS.md) records current results and a measured smoke workload.
 

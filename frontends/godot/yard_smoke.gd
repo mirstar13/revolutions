@@ -34,6 +34,13 @@ func pulse() -> void:
     Input.parse_input_event(event)
     await frames(3)
 
+func capture(label: String) -> void:
+    var prefix := OS.get_environment("REVOLUTION_YARD_CAPTURE_PREFIX")
+    if prefix.is_empty():
+        return
+    await RenderingServer.frame_post_draw
+    check(root.get_texture().get_image().save_png(prefix + "-" + label + ".png") == OK, "Save rendered yard capture")
+
 func _run() -> void:
     var fixture := load("res://main.tscn") as PackedScene
     if fixture == null:
@@ -49,11 +56,17 @@ func _run() -> void:
     check(scene.yard.pawn.eyes.is_current(), "First person is the initial camera")
     var start := Vector3(scene.yard.pawn.position)
     await key(KEY_V)
+    await capture("online")
     check(scene.yard.pawn.chase.is_current() and scene.yard.pawn.body_mesh.visible, "V switches to third person")
     await walk(&"yard_left", 90)
     await walk(&"yard_forward", 28)
     check(scene.yard.pawn.position.x < start.x - 6.0 and scene.yard.pawn.is_on_floor(), "Third-person movement uses grounded collision")
     await key(KEY_E)
+    check(scene.yard.console_focused and scene.state.yard.route == null, "Focus leaves the interlock live")
+    await key(KEY_ESCAPE)
+    check(scene.yard.pawn.movement_enabled and not scene.journal.visible, "Cancel returns control")
+    await key(KEY_E)
+    await key(KEY_ENTER)
     check(scene.state.yard.route == "Console" and scene.state.yard.integrity == 3, "Side console clears the encounter without pulses")
     check(scene.state.yard.own_health == 3, "Console route avoids hazard damage")
 
@@ -66,6 +79,11 @@ func _run() -> void:
     check(scene.yard.pawn.position.z < -4.6, "Pawn crosses the opened gate")
     await key(KEY_E)
     check(scene.state.yard.relay_restored, "Physical console route restores the relay")
+
+    if not OS.get_environment("REVOLUTION_YARD_CAPTURE_PREFIX").is_empty():
+        scene.yard.reset_position()
+        await frames(3)
+        await capture("restored")
 
     var export_path := OS.get_environment("REVOLUTION_YARD_SMOKE_SAVE")
     var remove_save := export_path.is_empty()
@@ -81,6 +99,8 @@ func _run() -> void:
     root.add_child(scene)
     await frames(8)
     check(scene.yard.pawn.eyes.is_current(), "New session starts in first person")
+    await pulse()
+    check(scene.state.yard.integrity == 3 and scene.yard.notice_text.contains("missed"), "An out-of-range pulse leaves the encounter available")
     await walk(&"yard_forward", 39)
     check(scene.yard.pawn.position.z < 4.1, "First-person movement moves the grounded pawn")
     # Walk into the telegraphed ring and stay for a real physics-driven injury.

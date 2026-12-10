@@ -19,4 +19,18 @@ jobs:
       - run: rustup toolchain install 1.100.1 --profile minimal --component clippy
       - run: cargo clippy --locked -p godot-extension --all-targets -- -D warnings
       - run: cargo build --locked -p godot-extension
-      # Actual Godot engine import/round-trip is a separate local check (README).
+      - name: Install pinned Godot for the native runtime check
+        if: runner.os == 'Linux'
+        run: |
+          curl --fail --location --retry 3 https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/godot.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot-engine"
+          mv "$RUNNER_TEMP/godot-engine/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/godot-engine/godot"
+          echo "$RUNNER_TEMP/godot-engine" >> "$GITHUB_PATH"
+      - name: Import, drive both yard routes and replay the SQLite save
+        if: runner.os == 'Linux'
+        run: |
+          python3 tools/prepare-godot.py
+          export REVOLUTION_YARD_SMOKE_SAVE="$RUNNER_TEMP/yard.db"
+          bash tools/test-godot.sh yard_smoke
+          cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_YARD_SMOKE_SAVE"
