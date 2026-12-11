@@ -121,6 +121,7 @@ func _receive(encoded: String) -> bool:
     yard.district_model = state.get("district", {})
     yard.update_companion(state.get("companion", {}))
     yard.update_model(state.yard)
+    yard.update_inventory(state.get("inventory", {}))
     if yard.block != null:
         yard.block.update_neighborhood(state.get("neighborhood", {}))
         yard.block.update_workshop(yard, state.get("workshop", {}))
@@ -130,6 +131,9 @@ func _receive(encoded: String) -> bool:
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
     var lines := PackedStringArray()
+    if state.has("inventory") and state.inventory.carried != null:
+        lines.append("Carrying %s" % state.inventory.carried.name)
+        lines.append("")
     if state.yard.get("cartridge") == "Carried":
         lines.append("You have the relay cartridge. Install it at the relay controls.")
         lines.append("")
@@ -263,6 +267,11 @@ func _yard_action(action: String, at: Vector3) -> void:
         return
     if action == "ReadQuarterNotice":
         yard.flash_notice(yard.block.quarter.notice())
+        return
+    if action == "Inventory":
+        var use: Dictionary = yard.inventory.interaction(yard)
+        if not use.is_empty():
+            _receive(bridge.inventory_action(JSON.stringify(use.transfer), x_cm, z_cm))
         return
     if action in ["WorkshopLamps", "MeetingShelves"]:
         if _receive(bridge.quarter_ballot(action, x_cm, z_cm)):

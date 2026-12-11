@@ -185,3 +185,126 @@ fn observer_vote_uses_charter_and_only_spends_when_funded() {
         assert!(World::from_snapshot(&serde_json::to_vec(&snapshot).unwrap()).is_err());
     }
 }
+
+#[test]
+fn shared_tools_enforce_local_custody_and_survive_replay() {
+    let layout = InventoryLayout::parse(include_str!(
+        "../../../scenarios/workers_quarter_inventory.toml"
+    ))
+    .unwrap();
+    let lending = &layout.containers[0];
+    let home = &layout.containers[1];
+    let neighbor = &layout.containers[2];
+    let mira = PersonId(1);
+    let oren = PersonId(2);
+    let outsider = PersonId(3);
+    let first = ItemId(1);
+    let second = ItemId(2);
+    let take = InventoryAction::Take;
+    let store = InventoryAction::Store;
+    let mut world = World::new(
+        scenario()
+            .with_quarter(quarter())
+            .unwrap()
+            .with_inventory(layout.clone())
+            .unwrap(),
+        42,
+    )
+    .unwrap();
+
+    let transfer = |item, action, container: &ContainerLayout| Command::Inventory {
+        transfer: InventoryTransfer {
+            item,
+            action,
+            container: container.id,
+        },
+        at: container.at,
+    };
+    let before = world.clone();
+    assert!(command(&mut world, outsider, transfer(first, take, lending)).is_err());
+    assert!(
+        command(
+            &mut world,
+            mira,
+            Command::Inventory {
+                transfer: InventoryTransfer {
+                    item: first,
+                    action: take,
+                    container: lending.id
+                },
+                at: home.at,
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(world, before);
+
+    command(&mut world, mira, transfer(first, take, lending)).unwrap();
+    let carried = world.clone();
+    assert!(command(&mut world, mira, transfer(second, take, lending)).is_err());
+    assert!(command(&mut world, oren, transfer(first, take, lending)).is_err());
+    assert!(command(&mut world, oren, transfer(first, store, lending)).is_err());
+    assert!(command(&mut world, mira, transfer(first, store, neighbor)).is_err());
+    assert_eq!(world, carried);
+
+    command(&mut world, mira, transfer(first, store, home)).unwrap();
+    assert!(command(&mut world, oren, transfer(first, take, home)).is_err());
+    let other_view = world
+        .snapshot(ViewContext::Actor(oren))
+        .unwrap()
+        .inventory
+        .unwrap();
+    assert!(!other_view.containers[1].accessible);
+    assert!(other_view.containers[1].items.is_empty() && other_view.developer_items.is_none());
+    assert!(
+        world
+            .history(ViewContext::Actor(oren), Entity::Location(LocationId(6)))
+            .unwrap()
+            .is_empty()
+    );
+    command(&mut world, mira, transfer(second, take, lending)).unwrap();
+    let full = world.clone();
+    assert!(command(&mut world, mira, transfer(second, store, home)).is_err());
+    assert_eq!(world, full);
+    command(&mut world, mira, transfer(second, store, lending)).unwrap();
+    command(&mut world, mira, transfer(first, take, home)).unwrap();
+
+    let mut restored = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    assert!(
+        restored
+            .snapshot(ViewContext::Actor(mira))
+            .unwrap()
+            .inventory
+            .unwrap()
+            .carried
+            .is_some_and(|item| item.id == first)
+    );
+    let mut changed = serde_json::to_value(&restored).unwrap();
+    changed["inventory"]["places"]["1"]["Carried"] = 2.into();
+    assert!(World::from_snapshot(&serde_json::to_vec(&changed).unwrap()).is_err());
+    let mut changed = serde_json::to_value(&restored).unwrap();
+    let movement = changed["events"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|event| event["kind"]["InventoryMoved"].is_object())
+        .unwrap();
+    movement["kind"]["InventoryMoved"]["transfer"]["item"] = 2.into();
+    assert!(World::from_snapshot(&serde_json::to_vec(&changed).unwrap()).is_err());
+    command(&mut restored, mira, transfer(first, store, lending)).unwrap();
+    let observed = restored
+        .snapshot(ViewContext::Developer)
+        .unwrap()
+        .inventory
+        .unwrap();
+    assert_eq!(
+        observed
+            .developer_items
+            .unwrap()
+            .iter()
+            .map(|item| item.place)
+            .collect::<Vec<_>>(),
+        [ItemPlace::Stored(lending.id); 2]
+    );
+    assert_eq!(restored.replay().unwrap(), restored);
+}

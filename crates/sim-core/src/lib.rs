@@ -3,6 +3,7 @@
 mod civic;
 mod companion;
 mod district;
+mod inventory;
 mod model;
 mod neighborhood;
 mod quarter;
@@ -20,6 +21,11 @@ pub use companion::{
 };
 use district::DistrictState;
 pub use district::{DistrictAction, DistrictLayout, DistrictView, Relief};
+use inventory::InventoryState;
+pub use inventory::{
+    ContainerAccess, ContainerLayout, ContainerView, InventoryAction, InventoryLayout,
+    InventoryTransfer, InventoryView, ItemLayout, ItemPlace, ItemView,
+};
 pub use model::*;
 pub use neighborhood::{
     Activity, NeighborhoodContent, NeighborhoodLayout, NeighborhoodView, StreetResident,
@@ -88,6 +94,8 @@ pub struct World {
     // Absent in pre-binding sessions and autonomous observer runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     player_character: Option<PersonId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    inventory: Option<InventoryState>,
 }
 
 struct LocalOutcome {
@@ -199,9 +207,14 @@ impl World {
         if let Some(quarter) = &mut scenario.quarter {
             quarter.homes.sort_by_key(|home| home.resident);
         }
+        if let Some(inventory) = &mut scenario.inventory {
+            inventory.containers.sort_by_key(|container| container.id);
+            inventory.items.sort_by_key(|item| item.id);
+        }
         let mut world = Self {
             schema: SCHEMA,
             player_character: None,
+            inventory: scenario.inventory.as_ref().map(InventoryState::new),
             rules: RULES.into(),
             scenario: scenario.clone(),
             seed,
@@ -463,6 +476,11 @@ impl World {
                 causes = outcome.causes;
                 audience = Audience::Restricted([actor.id].into());
                 outcome.kind
+            }
+            Command::Inventory { transfer, at } => {
+                location = self.transfer_item(actor.id, transfer, at)?;
+                audience = Audience::Restricted([actor.id].into());
+                EventKind::InventoryMoved { transfer }
             }
             Command::Companion { action, at, peer } => {
                 let outcome = self.apply_companion(&actor, action, at, peer)?;

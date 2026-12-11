@@ -101,4 +101,8 @@ The CLI can export a read-only offline HTML inspector from a SQLite campaign. It
 
 ### Workers’ Quarter assembly
 
-Registered residents qualify through recorded workshop work. The player votes in person and eligible NPCs vote at closing. Quorum, tie-break and project cost come from the quarter fixture. The assembly vote can fund workshop lamps or meeting shelves from Civic Hall's reserve. The result changes the hall and survives replay. The next quarter increments cover shared item custody, ongoing residence schedules and broader governance. [Playtest](TESTING.md#industrial-workers-quarter)
+Registered residents qualify through recorded workshop work. The player votes in person and eligible NPCs vote at closing. Quorum, tie-break and project cost come from the quarter fixture. The assembly vote can fund workshop lamps or meeting shelves from Civic Hall's reserve. The result changes the hall and survives replay. [Playtest](TESTING.md#industrial-workers-quarter)
+
+### Shared inventory
+
+The quarter's lending cabinet and private lockers use the same inventory commands to move individual cases between storage and a carrier. Both fixtures reuse Sculta-authored locker and case models. Existing mission cargo has its original rules and save format. [Inventory checks](TESTING.md#quarter-inventory)

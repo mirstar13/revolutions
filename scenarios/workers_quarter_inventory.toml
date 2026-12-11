@@ -1,0 +1,47 @@
+version = 1
+
+[[containers]]
+id = 1
+name = "Tool lending cabinet"
+location = 6
+at = { x = -2680, z = 5100 }
+contact = { radius_cm = 145 }
+capacity = 2
+access = "QuarterResidents"
+
+[[containers]]
+id = 2
+name = "Home locker"
+location = 6
+at = { x = -2064, z = 4202 }
+contact = { radius_cm = 128 }
+capacity = 1
+access = { Personal = { resident = 1 } }
+
+[[containers]]
+id = 3
+name = "Home locker"
+location = 6
+at = { x = -2574, z = 4202 }
+contact = { radius_cm = 128 }
+capacity = 1
+access = { Personal = { resident = 2 } }
+
+[[containers]]
+id = 4
+name = "Home locker"
+location = 6
+at = { x = -3084, z = 4202 }
+contact = { radius_cm = 128 }
+capacity = 1
+access = { Personal = { resident = 4 } }
+
+[[items]]
+id = 1
+name = "Repair tools"
+initial_container = 1
+
+[[items]]
+id = 2
+name = "Spare tool kit"
+initial_container = 1

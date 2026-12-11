@@ -1,9 +1,9 @@
 //! Trusted local presentation adapter. Commands are bound to the scenario session character, never a caller-selected actor.
 use godot::prelude::*;
 use sim_core::{
-    CivicContent, Command, CompanionLayout, DistrictLayout, Envelope, NeighborhoodContent, OrgId,
-    QuarterContent, Scenario, SocialProfiles, ViewContext, WaterfrontContent, WorkshopLayout,
-    World, YardLayout, YardPoint,
+    CivicContent, Command, CompanionLayout, DistrictLayout, Envelope, InventoryLayout,
+    NeighborhoodContent, OrgId, QuarterContent, Scenario, SocialProfiles, ViewContext,
+    WaterfrontContent, WorkshopLayout, World, YardLayout, YardPoint,
 };
 
 struct RevolutionExtension;
@@ -71,6 +71,9 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
             ))?)?
             .with_quarter(QuarterContent::parse(include_str!(
                 "../../../scenarios/workers_quarter.toml"
+            ))?)?
+            .with_inventory(InventoryLayout::parse(include_str!(
+                "../../../scenarios/workers_quarter_inventory.toml"
             ))?)?
     } else {
         scenario
@@ -232,6 +235,18 @@ impl SimBridge {
                 .map_err(|error| format!("invalid quarter project: {error}"))?;
             self.submit(Command::QuarterBallot {
                 project,
+                at: YardPoint { x: x_cm, z: z_cm },
+            })
+        })())
+    }
+
+    #[func]
+    fn inventory_action(&mut self, transfer: GString, x_cm: i32, z_cm: i32) -> GString {
+        response((|| {
+            let transfer = serde_json::from_str(&transfer.to_string())
+                .map_err(|error| format!("invalid inventory transfer: {error}"))?;
+            self.submit(Command::Inventory {
+                transfer,
                 at: YardPoint { x: x_cm, z: z_cm },
             })
         })())

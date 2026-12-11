@@ -80,6 +80,19 @@ const views = {
   },
 };
 
+if (snapshot.inventory) {
+  const containerNames = names(snapshot.inventory.containers);
+  views.inventory = {
+    title: "Inventory",
+    columns: ["Item", "Custody", "Container or carrier"],
+    rows: snapshot.inventory.developer_items.map((item) => {
+      const [[place, id]] = Object.entries(item.place);
+      return [item.name, place, (place === "Stored" ? containerNames : personNames).get(id) ?? `#${id}`];
+    }),
+  };
+  byId("views").querySelector('[href="#inventory"]').hidden = false;
+}
+
 const search = byId("search");
 const navigation = Array.from(byId("views").querySelectorAll("a"));
 const pageSize = 50;

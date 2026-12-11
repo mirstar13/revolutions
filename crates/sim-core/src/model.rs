@@ -15,6 +15,7 @@ macro_rules! id {
     )+};
 }
 id!(PersonId, OrgId, LocationId, InstitutionId, EventId);
+id!(ItemId, ContainerId);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -201,6 +202,8 @@ pub struct Scenario {
     pub social_profiles: Option<crate::SocialProfiles>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quarter: Option<crate::QuarterLayout>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inventory: Option<crate::InventoryLayout>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.
@@ -224,6 +227,10 @@ pub enum Command {
     },
     QuarterBallot {
         project: crate::QuarterProject,
+        at: YardPoint,
+    },
+    Inventory {
+        transfer: crate::InventoryTransfer,
         at: YardPoint,
     },
     Companion {
@@ -295,6 +302,9 @@ pub enum Entity {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
     PlayerControlBound,
+    InventoryMoved {
+        transfer: crate::InventoryTransfer,
+    },
     QuarterBallot {
         project: crate::QuarterProject,
     },

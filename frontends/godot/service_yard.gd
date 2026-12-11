@@ -8,6 +8,7 @@ const IndustrialYard = preload("res://industrial_yard.gd")
 const YardTerminal = preload("res://yard_terminal.gd")
 const CartridgeModel := preload("res://assets/industrial/models/relay_cartridge.glb")
 const PulseCycle = preload("res://pulse_cycle.gd")
+const LocalInventory = preload("res://local_inventory.gd")
 
 signal action_requested(action: String, at: Vector3)
 
@@ -16,6 +17,7 @@ var model: Dictionary
 var district_model: Dictionary
 var block: ClinicBlock
 var companion: CompanionActor
+var inventory: LocalInventory
 var targets: Dictionary
 var gate: StaticBody3D
 var automaton: MeshInstance3D
@@ -427,6 +429,20 @@ func update_companion(view: Dictionary) -> void:
 func _near_companion() -> bool:
     return companion != null and companion.model.available_to_actor and _near(companion.position, companion.model.use_cm * 0.01) and _visible_target(companion.position)
 
+func update_inventory(view: Dictionary) -> void:
+    if inventory != null and (view.is_empty() or not inventory.same_layout(view)):
+        remove_child(inventory)
+        inventory.queue_free()
+        inventory = null
+    if view.is_empty():
+        return
+    if inventory == null:
+        inventory = LocalInventory.new()
+        add_child(inventory)
+        inventory.build(self, view)
+    else:
+        inventory.update_model(self, view)
+
 func companion_at_intake() -> bool:
     if companion == null or not companion.model.carrying or not companion.model.available_to_actor:
         return false
@@ -437,6 +453,8 @@ func companion_at_intake() -> bool:
 func _interaction() -> String:
     if model.own_health == 0:
         return "ReturnToEntrance"
+    if inventory != null and not inventory.interaction(self).is_empty():
+        return "Inventory"
     if block != null:
         if block.plaza != null and block.plaza.action(self) != null:
             return "Civic"
@@ -512,6 +530,8 @@ func _physics_process(delta: float) -> void:
         "RestoreRelay": "E  Inspect relay controls" if rack.visible else "E  Restore relay",
         "UseAid": "E  Use first aid",
     }.get(action, "Click  Pulse automaton" if can_pulse else "")
+    if action == "Inventory":
+        hint = inventory.interaction(self).get("hint", "")
     if action.is_empty() and not console_focused and model.route == null and _near(targets.PulseAutomaton, pulse_cycle.reach + 1.5):
         match pulse_cycle.phase:
             PulseCycle.Phase.WARNING:

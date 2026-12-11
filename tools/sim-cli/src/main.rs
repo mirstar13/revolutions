@@ -106,6 +106,9 @@ struct NewWorld {
     /// Add the Workers’ Quarter and its assembly vote.
     #[arg(long, requires_all = ["civic_plaza", "workshop_layout"])]
     quarter: Option<PathBuf>,
+    /// Add individual items and local containers.
+    #[arg(long)]
+    inventory: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -169,6 +172,11 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
         let content = std::fs::read_to_string(path)
             .map_err(|error| format!("read workers' quarter: {error}"))?;
         scenario = scenario.with_quarter(sim_core::QuarterContent::parse(&content)?)?;
+    }
+    if let Some(path) = &options.inventory {
+        let content = std::fs::read_to_string(path)
+            .map_err(|error| format!("read inventory layout: {error}"))?;
+        scenario = scenario.with_inventory(sim_core::InventoryLayout::parse(&content)?)?;
     }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;

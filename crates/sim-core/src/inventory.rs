@@ -1,0 +1,358 @@
+//! Exclusive custody of individual physical items in local containers.
+use crate::*;
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContainerAccess {
+    Public,
+    QuarterResidents,
+    Personal { resident: PersonId },
+}
+
+impl ContainerAccess {
+    fn allows(self, scenario: &Scenario, actor: PersonId) -> bool {
+        match self {
+            Self::Public => true,
+            Self::QuarterResidents => scenario
+                .quarter
+                .as_ref()
+                .is_some_and(|quarter| quarter.homes.iter().any(|home| home.resident == actor)),
+            Self::Personal { resident } => resident == actor,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContainerLayout {
+    pub id: ContainerId,
+    pub name: String,
+    pub location: LocationId,
+    pub at: YardPoint,
+    pub contact: StationContact,
+    pub capacity: u8,
+    pub access: ContainerAccess,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ItemLayout {
+    pub id: ItemId,
+    pub name: String,
+    pub initial_container: ContainerId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InventoryLayout {
+    pub version: u32,
+    pub containers: Vec<ContainerLayout>,
+    pub items: Vec<ItemLayout>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ItemPlace {
+    Stored(ContainerId),
+    Carried(PersonId),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum InventoryAction {
+    Take,
+    Store,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InventoryTransfer {
+    pub action: InventoryAction,
+    pub item: ItemId,
+    pub container: ContainerId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct InventoryState {
+    places: BTreeMap<ItemId, ItemPlace>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ItemView {
+    pub id: ItemId,
+    pub name: String,
+    pub place: ItemPlace,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ContainerView {
+    pub id: ContainerId,
+    pub name: String,
+    pub at: YardPoint,
+    pub use_cm: i64,
+    pub accessible: bool,
+    pub can_store: bool,
+    pub items: Vec<ItemView>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct InventoryView {
+    pub carried: Option<ItemView>,
+    pub containers: Vec<ContainerView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub developer_items: Option<Vec<ItemView>>,
+}
+
+impl InventoryLayout {
+    pub fn parse(text: &str) -> Result<Self> {
+        toml::from_str(text).map_err(|error| format!("inventory: {error}"))
+    }
+
+    pub(crate) fn validate(&self, scenario: &Scenario) -> Result<()> {
+        if self.version != 1 || self.containers.is_empty() || self.items.is_empty() {
+            return Err("invalid inventory version or empty layout".into());
+        }
+        let mut containers = BTreeSet::new();
+        for (index, container) in self.containers.iter().enumerate() {
+            let access_valid = match container.access {
+                ContainerAccess::Public => true,
+                ContainerAccess::QuarterResidents => scenario
+                    .quarter
+                    .as_ref()
+                    .is_some_and(|quarter| quarter.location == container.location),
+                ContainerAccess::Personal { resident } => {
+                    scenario.people.iter().any(|person| person.id == resident)
+                }
+            };
+            if container.id.0 == 0
+                || !containers.insert(container.id)
+                || container.name.trim().is_empty()
+                || !scenario
+                    .locations
+                    .iter()
+                    .any(|location| location.id == container.location)
+                || !access_valid
+                || !container.contact.valid()
+                || !(1..=2).contains(&container.capacity)
+                || self.containers[..index].iter().any(|other| {
+                    other.at.near(
+                        container.at,
+                        other.contact.radius() + container.contact.radius(),
+                    )
+                })
+            {
+                return Err("invalid or overlapping inventory container".into());
+            }
+        }
+        let mut items = BTreeSet::new();
+        for item in &self.items {
+            if item.id.0 == 0
+                || !items.insert(item.id)
+                || item.name.trim().is_empty()
+                || !containers.contains(&item.initial_container)
+            {
+                return Err("invalid or duplicate item definition".into());
+            }
+        }
+        for container in &self.containers {
+            let count = self
+                .items
+                .iter()
+                .filter(|item| item.initial_container == container.id)
+                .count();
+            if count > usize::from(container.capacity) {
+                return Err("initial inventory exceeds container capacity".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Scenario {
+    pub fn with_inventory(mut self, layout: InventoryLayout) -> Result<Self> {
+        if self.inventory.is_some() {
+            return Err("inventory already configured".into());
+        }
+        self.inventory = Some(layout);
+        self.validate()?;
+        Ok(self)
+    }
+}
+
+impl InventoryState {
+    pub(crate) fn new(layout: &InventoryLayout) -> Self {
+        Self {
+            places: layout
+                .items
+                .iter()
+                .map(|item| (item.id, ItemPlace::Stored(item.initial_container)))
+                .collect(),
+        }
+    }
+
+    fn carried(&self, actor: PersonId) -> Option<ItemId> {
+        self.places
+            .iter()
+            .find_map(|(&item, &place)| (place == ItemPlace::Carried(actor)).then_some(item))
+    }
+
+    fn has_room(&self, container: &ContainerLayout) -> bool {
+        self.places
+            .values()
+            .filter(|&&place| place == ItemPlace::Stored(container.id))
+            .count()
+            < usize::from(container.capacity)
+    }
+
+    fn apply(
+        &mut self,
+        actor: PersonId,
+        container: &ContainerLayout,
+        transfer: InventoryTransfer,
+    ) -> Result<()> {
+        let current = self.places.get(&transfer.item).ok_or("item unavailable")?;
+        let destination = match transfer.action {
+            InventoryAction::Take
+                if *current == ItemPlace::Stored(container.id) && self.carried(actor).is_none() =>
+            {
+                ItemPlace::Carried(actor)
+            }
+            InventoryAction::Store
+                if *current == ItemPlace::Carried(actor) && self.has_room(container) =>
+            {
+                ItemPlace::Stored(container.id)
+            }
+            _ => {
+                return Err(
+                    "inventory transfer unavailable in the current custody or capacity".into(),
+                );
+            }
+        };
+        self.places.insert(transfer.item, destination);
+        Ok(())
+    }
+}
+
+impl World {
+    fn inventory_contact(
+        &self,
+        actor: PersonId,
+        container: ContainerId,
+        at: YardPoint,
+    ) -> Result<&ContainerLayout> {
+        let container = self
+            .scenario
+            .inventory
+            .as_ref()
+            .and_then(|inventory| {
+                inventory
+                    .containers
+                    .iter()
+                    .find(|candidate| candidate.id == container)
+            })
+            .ok_or("inventory container unavailable")?;
+        if !container.access.allows(&self.scenario, actor) {
+            return Err("inventory container unavailable to this actor".into());
+        }
+        at.require_contact(container.at, container.contact.radius())?;
+        Ok(container)
+    }
+
+    pub(crate) fn transfer_item(
+        &mut self,
+        actor: PersonId,
+        transfer: InventoryTransfer,
+        at: YardPoint,
+    ) -> Result<LocationId> {
+        if self
+            .yard
+            .as_ref()
+            .is_some_and(|yard| yard.health(actor) == 0)
+        {
+            return Err("return to the entrance before acting".into());
+        }
+        let container = self
+            .inventory_contact(actor, transfer.container, at)?
+            .clone();
+        self.inventory
+            .as_mut()
+            .ok_or("inventory unavailable")?
+            .apply(actor, &container, transfer)?;
+        Ok(container.location)
+    }
+
+    pub(crate) fn validate_item_event(
+        &self,
+        state: &mut Option<InventoryState>,
+        input: Option<&Accepted>,
+        event: &Event,
+    ) -> Result<()> {
+        let [actor] = event.participants.as_slice() else {
+            return Err("invalid inventory actor".into());
+        };
+        let Some(input) = input else {
+            return Err("inventory event has no accepted command".into());
+        };
+        let (Command::Inventory { transfer, at }, EventKind::InventoryMoved { transfer: recorded }) =
+            (&input.envelope.command, &event.kind)
+        else {
+            return Err("invalid inventory event".into());
+        };
+        let container = self.inventory_contact(*actor, transfer.container, *at)?;
+        if transfer != recorded
+            || input.envelope.actor != *actor
+            || input.tick != event.tick
+            || event.location != container.location
+            || event.audience != Audience::Restricted([*actor].into())
+        {
+            return Err("inventory event disagrees with its accepted command".into());
+        }
+        state
+            .as_mut()
+            .ok_or("inventory history without a layout")?
+            .apply(*actor, container, *transfer)
+    }
+
+    pub(crate) fn inventory_view(&self, actor: Option<PersonId>) -> Option<InventoryView> {
+        let layout = self.scenario.inventory.as_ref()?;
+        let state = self.inventory.as_ref()?;
+        let item_view = |item: &ItemLayout| ItemView {
+            id: item.id,
+            name: item.name.clone(),
+            place: state.places[&item.id],
+        };
+        let carried = actor
+            .and_then(|actor| state.carried(actor))
+            .and_then(|id| layout.items.iter().find(|item| item.id == id))
+            .map(item_view);
+        let containers = layout
+            .containers
+            .iter()
+            .map(|container| {
+                let accessible = actor.is_none_or(|id| container.access.allows(&self.scenario, id));
+                ContainerView {
+                    id: container.id,
+                    name: container.name.clone(),
+                    at: container.at,
+                    use_cm: container.contact.radius(),
+                    accessible,
+                    can_store: accessible && carried.is_some() && state.has_room(container),
+                    items: layout
+                        .items
+                        .iter()
+                        .filter(|item| {
+                            accessible && state.places[&item.id] == ItemPlace::Stored(container.id)
+                        })
+                        .map(item_view)
+                        .collect(),
+                }
+            })
+            .collect();
+        Some(InventoryView {
+            carried,
+            containers,
+            developer_items: actor
+                .is_none()
+                .then(|| layout.items.iter().map(item_view).collect()),
+        })
+    }
+}

@@ -9,6 +9,8 @@ Source files in this directory are the editable originals. Godot loads the expor
 | Workbench | [Sculta source](industrial/workbench.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/workbench.glb) | 1.92 × 1 × 0.83 m | 140 |
 | Supply crate | [Sculta source](industrial/supply_crate.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/supply_crate.glb) | 0.9 × 0.58 × 0.65 m | 176 |
 | Rowhouse doorframe | [Sculta source](industrial/rowhouse_doorframe.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/rowhouse_doorframe.glb) | 2.036 × 2.6 × 0.28 m | 96 |
+| Repair tool case | [Sculta source](industrial/repair_tool_case.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/repair_tool_case.glb) | 0.43 × 0.231 × 0.262 m | 172 |
+| Steel locker | [Sculta source](industrial/steel_locker.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/steel_locker.glb) | 1.01 × 0.82 × 0.647 m | 132 |
 
 ## Rebuild a model
 
@@ -25,6 +27,8 @@ Add `--render relay-cartridge.png --view iso --size 768` before the source argum
 The workbench and supply crate origins sit at the center of the footprint on the bottom face. The workbench serves as the shift desk and packing station. The supply crate appears at the packing station and the clinic parcel pickup. Both share the muted green enamel palette used in Velin's industrial fixtures.
 
 The rowhouse doorframe uses the same floor-centered origin. Its clear opening is 1.728 m wide and 2.414 m high. Three quarter homes use the same frame and collision dimensions. The assembly reuses the workbench for both ballot stations and the existing light housing for the lamps project.
+
+The steel locker and tool case use the same floor-centered origin. One locker model serves both the lending cabinet and private lockers. Godot reparents the same tool case node between a cabinet slot and the player's carried view when the Rust custody changes.
 
 Use the project's usual Godot import and launch commands after rebuilding a model. Commit the source and GLB together. Keep collision and interaction in the owning Godot scene and Rust layouts.
 

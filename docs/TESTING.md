@@ -170,3 +170,15 @@ bash tools/test-godot.sh quarter_smoke
 ```
 
 Set `REVOLUTION_QUARTER_SMOKE_SAVE` to an absolute output path to retain the completed campaign for `cargo run --locked -p sim-cli -- replay --save <path>`. Set `REVOLUTION_QUARTER_LEGACY_SAVE` to a pre-quarter district save to check that loading it closes the west passage. To capture the rendered route, set `REVOLUTION_QUARTER_CAPTURE_PREFIX` and run the quarter smoke with `godot --path frontends/godot --fixed-fps 60 --script quarter_smoke.gd`. Test both camera modes and complete the vote before day 6 during an interactive playtest.
+
+## Quarter inventory
+
+The Rust test verifies exclusive custody, capacity, proximity, resident access, and private locker projections. It rejects a tampered placement and a mismatched transfer event. The Godot smoke borrows a real case, stores it at home, reloads it both stored and carried, and returns it to the lending cabinet. The same rendered case follows its persistent item ID.
+
+```sh
+cargo test --locked -p sim-core --test quarter shared_tools_enforce_local_custody_and_survive_replay
+cargo build --locked -p godot-extension
+bash tools/test-godot.sh inventory_smoke
+```
+
+Set `REVOLUTION_INVENTORY_SMOKE_SAVE` to retain the returned inventory for CLI replay. With `REVOLUTION_INVENTORY_LEGACY_SAVE` pointing to an earlier quarter save, the smoke checks that the original quarter loads without the new cabinets.

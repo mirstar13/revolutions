@@ -127,6 +127,9 @@ impl Scenario {
         if let Some(quarter) = &self.quarter {
             quarter.validate(self)?;
         }
+        if let Some(inventory) = &self.inventory {
+            inventory.validate(self)?;
+        }
         checked_sum(
             self.people
                 .iter()
@@ -341,6 +344,12 @@ impl World {
             return Err("allocator watermark mismatch".into());
         }
         let mut history = HistoryIndex::default();
+        let mut inventory_history = self.scenario.inventory.as_ref().map(InventoryState::new);
+        let mut inventory_commands = self.scenario.inventory.as_ref().map(|_| {
+            self.accepted
+                .iter()
+                .filter(|input| matches!(input.envelope.command, Command::Inventory { .. }))
+        });
         let mut last_tick = 0;
         for (index, e) in self.events.iter().enumerate() {
             if e.id.0 as usize != index + 1
@@ -380,11 +389,25 @@ impl World {
             {
                 return Err("duplicate history participant".into());
             }
+            if matches!(e.kind, EventKind::InventoryMoved { .. }) {
+                self.validate_item_event(
+                    &mut inventory_history,
+                    inventory_commands.as_mut().and_then(Iterator::next),
+                    e,
+                )?;
+            }
             history.add(e);
             last_tick = e.tick;
         }
         if history != self.history {
             return Err("history index mismatch".into());
+        }
+        if inventory_history != self.inventory
+            || inventory_commands
+                .as_mut()
+                .is_some_and(|commands| commands.next().is_some())
+        {
+            return Err("inventory custody disagrees with transfer history".into());
         }
         let mut previous_tick = 0;
         let mut bound_character = None;
@@ -401,6 +424,9 @@ impl World {
                 return Err("invalid accepted input stream".into());
             }
             match a.envelope.command {
+                Command::Inventory { .. } if self.scenario.inventory.is_none() => {
+                    return Err("inventory command without an inventory layout".into());
+                }
                 Command::BindPlayer { character } => {
                     let before = a.envelope.actor;
                     let people = if character == before {
