@@ -1,3 +1,5 @@
+mod inspector;
+
 use clap::{Args, Parser, Subcommand};
 use sim_core::{
     Controller, Entity, Envelope, InstitutionId, LocationId, OrgId, PersonId, Scenario,
@@ -35,6 +37,13 @@ enum Action {
         save: PathBuf,
         #[command(flatten)]
         view: View,
+    },
+    /// Create an offline developer inspector for a campaign save, including spoilers.
+    DeveloperReport {
+        #[arg(long)]
+        save: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
     },
     History {
         #[arg(long)]
@@ -203,6 +212,11 @@ fn execute(cli: Cli) -> sim_core::Result<()> {
                 serde_json::to_string_pretty(&world.snapshot(view.context())?)
                     .map_err(|e| e.to_string())?
             );
+        }
+        Action::DeveloperReport { save, out } => {
+            let world = sim_store::load(save)?;
+            inspector::write(&world, &out)?;
+            println!("Created developer report at {}", out.display());
         }
         Action::History {
             save,

@@ -110,6 +110,16 @@ fn authoritative_work_rotations_feed_service_and_production_records() {
             neighborhood.routines[&Activity::WorkshopShift],
             event.participants.len()
         );
+        let inspection = world.snapshot(ViewContext::Developer).unwrap();
+        let worker = inspection
+            .people
+            .iter()
+            .find(|person| person.id == assigned)
+            .unwrap();
+        assert_eq!(
+            worker.scheduled_activity == Some(Activity::WorkshopShift),
+            event.participants.contains(&assigned),
+        );
         if let Some(service) = world
             .events()
             .iter()

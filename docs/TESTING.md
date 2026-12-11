@@ -150,3 +150,9 @@ The society tests compare affiliation choices at two civic engagement levels wit
 ```sh
 cargo test --locked -p sim-core --test society
 ```
+
+## Developer inspector
+
+The CLI report test exports a real campaign and checks the embedded developer snapshot, literal display of campaign text and full precision for stock values above the browser's safe integer range. The report refuses an existing output path, and replay verifies the source save after export. An exported report runs locally with embedded data, styles and scripts.
+
+A rendered Chromium check of a 14-day, 100-resident save exercised the five views, text filtering, pagination and event details at desktop and mobile widths. The character view reads the same scheduled activity as the district's staffing rules.

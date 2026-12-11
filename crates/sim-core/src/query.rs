@@ -38,6 +38,8 @@ pub struct PersonView {
     pub memberships: Vec<OrgId>,
     pub employment: Option<InstitutionId>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub scheduled_activity: Option<Activity>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub profile: Option<ResidentProfile>,
 }
 #[derive(Debug, Clone, Serialize)]
@@ -107,6 +109,11 @@ impl World {
                     location: p.location,
                     memberships: p.memberships.iter().copied().collect(),
                     employment: p.employment,
+                    scheduled_activity: (actor.is_none()
+                        && self.scenario.neighborhood.is_some()
+                        && self.player_character != Some(p.id)
+                        && p.active)
+                        .then(|| self.resident_activity(p)),
                     profile: profiles
                         .filter(|_| actor.is_none_or(|id| id == p.id))
                         .and_then(|profiles| profiles.resident(p.id))

@@ -186,3 +186,51 @@ fn t17_cli_valid_and_unauthorized_command_roundtrip() {
     good(&["replay", "--save", save]);
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn developer_report_preserves_campaign_text_and_large_quantities() {
+    let root = std::env::temp_dir().join(format!(
+        "revolution-report-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&root).unwrap();
+    let scenario = root.join("district.toml");
+    let save = root.join("campaign.db");
+    let report = root.join("report.html");
+    let fixture_text = std::fs::read_to_string(fixture()).unwrap();
+    let title = "Velin </script><script>window.campaignTextRan = true</script>";
+    let scenario_text = fixture_text
+        .replace("name = \"Velin district\"", &format!("name = \"{title}\""))
+        .replace("stock = 12", "stock = 9007199254740993");
+    std::fs::write(&scenario, scenario_text).unwrap();
+    let save = save.to_str().unwrap();
+    let report = report.to_str().unwrap();
+    good(&[
+        "run",
+        "--scenario",
+        scenario.to_str().unwrap(),
+        "--days",
+        "0",
+        "--save",
+        save,
+    ]);
+    good(&["developer-report", "--save", save, "--out", report]);
+    let page = std::fs::read_to_string(report).unwrap();
+    let (_, embedded) = page.split_once("id=\"campaign-data\">").unwrap();
+    let (encoded, _) = embedded.split_once("</script>").unwrap();
+    let data: serde_json::Value = serde_json::from_str(encoded).unwrap();
+    assert_eq!(data["snapshot"]["locations"][0]["name"], title);
+    assert_eq!(
+        data["snapshot"]["institutions"][1]["stock"],
+        "9007199254740993"
+    );
+    assert!(!page.contains(title));
+    assert!(
+        !run(&["developer-report", "--save", save, "--out", save])
+            .status
+            .success()
+    );
+    good(&["replay", "--save", save]);
+    std::fs::remove_dir_all(root).unwrap();
+}

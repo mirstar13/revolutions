@@ -53,6 +53,12 @@ cargo run --locked -p sim-cli -- inspect --save /tmp/velin-society.db --actor 1
 cargo run --locked -p sim-cli -- replay --save /tmp/velin-society.db
 ```
 
+Create an offline developer inspector for any save, then open the resulting HTML in a browser. The report includes privileged history and character profiles. Use a new output filename for each export.
+
+```sh
+cargo run --locked -p sim-cli -- developer-report --save /tmp/velin-society.db --out velin-report.html
+```
+
 ## Play the Velin district
 
 From the repository root, build the native adapter, prepare the project, and launch Godot 4.7.2.

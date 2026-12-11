@@ -98,7 +98,7 @@ impl World {
             .is_none_or(|offset| (day % 7 + u64::from(offset)) % 7 < 5)
     }
 
-    fn resident_activity(&self, person: &Person) -> Activity {
+    pub(crate) fn resident_activity(&self, person: &Person) -> Activity {
         if self.is_accompanying(person.id) {
             return Activity::Accompanying;
         }

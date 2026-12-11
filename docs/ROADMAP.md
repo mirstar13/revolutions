@@ -94,3 +94,7 @@ The Industrial Workers’ Quarter is the next reference environment. Its first p
 ### Resident profiles and autonomous affiliations
 
 Fresh Velin districts give six residents authored beliefs, civic engagement and fabrication skill, and publish platforms for the three factions. Profiled NPCs can join a faction whose platform matches their beliefs, resign over large disagreements, or keep their existing affiliations. The player's affiliations stay under player control. A staffed workshop gains one extra unit of daily production when a qualified fabricator is present. [Rules and verification](TESTING.md#velin-social-profiles)
+
+### Developer inspector
+
+The CLI can export a read-only offline HTML inspector from a SQLite campaign. It uses the core's developer snapshot and ordered event stream to show locations, characters, factions, institutions and searchable event history. Legends biographies, live simulation controls and performance views are future increments. [Export command](../README.md)
