@@ -14,6 +14,13 @@ func frames(count: int) -> void:
     for frame in range(count):
         await physics_frame
 
+func capture(state: String) -> void:
+    var prefix := OS.get_environment("REVOLUTION_QUAY_CAPTURE_PREFIX")
+    if prefix.is_empty() or DisplayServer.get_name() == "headless":
+        return
+    await RenderingServer.frame_post_draw
+    check(root.get_texture().get_image().save_png("%s-%s.png" % [prefix, state]) == OK, "Saved quay render")
+
 func use_station() -> void:
     var event := InputEventKey.new()
     event.physical_keycode = KEY_E
@@ -64,9 +71,13 @@ func _run() -> void:
         quit(1)
         return
     var pawn: CharacterBody3D = scene.yard.pawn
+    var quay = scene.yard.block.quay
+    var environment: Environment = scene.yard.atmosphere.environment
     check(scene.state.waterfront.mode == "Offline", "The quay begins with a broken pump")
+    check(not quay.pump_light.visible and is_equal_approx(quay.pump_hum.target_db, -80.0), "The offline pump is dark and silent")
     await go_to_quay(pawn)
     check(pawn.position.x > 20, "Walked through the civic plaza to East Quay")
+    check(environment.fog_enabled and is_equal_approx(environment.fog_density, 0.018), "East Quay uses its coastal haze")
     await move_axis(pawn, 2, 44.9)
     await use_station()
     check(scene.state.waterfront.carrying_spare, "Physical depot assigns the unique spare")
@@ -75,8 +86,20 @@ func _run() -> void:
     check(scene.state.waterfront.carrying_spare, "Cartridge custody persists")
     await move_axis(pawn, 2, 47.5)
     await move_axis(pawn, 0, 37.3)
+    await move_axis(pawn, 2, 46.7)
+    pawn.rotation.y = PI
+    await capture("offline")
     await use_station()
     check(scene.state.waterfront.mode == "Full", "Installed the spare at the real pump")
+    await frames(40)
+    check(quay.pump_light.visible and is_equal_approx(quay.pump_light.light_energy, 1.2), "Full service powers the pump work light")
+    check(quay.pump_hum.volume_db == -20.0 and is_equal_approx(quay.pump_hum.pitch_scale, 1.0), "The running pump fades in at its full service level")
+    if AudioServer.get_driver_name() != "Dummy":
+        check(quay.pump_hum.playing, "The positional pump loop plays on an audio driver")
+        print("Pump loop playing via %s" % AudioServer.get_driver_name())
+    check(is_equal_approx(environment.fog_density, 0.018), "Repairing the pump preserves the coastal weather")
+    await capture("full")
+    pawn.rotation.y = 0.0
     scene._receive(scene.bridge.advance_days(1))
     check(scene.state.waterfront.last_served == 3 and scene.yard.block.quay.market_sign.text.contains("3 / 3"), "Market receives and displays full service")
     var basin = scene.yard.block.quay.freight
@@ -105,14 +128,19 @@ func _run() -> void:
     saved = JSON.parse_string(scene.bridge.save_campaign(path))
     check(saved.ok and scene._receive(scene.bridge.load_campaign(path)), "Completed route can be reloaded and replayed")
     check(scene.state.waterfront.freight.route == "Gantry" and basin.deck.visible, "Route and deck survive reload")
+    check(quay.pump_light.visible and quay.pump_hum.target_db == -20.0, "Reload restores the pump light and sound from full service")
     var old_quay := OS.get_environment("REVOLUTION_FREIGHT_LEGACY_SAVE")
     if not old_quay.is_empty():
         check(scene._receive(scene.bridge.load_campaign(old_quay)), "Pre-basin waterfront save still opens")
         check(scene.yard.block.quay != null and scene.yard.block.quay.freight == null, "Previous quay keeps its original boundary")
     var legacy := OS.get_environment("REVOLUTION_QUAY_LEGACY_SAVE")
     if not legacy.is_empty():
+        var old_hum: AudioStreamPlayer3D = scene.yard.block.quay.pump_hum
         check(scene._receive(scene.bridge.load_campaign(legacy)), "Earlier civic plaza save still opens")
         check(not scene.state.has("waterfront") and scene.yard.block.quay == null, "Earlier map restores the plaza boundary")
+        check(not old_hum.is_inside_tree() and old_hum.stream == null, "Removing the quay unloads the pump sound")
+        await frames(45)
+        check(not environment.fog_enabled, "Removing the quay restores the baseline weather")
     scene.queue_free()
     await process_frame
 
@@ -130,9 +158,17 @@ func _run() -> void:
     check(scene.state.waterfront.signal_b, "Sets the second standby signal")
     await move_axis(pawn, 2, 47.5)
     await move_axis(pawn, 0, 37.3)
+    await move_axis(pawn, 2, 46.7)
     await use_station()
     scene._receive(scene.bridge.advance_days(1))
     check(scene.state.waterfront.mode == "Standby" and scene.state.waterfront.last_served == 2, "Standby route produces visibly limited service")
+    quay = scene.yard.block.quay
+    await frames(40)
+    check(quay.pump_light.visible and quay.pump_light.light_energy < 1.2, "Standby uses a dimmer work light")
+    check(quay.pump_hum.volume_db == -29.0 and quay.pump_hum.pitch_scale < 1.0, "Standby runs a quieter and slower pump")
+    pawn.rotation.y = PI
+    await capture("standby")
+    pawn.rotation.y = 0.0
     var welfare: int = scene.state.waterfront.welfare
     await move_axis(pawn, 0, 39.3)
     await move_axis(pawn, 2, 44.65)
@@ -157,6 +193,7 @@ func _run() -> void:
     await frames(8)
     scene._receive(scene.bridge.advance_days(6))
     check(scene.state.waterfront.mode == "CrewStandby" and scene.state.waterfront.last_served == 2, "Crew starts standby independently")
+    check(scene.yard.block.quay.pump_hum.target_db == -29.0, "Crew standby uses the same service sound")
     scene._receive(scene.bridge.advance_days(10))
     check(scene.state.waterfront.freight.route == "Crew" and scene.yard.block.quay.freight.deck.visible, "Crew opens the basin independently")
     scene.queue_free()

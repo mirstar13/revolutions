@@ -125,6 +125,8 @@ Press F near a resident on their courtyard walk to talk. If you ask Ivo to help 
 
 The **Market Cistern** displays how much of its three-unit daily demand was met, the stored water and local welfare. Standby meets two units a day. Full repair can meet all three and improve welfare. Let a day pass, or use **Wait a day**, to see service on the market display.
 
+East Quay has coastal haze. Listen near the pump to hear it run slower and quieter on standby. Its work light reaches full brightness when you install the spare. The Workers’ Quarter has warmer courtyard light, and the assembly gains a local hum when residents fund the workshop lamps. Walk back into Civic Plaza to see the exterior lighting blend back to its district profile.
+
 Past the pump house, enter the **Freight Basin** through the opening in the east wall. Use Space to jump the marked gantry gaps, or press E at releases A and B to lower a continuous walkway. Release A is on the quay near the pump house. Release B is on the near bank of the basin. Press E at the east freight lock to open access and leave the deck down for the return. A fall returns you to the near bank. Once freight is open, the market gains one extra welfare point on days it receives water. The quay crew can open access from day 9 if the player leaves it sealed. The basin is available in fresh campaigns.
 
 The Service Yard board shows territorial control and the largest public support share separately. Civic Plaza registry desks use each faction’s emblem and color. In the relay bay, the status sign, lights and machinery sound follow the saved service state. Both yard routes still restore the same relay.

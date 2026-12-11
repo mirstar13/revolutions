@@ -213,3 +213,14 @@ cargo test --locked -p sim-core --test quarter --test companion
 cargo build --locked -p godot-extension
 bash tools/test-godot.sh lending_smoke companion_smoke
 ```
+
+## District atmosphere
+
+The quay and quarter smoke tests cross area boundaries, check the selected haze, exercise the service modes and reload the resulting campaigns. The quay test verifies pump light level, motor pitch and fade for offline, standby, crew standby and full service. The quarter checks sound after the lamp and shelf decisions. With legacy save paths supplied, both tests verify that removed areas release their sound sources and weather profiles. The yard smoke covers the relay that shares the loop component.
+
+```sh
+cargo build --locked -p godot-extension
+bash tools/test-godot.sh quay_smoke quarter_smoke yard_smoke
+```
+
+For a rendered comparison, use the same camera and resolution for both states. Set `REVOLUTION_QUAY_CAPTURE_PREFIX` and run `godot --path frontends/godot --fixed-fps 60 --script quay_smoke.gd`. It captures the offline, standby and full-service pump from the control station. The quarter smoke captures the assembly before and after the vote with `REVOLUTION_QUARTER_CAPTURE_PREFIX`. A run with a non-Dummy audio driver checks that the full-service pump loop starts playing.

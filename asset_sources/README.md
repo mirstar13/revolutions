@@ -1,4 +1,4 @@
-# Velin model sources
+# Velin asset sources
 
 Source files in this directory are the editable originals. Godot loads the exported GLBs from `frontends/godot/assets`. Sculta is an optional authoring tool.
 
@@ -33,3 +33,7 @@ The steel locker and tool case use the same floor-centered origin. One locker mo
 Use the project's usual Godot import and launch commands after rebuilding a model. Commit the source and GLB together. Keep collision and interaction in the owning Godot scene and Rust layouts.
 
 The geometry and materials are original project assets authored in Sculta. The exporter is distributed independently under GPL-3.0-or-later. The project includes the authored source and exported mesh. [Sculta 0.4.6](https://github.com/wrong-nebula/sculta/releases/tag/v0.4.6) · [Sculta license](https://github.com/wrong-nebula/sculta/blob/v0.4.6/LICENSE)
+
+## East Quay pump sound
+
+The original two-second mono pump loop is synthesized from periodic components with a pulsing pressure rhythm. Regenerate the WAV from the repository root with `python3 asset_sources/waterfront/pump_loop.py`. The Godot emitter applies the pitch and level for the pump's current mode. [Audio source](waterfront/pump_loop.py)

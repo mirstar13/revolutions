@@ -146,3 +146,8 @@ When a proposed choice conflicts with approved design, preserve approved design 
 
 - Rust derives shared memories from each participant's existing history index. Workshop production, joint parcel delivery, and lending appointment events record the participants. A memory requires both people to have access to the event. The actor journal displays at most six recent entries, with the most recent occurrence per peer and experience. A former deputy remains eligible for a new appointment under the usual charter rules. The terminal suggests the holder's most recent eligible former deputy before other candidates.
 - Courtyard dialogue checks the scheduled resident and their current path, along with the submitted position and reach. Godot checks line of sight. Dialogue and memories read the restored journal directly. They leave the campaign clock, state and replay stream intact.
+
+## District atmosphere
+
+- Godot selects an authored sky color, daylight, ambient light and haze profile from the loaded area at the pawn's position. The original district light is the base profile. The blend completes over 0.65 seconds and can resume from its current values when crossing another boundary.
+- The assembly's lamp project and the quay pump mode drive local fixtures and positional audio through the existing Rust views. The relay, assembly and pump share loop and fade handling. Removing an area releases its loop. Saved campaigns retain their existing formats. A load restores the lights and sound from the recorded project and service state.

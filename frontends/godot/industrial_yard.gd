@@ -5,11 +5,12 @@ const CONCRETE := preload("res://assets/industrial/concrete.png")
 const TREAD := preload("res://assets/industrial/tread.png")
 const HUM := preload("res://assets/industrial/relay_hum.wav")
 const WORKLIGHT := preload("res://assets/industrial/models/relay_worklight.glb")
+const LocalAmbience = preload("res://local_ambience.gd")
 
 var relay_status: Label3D
 var relay_lights: Array[OmniLight3D] = []
 var status_strips: Array[MeshInstance3D] = []
-var ambience: AudioStreamPlayer3D
+var ambience: LocalAmbience
 var concrete: StandardMaterial3D
 var steel: StandardMaterial3D
 
@@ -60,14 +61,9 @@ func build(yard: Node3D, gate_pos: Vector3, relay_pos: Vector3) -> void:
     relay_status = yard._sign("", relay_pos + Vector3(0, 2.06, -0.05))
     relay_status.pixel_size = 0.006
 
-    ambience = AudioStreamPlayer3D.new()
-    var audio := HUM.duplicate() as AudioStreamWAV
-    audio.loop_mode = AudioStreamWAV.LOOP_FORWARD
-    audio.loop_end = 22050
-    ambience.stream = audio
+    ambience = LocalAmbience.new()
+    ambience.configure(HUM, 3.0, 13.0)
     ambience.position = relay_pos + Vector3.UP
-    ambience.unit_size = 3.0
-    ambience.max_distance = 13.0
     add_child(ambience)
 
 func _panel(yard: Node3D, at: Vector3, size: Vector3, material: StandardMaterial3D) -> void:
@@ -91,12 +87,4 @@ func set_service(restored: bool) -> void:
     for lamp in relay_lights:
         lamp.light_color = tone
         lamp.light_energy = 0.95 if restored else 0.55
-    ambience.volume_db = -20.0 if restored else -33.0
-    ambience.pitch_scale = 1.0 if restored else 0.72
-    if AudioServer.get_driver_name() != "Dummy" and not ambience.playing:
-        ambience.play()
-
-func _exit_tree() -> void:
-    if ambience != null:
-        ambience.stop()
-        ambience.stream = null
+    ambience.set_level(-20.0 if restored else -33.0, 1.0 if restored else 0.72)

@@ -118,3 +118,7 @@ The Civic Circle charter gives a qualified resident a four-day appointment with 
 ### Shared memories and courtyard conversations
 
 Residents recall shared clinic deliveries, workshop crews and lending appointments from recorded events. Courtyard conversations reuse the district's pedestrian routes and the companion's local dialogue controls. The journal shows the controlled character's recent shared memories, and the lending terminal can suggest an eligible former deputy. [Relationship checks](TESTING.md#shared-memories)
+
+### District atmosphere
+
+Authored lighting and haze profiles blend across the quarter, quay, freight basin and adjoining district. The funded assembly lamps and active quay pump have local audio that follows their actual service state. The pump reuses the work light housing, and all three service sites use the same positional loop component. [Atmosphere checks](TESTING.md#district-atmosphere)

@@ -33,6 +33,9 @@ func _run() -> void:
         return
     var pawn: CharacterBody3D = scene.yard.pawn
     var quarter = scene.yard.block.quarter
+    var environment: Environment = scene.yard.atmosphere.environment
+    check(not environment.fog_enabled, "The entrance uses the baseline weather")
+    check(is_equal_approx(quarter.assembly_hum.target_db, -80.0), "The unfunded assembly has no lamp hum")
     var prior_reserve: int = scene.state.civic.treasury_stock
     var path := OS.get_environment("REVOLUTION_QUARTER_SMOKE_SAVE")
     var remove_save := path.is_empty()
@@ -41,6 +44,8 @@ func _run() -> void:
 
     await move_axis(pawn, 2, 10.1)
     await _to_quarter(pawn, -22.10)
+    await frames(45)
+    check(environment.fog_enabled and is_equal_approx(environment.fog_density, 0.004), "The courtyard blends into its authored atmosphere")
     await key(KEY_V)
     check(pawn.third_person, "Quarter remains traversable in third person")
     await move_axis(pawn, 2, 42.05)
@@ -72,15 +77,19 @@ func _run() -> void:
     var saved: Dictionary = JSON.parse_string(scene.bridge.save_campaign(path))
     check(saved.ok and scene._receive(scene.bridge.load_campaign(path)), "Open ballot survives SQLite reload")
     check(scene.state.quarter.own_vote == "WorkshopLamps", "The reloaded campaign keeps Mira's vote")
+    pawn.rotation.y = PI
+    await _capture("unfunded")
     scene._receive(scene.bridge.advance_days(int(scene.state.quarter.closes_day - scene.state.tick)))
     check(scene.state.quarter.resolution == {"Built": "WorkshopLamps"} and quarter.lamps.visible and not quarter.shelves.visible, "The funded project changes the assembly fixtures")
     check(scene.state.quarter.lamps_votes == 2 and scene.state.quarter.shelves_votes == 1, "Two eligible NPC residents also vote")
     check(scene.state.civic.treasury_stock == prior_reserve - 2, "Assembly materials come from the civic reserve")
-    pawn.rotation.y = PI
+    await frames(36)
+    check(is_equal_approx(quarter.assembly_hum.volume_db, -29.0), "The funded lamps fade in their positional hum")
     await _capture("funded")
     saved = JSON.parse_string(scene.bridge.save_campaign(path))
     check(saved.ok and scene._receive(scene.bridge.load_campaign(path)), "Funded project saves and restores")
     check(quarter.lamps.visible, "Funded fixture stays visible after reload")
+    check(is_equal_approx(quarter.assembly_hum.target_db, -29.0), "Reload reapplies the assembly's powered hum")
 
     check(scene._receive(scene.bridge.initialize_district(42)), "Starting another campaign resets the assembly")
     scene._receive(scene.bridge.advance_days(1))
@@ -97,13 +106,19 @@ func _run() -> void:
     check(oren == null or not quarter.contains(oren.position) or oren.is_queued_for_deletion(), "Oren no longer appears at home on a work day")
     scene._receive(scene.bridge.advance_days(int(scene.state.quarter.closes_day - scene.state.tick)))
     check(scene.state.quarter.resolution == {"Built": "MeetingShelves"} and quarter.shelves.visible and not quarter.lamps.visible, "The NPC tie-break installs the alternative physical project")
+    await frames(36)
+    check(is_equal_approx(quarter.assembly_hum.volume_db, -80.0) and not quarter.assembly_hum.playing, "The shelves leave the lamp emitter silent")
 
     var legacy := OS.get_environment("REVOLUTION_QUARTER_LEGACY_SAVE")
     if not legacy.is_empty():
         var old_sign: Label3D = quarter.home_signs[0]
+        var old_hum: AudioStreamPlayer3D = quarter.assembly_hum
         check(scene._receive(scene.bridge.load_campaign(legacy)), "Earlier district campaign loads")
         check(scene.yard.block.quarter == null and scene.yard.block.plaza.west_gate.visible, "Earlier campaigns keep the original west wall")
         check(not old_sign.is_inside_tree(), "Earlier campaigns remove quarter labels with their rooms")
+        check(not old_hum.is_inside_tree() and old_hum.stream == null, "Earlier campaigns remove the assembly sound source")
+        await frames(45)
+        check(not environment.fog_enabled, "Removing the quarter returns to the baseline atmosphere")
     scene.queue_free()
     await process_frame
     if remove_save:

@@ -4,6 +4,8 @@ extends Node3D
 const Doorframe := preload("res://assets/industrial/models/rowhouse_doorframe.glb")
 const Workbench := preload("res://assets/industrial/models/workbench.glb")
 const Worklight := preload("res://assets/industrial/models/relay_worklight.glb")
+const LampHum := preload("res://assets/industrial/relay_hum.wav")
+const LocalAmbience = preload("res://local_ambience.gd")
 const YardTerminal = preload("res://yard_terminal.gd")
 
 var model: Dictionary
@@ -14,6 +16,7 @@ var shelves := StaticBody3D.new()
 var geometry: Array
 var lending: Dictionary
 var lending_root: Node3D
+var assembly_hum := LocalAmbience.new()
 
 func build(yard: Node3D, snapshot: Dictionary) -> void:
     geometry = _plan(snapshot)
@@ -66,6 +69,9 @@ func _build_assembly(yard: Node3D, lamps_at: Vector3, shelves_at: Vector3) -> vo
     _build_terminal(yard, self, "MeetingShelves", shelves_at)
 
     add_child(lamps)
+    assembly_hum.position = Vector3(-26.6, 2.6, 53.4)
+    assembly_hum.configure(LampHum, 1.8, 8.0)
+    lamps.add_child(assembly_hum)
     for x in [-29.4, -23.8]:
         var fixture := Worklight.instantiate() as Node3D
         fixture.position = Vector3(x, 3.14, 53.4)
@@ -179,6 +185,7 @@ func update_model(snapshot: Dictionary) -> void:
     terminals.MeetingShelves.configure("MEETING SHELVES\n%d votes · %s" % [model.shelves_votes, deadline], "Vote for shelves", model.can_vote)
     var built: String = model.resolution.get("Built", "") if model.resolution is Dictionary else ""
     lamps.visible = built == "WorkshopLamps"
+    assembly_hum.set_level(-29.0 if lamps.visible else LocalAmbience.SILENCE)
     shelves.visible = built == "MeetingShelves"
     for node in shelves.get_children():
         if node is CollisionShape3D:

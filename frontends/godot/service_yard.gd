@@ -9,6 +9,7 @@ const YardTerminal = preload("res://yard_terminal.gd")
 const CartridgeModel := preload("res://assets/industrial/models/relay_cartridge.glb")
 const PulseCycle = preload("res://pulse_cycle.gd")
 const LocalInventory = preload("res://local_inventory.gd")
+const DistrictAtmosphere = preload("res://district_atmosphere.gd")
 
 signal action_requested(action: String, at: Vector3)
 signal courtyard_conversation(resident: int, at: Vector3, peer: Vector3)
@@ -24,6 +25,7 @@ var gate: StaticBody3D
 var automaton: MeshInstance3D
 var automaton_eye: MeshInstance3D
 var industrial := IndustrialYard.new()
+var atmosphere := DistrictAtmosphere.new()
 var pulse_flash := 0.0
 var vanes: Array[MeshInstance3D] = []
 var hazard_ring: MeshInstance3D
@@ -137,18 +139,6 @@ func _ready() -> void:
     for z in [3.7, 4.5, 5.3, 6.1]:
         for x in [-1.08, 1.08]:
             _box(self, Vector3(x, 0.007, z), Vector3(0.10, 0.014, 0.40), "#b0a078")
-    var light := DirectionalLight3D.new()
-    light.rotation_degrees = Vector3(-58, -35, 0)
-    light.light_energy = 0.94
-    light.light_color = Color("#d5e0dc")
-    add_child(light)
-    var atmosphere := WorldEnvironment.new()
-    atmosphere.environment = Environment.new()
-    atmosphere.environment.background_mode = Environment.BG_COLOR
-    atmosphere.environment.background_color = Color("#566765")
-    atmosphere.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    atmosphere.environment.ambient_light_color = Color("#b2c3bd")
-    atmosphere.environment.ambient_light_energy = 0.53
     add_child(atmosphere)
 
     pawn = Pawn.new()
@@ -497,14 +487,21 @@ func flash_notice(message: String, dialogue := false) -> void:
 func _physics_process(delta: float) -> void:
     if paused:
         return
+    var profile := atmosphere.baseline
     var status_text := base_hud_text
-    if block != null and block.quay != null and block.quay.freight != null:
+    if block != null and block.quay != null:
         var basin = block.quay.freight
-        basin.recover_fall(self)
-        if basin.contains(pawn.position):
-            status_text = "FREIGHT BASIN\nCondition %d / %d\n%s" % [model.own_health, model.max_health, basin.status()]
+        if basin != null:
+            basin.recover_fall(self)
+        if block.quay.contains(pawn.position):
+            profile = DistrictAtmosphere.COASTAL
+            status_text = "EAST QUAY\nCondition %d / %d" % [model.own_health, model.max_health]
+            if basin != null and basin.contains(pawn.position):
+                status_text = "FREIGHT BASIN\nCondition %d / %d\n%s" % [model.own_health, model.max_health, basin.status()]
     if block != null and block.quarter != null and block.quarter.contains(pawn.position):
+        profile = DistrictAtmosphere.COURTYARD
         status_text = "WORKERS' QUARTER\nCondition %d / %d\n%s" % [model.own_health, model.max_health, block.quarter.status()]
+    atmosphere.follow(profile, delta)
     if hud.text != status_text:
         hud.text = status_text
     var action := _interaction()
