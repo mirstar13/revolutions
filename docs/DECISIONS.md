@@ -113,3 +113,9 @@ When a proposed choice conflicts with approved design, preserve approved design 
 ## Journal staging
 
 - Commands and bounded advances stage mutable world state and reuse the committed event, claim, accepted command and history index storage. A failed stage removes the appended suffix and restores the original journal. Successful stages still run full validation. Canonical serialization, the SQLite format and replay ordering are unchanged.
+
+## Velin social profiles
+
+- Social profiles are optional versioned scenario content. Actors see their own beliefs, skill and civic engagement. Public faction platforms appear in all views, and developer inspection can read every profile. Saves retain the exact profile content used for replay. Older campaigns with no profiles use their original affiliation rules and production.
+- At the existing seven-day review, a profiled NPC compares their beliefs to each faction's public positions. Alignment is 100 minus the integer mean absolute distance. A profile's engagement reduces the joining threshold from 70 to as low as 20. Negative alignment permits resignation subject to officeholder eligibility. The NPC submits the strongest eligible intent through the ordinary command gateway. Equal scores favor the lower organization ID. Current player control continues to exclude the character from affiliation scheduling.
+- A configured fabrication bonus pays out as declared production when a sufficiently skilled worker is present. One qualifying worker is sufficient and additional qualifying workers do not stack the bonus. The player can still take the existing paid shift at the workshop stations.

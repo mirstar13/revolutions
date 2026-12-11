@@ -37,6 +37,8 @@ pub struct PersonView {
     pub location: LocationId,
     pub memberships: Vec<OrgId>,
     pub employment: Option<InstitutionId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<ResidentProfile>,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct LocationView {
@@ -54,6 +56,8 @@ pub struct SnapshotView {
     pub actor: Option<PersonId>,
     pub people: Vec<PersonView>,
     pub organizations: Vec<Organization>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub faction_platforms: Vec<FactionPlatform>,
     pub locations: Vec<LocationView>,
     pub institutions: Vec<Institution>,
     pub reports: Vec<ReportView>,
@@ -89,6 +93,7 @@ impl World {
     }
     pub fn snapshot(&self, ctx: ViewContext) -> Result<SnapshotView> {
         let actor = self.authorize(ctx)?;
+        let profiles = self.scenario.social_profiles.as_ref();
         Ok(SnapshotView {
             tick: self.tick,
             actor,
@@ -102,9 +107,15 @@ impl World {
                     location: p.location,
                     memberships: p.memberships.iter().copied().collect(),
                     employment: p.employment,
+                    profile: profiles
+                        .filter(|_| actor.is_none_or(|id| id == p.id))
+                        .and_then(|profiles| profiles.resident(p.id))
+                        .cloned(),
                 })
                 .collect(),
             organizations: self.organizations.values().cloned().collect(),
+            faction_platforms: profiles
+                .map_or_else(Vec::new, |profiles| profiles.platforms.clone()),
             locations: self
                 .locations
                 .values()

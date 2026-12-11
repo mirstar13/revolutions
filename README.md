@@ -45,6 +45,14 @@ cargo run -p sim-cli -- replay --save /tmp/velin-command.db
 
 A transfer uses `{"Transfer":{"recipient":3,"amount":20}}`; Mira and actor 3 are co-located initially. Command IDs must equal the next global accepted-command ID, including autonomous commands; ordinary clients do not choose actor identity. The Godot adapter allocates IDs and binds its controller to actor 1. Rejected, duplicate, unauthorized and invalid commands do not change state, clock, RNG, allocators or history. Errors exit nonzero; accepted receipts identify the corresponding event. `generate` accepts 30–90 days; a campaign is bounded at 10,000 days.
 
+To observe Velin's authored beliefs, faction platforms and fabrication skill in the CLI, run the social profile fixture and inspect as Mira.
+
+```sh
+cargo run --locked -p sim-cli -- run --social-profiles scenarios/velin_social_profiles.toml --seed 42 --days 14 --save /tmp/velin-society.db
+cargo run --locked -p sim-cli -- inspect --save /tmp/velin-society.db --actor 1
+cargo run --locked -p sim-cli -- replay --save /tmp/velin-society.db
+```
+
 ## Play the Velin district
 
 From the repository root, build the native adapter, prepare the project, and launch Godot 4.7.2.
@@ -152,7 +160,7 @@ Tests cover [T01–T17](docs/TESTING.md): actual transitions, same-seed state an
 - `adapters/godot-extension` and `frontends/godot`: character controller, camera modes, yard collisions, native encounters and the civic journal.
 - `scenarios/`: versioned Velin district, service yard, resident roster, workshop shift and clinic companion. Definitions and initial instances are separate from mutable runtime state.
 
-One tick is one day. The versioned SplitMix64 state, command/event allocators, pending shipments, world and history are persisted. Collections and tie-breaks are ordered. Canonical schema-v1 compact JSON plus SHA-256 defines the state digest, independently of SQLite file layout. Replay reconstructs the initial fixture/seed, regenerates autonomous actions and applies recorded external commands in order, then compares the entire state and event stream. See [decisions](docs/DECISIONS.md) for phase order and limits. Cross-platform determinism has not been tested.
+One tick is one day. The versioned SplitMix64 state, command/event allocators, pending shipments, world and history are persisted. Collections and tie-breaks are ordered. Canonical schema-v1 compact JSON plus SHA-256 defines the state digest, independently of SQLite file layout. Replay reconstructs the initial fixture and seed, regenerates autonomous actions and applies recorded external commands in order, then compares the entire state and event stream. Linux and Windows CI check a shared 1,000-day strategic digest. [Decisions](docs/DECISIONS.md) · [Verification](docs/TESTING.md#journal-staging)
 
 The district uses a permissive multi-membership charter with officer eligibility and delegation, public organization membership, separate supply and water inventories, person-owned accounts and fixed daily schedules. The yard and clinic block use original primitive geometry. The district now has 100 persistent people, three organizations, and five institutions. East Quay adds a second service mission and adjoining playable block. The map is still smaller than the provisional M2 area target. East Quay still needs an interactive Windows playtest. Desktop exports and cross-platform physics still need verification.
 

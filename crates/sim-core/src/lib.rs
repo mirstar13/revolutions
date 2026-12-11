@@ -6,6 +6,7 @@ mod district;
 mod model;
 mod neighborhood;
 mod query;
+mod society;
 mod transaction;
 mod validation;
 mod waterfront;
@@ -25,6 +26,9 @@ pub use neighborhood::{
 pub use query::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+pub use society::{
+    FabricationBonus, FactionPlatform, PoliticalPositions, ResidentProfile, SocialProfiles,
+};
 use std::collections::BTreeMap;
 use waterfront::WaterfrontState;
 pub use waterfront::{
@@ -182,6 +186,12 @@ impl World {
         scenario.organizations.sort_by_key(|o| o.id);
         scenario.locations.sort_by_key(|l| l.id);
         scenario.institutions.sort_by_key(|i| i.id);
+        if let Some(profiles) = &mut scenario.social_profiles {
+            profiles.residents.sort_by_key(|profile| profile.person);
+            profiles
+                .platforms
+                .sort_by_key(|platform| platform.organization);
+        }
         let mut world = Self {
             schema: SCHEMA,
             player_character: None,
@@ -695,9 +705,13 @@ impl World {
         }
         // Phase 2: employment is distinct from membership; service consumes real supply.
         let factory = self.scenario.factory;
-        let staffed = self.has_staff(factory);
-        if staffed {
-            let amount = self.scenario.production_per_day;
+        let crew = self.staff(factory);
+        if !crew.is_empty() {
+            let amount = self
+                .scenario
+                .production_per_day
+                .checked_add(self.fabrication_bonus(&crew))
+                .ok_or("production overflow")?;
             let f = self
                 .institutions
                 .get_mut(&factory)
@@ -710,7 +724,7 @@ impl World {
             let loc = f.location;
             self.emit(
                 EventKind::Produced { amount },
-                self.staff(factory),
+                crew,
                 loc,
                 vec![factory],
                 vec![],
@@ -764,20 +778,9 @@ impl World {
                 .map(|p| p.id)
                 .collect();
             for id in people {
-                let index = (self.random() % self.organizations.len() as u64) as usize;
-                let org = self.scenario.organizations[index].id;
-                let command = if self.people[&id].memberships.contains(&org) {
-                    Command::Leave { organization: org }
-                } else {
-                    Command::Join { organization: org }
-                };
-                // A local officeholder must delegate the office before resigning.
-                // Do not propose an ineligible intent; unexpected gateway errors propagate.
-                if matches!(command, Command::Leave { .. })
-                    && !self.can_leave(&self.people[&id], org)
-                {
+                let Some(command) = self.affiliation_intent(id) else {
                     continue;
-                }
+                };
                 self.apply(
                     Envelope {
                         id: self.next_command,

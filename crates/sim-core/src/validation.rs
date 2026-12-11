@@ -120,6 +120,9 @@ impl Scenario {
         } else if self.institutions.iter().any(|i| i.kind.stores_water()) {
             return Err("water inventories require a waterfront".into());
         }
+        if let Some(profiles) = &self.social_profiles {
+            profiles.validate(self)?;
+        }
         checked_sum(
             self.people
                 .iter()

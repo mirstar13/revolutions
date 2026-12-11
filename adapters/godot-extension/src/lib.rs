@@ -2,7 +2,8 @@
 use godot::prelude::*;
 use sim_core::{
     CivicContent, Command, CompanionLayout, DistrictLayout, Envelope, NeighborhoodContent, OrgId,
-    Scenario, ViewContext, WaterfrontContent, WorkshopLayout, World, YardLayout, YardPoint,
+    Scenario, SocialProfiles, ViewContext, WaterfrontContent, WorkshopLayout, World, YardLayout,
+    YardPoint,
 };
 
 struct RevolutionExtension;
@@ -64,6 +65,9 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
             ))?)?
             .with_waterfront(WaterfrontContent::parse(include_str!(
                 "../../../scenarios/east_quay.toml"
+            ))?)?
+            .with_social_profiles(SocialProfiles::parse(include_str!(
+                "../../../scenarios/velin_social_profiles.toml"
             ))?)?
     } else {
         scenario

@@ -197,6 +197,8 @@ pub struct Scenario {
     pub civic: Option<CivicLayout>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waterfront: Option<WaterfrontLayout>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub social_profiles: Option<crate::SocialProfiles>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.

@@ -1,7 +1,7 @@
 use clap::{Args, Parser, Subcommand};
 use sim_core::{
     Controller, Entity, Envelope, InstitutionId, LocationId, OrgId, PersonId, Scenario,
-    ViewContext, World,
+    SocialProfiles, ViewContext, World,
 };
 use std::{path::PathBuf, time::Instant};
 
@@ -91,6 +91,9 @@ struct NewWorld {
     /// Enable East Quay and its water institutions.
     #[arg(long, requires = "civic_plaza")]
     waterfront: Option<PathBuf>,
+    /// Add private character profiles and public faction platforms.
+    #[arg(long)]
+    social_profiles: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -144,6 +147,11 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
     if let Some(path) = &options.waterfront {
         let content = std::fs::read_to_string(path).map_err(|e| format!("read waterfront: {e}"))?;
         scenario = scenario.with_waterfront(sim_core::WaterfrontContent::parse(&content)?)?;
+    }
+    if let Some(path) = &options.social_profiles {
+        let content = std::fs::read_to_string(path)
+            .map_err(|error| format!("read social profiles: {error}"))?;
+        scenario = scenario.with_social_profiles(SocialProfiles::parse(&content)?)?;
     }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;

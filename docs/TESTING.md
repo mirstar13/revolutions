@@ -142,3 +142,11 @@ Linux and Windows CI compare the same 1,000-day seed 42, 100-resident fixture ag
 ## Companion dialogue
 
 The companion smoke presses F at Neri's post, after handing her a parcel and after the shared delivery. It presses F again from her post after reloading the campaign. The Rust test checks range, the post anchor, access while she accompanies another character, and the difference between a delivery partner and a visitor. Reading a reply leaves the campaign state and replay digest unchanged.
+
+## Velin social profiles
+
+The society tests compare affiliation choices at two civic engagement levels with the same beliefs, verify player autonomy and eligible departure, and compare actual production with and without a skilled crew. They exercise actor and developer visibility, reject malformed profile references and bounds, and replay the profiled campaign after reloading. The 1,000-day accepted fixture checks compatibility for scenarios without profiles.
+
+```sh
+cargo test --locked -p sim-core --test society
+```
