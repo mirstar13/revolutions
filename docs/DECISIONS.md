@@ -130,3 +130,8 @@ When a proposed choice conflicts with approved design, preserve approved design 
 
 - An optional inventory layout defines stable item and cabinet IDs, an initial container per item, a use radius and cabinet access. Each item occupies exactly one cabinet slot or one character's carry slot. Cabinet access and item custody are distinct. Actor views omit the contents of inaccessible lockers. The initial inventory supports single-case carrying and cabinets with one or two slots.
 - The Godot adapter supplies local contact through the existing character-bound command path. On load, Rust matches each inventory event to its accepted transfer, reconstructs the custody map and checks equality against the saved placements. Mission parcel, relay and pump custody keep their existing formats. Campaigns without inventory content omit the custody map from their snapshots.
+
+## Quarter residence schedules
+
+- Residences can author rest days on the existing seven-day calendar. The same schedule excludes residents from routine workshop production and places them on their courtyard path. The path is public local activity. Residence assignments are still scoped to the resident and the developer view. Earlier layouts omit the weekly rest days and replay under their original attendance rules.
+- Courtyard walkers count toward the existing street presentation budget. The frontend updates their stable person IDs using the shared pedestrian scene. A controlled character has no duplicate pedestrian representation.

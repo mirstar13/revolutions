@@ -308,3 +308,54 @@ fn shared_tools_enforce_local_custody_and_survive_replay() {
     );
     assert_eq!(restored.replay().unwrap(), restored);
 }
+
+#[test]
+fn quarter_rest_days_move_residents_between_home_and_work() {
+    let mut invalid = quarter();
+    invalid.layout.homes[0].rest_days = vec![7];
+    assert!(scenario().with_quarter(invalid).is_err());
+
+    let mut world = World::new(scenario().with_quarter(quarter()).unwrap(), 42).unwrap();
+    world.bind_local_player().unwrap();
+    let context = ViewContext::Actor(PersonId(1));
+    for (day, at_home, at_work) in [(1, PersonId(2), PersonId(4)), (2, PersonId(4), PersonId(2))] {
+        world.advance(1).unwrap();
+        let produced = world
+            .events()
+            .iter()
+            .find(|event| event.tick == day && matches!(event.kind, EventKind::Produced { .. }))
+            .unwrap();
+        assert!(!produced.participants.contains(&at_home));
+        assert!(produced.participants.contains(&at_work));
+        let observed = world.snapshot(context).unwrap().neighborhood.unwrap();
+        let residents: Vec<_> = observed
+            .street
+            .iter()
+            .filter(|resident| resident.id == at_home)
+            .collect();
+        assert_eq!(residents.len(), 1);
+        assert_eq!(residents[0].activity, Activity::Home);
+        assert_eq!(residents[0].start.z, 4520);
+        assert!(observed.street.len() <= 16);
+    }
+    let at_home = PersonId(4);
+    command(
+        &mut world,
+        PersonId(1),
+        Command::BindPlayer { character: at_home },
+    )
+    .unwrap();
+    let director = world
+        .snapshot(ViewContext::Developer)
+        .unwrap()
+        .neighborhood
+        .unwrap();
+    assert!(
+        director
+            .street
+            .iter()
+            .all(|resident| resident.id != at_home)
+    );
+    let loaded = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    assert_eq!(loaded.replay().unwrap(), world);
+}

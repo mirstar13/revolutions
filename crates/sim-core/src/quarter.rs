@@ -26,6 +26,8 @@ pub enum QuarterResolution {
 pub struct Residence {
     pub resident: PersonId,
     pub at: YardPoint,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rest_days: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -144,6 +146,8 @@ impl QuarterLayout {
         for (index, home) in self.homes.iter().enumerate() {
             if !(-3230..=-2140).contains(&home.at.x)
                 || home.at.z != 4190
+                || home.rest_days.iter().any(|day| *day >= 7)
+                || home.rest_days.iter().collect::<BTreeSet<_>>().len() != home.rest_days.len()
                 || !scenario
                     .people
                     .iter()
@@ -246,6 +250,16 @@ impl QuarterLayout {
 }
 
 impl World {
+    pub(crate) fn scheduled_home(&self, person: PersonId) -> Option<&Residence> {
+        let day = (self.tick % 7) as u8;
+        self.scenario
+            .quarter
+            .as_ref()?
+            .homes
+            .iter()
+            .find(|home| home.resident == person && home.rest_days.contains(&day))
+    }
+
     fn quarter_reserve(&self) -> Result<InstitutionId> {
         self.scenario
             .civic

@@ -39,7 +39,11 @@ func _run() -> void:
     var stored: Array = scene.state.inventory.containers[1].items
     check(scene.state.inventory.carried == null and stored.size() == 1 and int(stored[0].id) == 1, "Tool case stored in the home locker")
     check(first_case.get_parent() == inventory.cabinets[2], "The same rendered case is in the locker")
+    pawn.rotation.y = -PI / 2.0
+    pawn.head.rotation.x = -0.42
     await _capture("stored")
+    pawn.rotation.y = 0
+    pawn.head.rotation.x = 0
     var saved: Dictionary = JSON.parse_string(scene.bridge.save_campaign(path))
     check(saved.ok and scene._receive(scene.bridge.load_campaign(path)), "Stored tool custody survives reload")
     await key(KEY_E)

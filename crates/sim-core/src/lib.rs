@@ -206,6 +206,9 @@ impl World {
         }
         if let Some(quarter) = &mut scenario.quarter {
             quarter.homes.sort_by_key(|home| home.resident);
+            for home in &mut quarter.homes {
+                home.rest_days.sort_unstable();
+            }
         }
         if let Some(inventory) = &mut scenario.inventory {
             inventory.containers.sort_by_key(|container| container.id);
@@ -979,7 +982,7 @@ impl World {
             .values()
             .filter(|p| {
                 p.active
-                    && Self::works_today(p, self.tick)
+                    && self.works_today(p)
                     && !self.is_accompanying(p.id)
                     && p.employment == Some(id)
                     && p.location == self.institutions[&id].location

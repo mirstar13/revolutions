@@ -106,3 +106,7 @@ Registered residents qualify through recorded workshop work. The player votes in
 ### Shared inventory
 
 The quarter's lending cabinet and private lockers use the same inventory commands to move individual cases between storage and a carrier. Both fixtures reuse Sculta-authored locker and case models. Existing mission cargo has its original rules and save format. [Inventory checks](TESTING.md#quarter-inventory)
+
+### Residence schedules
+
+Oren and Ivo have authored rest days. Their workshop participation, inspector activity and courtyard routes follow the same weekly schedule. The courtyard paths reuse the existing street actors within the district's 16-resident presentation budget. [Schedule checks](TESTING.md#quarter-residence-schedules)

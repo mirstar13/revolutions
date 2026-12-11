@@ -7,6 +7,7 @@ const PUBLIC_ACTIVITY := {
     "WorkshopShift": "Workshop shift",
     "Market": "Market walk",
     "Canal": "Canal walk",
+    "Home": "Home courtyard",
 }
 
 var figure := preload("res://assets/district_figure.tscn").instantiate() as Node3D

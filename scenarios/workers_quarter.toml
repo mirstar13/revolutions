@@ -15,10 +15,12 @@ at = { x = -2210, z = 4190 }
 [[layout.homes]]
 resident = 2
 at = { x = -2720, z = 4190 }
+rest_days = [1, 4]
 
 [[layout.homes]]
 resident = 4
 at = { x = -3230, z = 4190 }
+rest_days = [2, 5]
 
 [location]
 id = 6

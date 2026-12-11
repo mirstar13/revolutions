@@ -80,7 +80,19 @@ func _run() -> void:
     check(quarter.lamps.visible, "Funded fixture stays visible after reload")
 
     check(scene._receive(scene.bridge.initialize_district(42)), "Starting another campaign resets the assembly")
-    scene._receive(scene.bridge.advance_days(int(scene.state.quarter.closes_day)))
+    scene._receive(scene.bridge.advance_days(1))
+    var oren: Node3D = scene.yard.block.street_residents.get(2)
+    check(oren != null and quarter.contains(oren.position) and oren.label.text.contains("Home courtyard"), "Oren appears outside his home on his rest day")
+    if not OS.get_environment("REVOLUTION_QUARTER_CAPTURE_PREFIX").is_empty() and DisplayServer.get_name() != "headless":
+        pawn.rotation.y = 0
+        await move_axis(pawn, 2, 47.65)
+        await move_axis(pawn, 0, -27.20)
+        await _capture("rest-day")
+    scene._receive(scene.bridge.advance_days(1))
+    var ivo: Node3D = scene.yard.block.street_residents.get(4)
+    check(ivo != null and quarter.contains(ivo.position) and ivo.label.text.contains("Home courtyard"), "Ivo's rest day projects his own public path")
+    check(oren == null or not quarter.contains(oren.position) or oren.is_queued_for_deletion(), "Oren no longer appears at home on a work day")
+    scene._receive(scene.bridge.advance_days(int(scene.state.quarter.closes_day - scene.state.tick)))
     check(scene.state.quarter.resolution == {"Built": "MeetingShelves"} and quarter.shelves.visible and not quarter.lamps.visible, "The NPC tie-break installs the alternative physical project")
 
     var legacy := OS.get_environment("REVOLUTION_QUARTER_LEGACY_SAVE")

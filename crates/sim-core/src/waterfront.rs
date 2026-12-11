@@ -483,11 +483,7 @@ impl World {
     }
 
     pub(crate) fn waterfront_day(&mut self) -> Result<()> {
-        let Some((state, layout)) = self
-            .waterfront
-            .as_mut()
-            .zip(self.scenario.waterfront.as_ref())
-        else {
+        let Some(layout) = self.scenario.waterfront.as_ref() else {
             return Ok(());
         };
         let pump = &self.institutions[&layout.pump_house];
@@ -496,11 +492,12 @@ impl World {
         let crew = &self.people[&pump.officer];
         let crew_available = crew.active
             && crew.location == site
-            && Self::works_today(crew, self.tick)
+            && self.works_today(crew)
             && self
                 .yard
                 .as_ref()
                 .is_none_or(|yard| yard.health(crew.id) > 0);
+        let state = self.waterfront.as_mut().ok_or("waterfront unavailable")?;
         let crew_started =
             crew_available && state.mode == PumpMode::Offline && self.tick >= layout.crew_day;
         let freight_opened = crew_available

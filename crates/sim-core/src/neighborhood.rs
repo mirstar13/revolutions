@@ -91,18 +91,22 @@ pub struct NeighborhoodView {
 }
 
 impl World {
-    /// An offset determines two rotating off days. The authored core crew works every day.
-    pub(crate) fn works_today(person: &Person, day: u64) -> bool {
-        person
-            .shift_offset
-            .is_none_or(|offset| (day % 7 + u64::from(offset)) % 7 < 5)
+    /// Rotating shifts and authored quarter days off share the attendance rule.
+    pub(crate) fn works_today(&self, person: &Person) -> bool {
+        self.scheduled_home(person.id).is_none()
+            && person
+                .shift_offset
+                .is_none_or(|offset| (self.tick % 7 + u64::from(offset)) % 7 < 5)
     }
 
     pub(crate) fn resident_activity(&self, person: &Person) -> Activity {
         if self.is_accompanying(person.id) {
             return Activity::Accompanying;
         }
-        if Self::works_today(person, self.tick) {
+        if self.scheduled_home(person.id).is_some() {
+            return Activity::Home;
+        }
+        if self.works_today(person) {
             if person.employment == Some(self.scenario.clinic)
                 && person.location == self.institutions[&self.scenario.clinic].location
             {
@@ -128,11 +132,9 @@ impl World {
             return None;
         }
         let mut groups: BTreeMap<Activity, Vec<&Person>> = BTreeMap::new();
-        for person in self
-            .people
-            .values()
-            .filter(|p| p.active && p.id != self.scenario.neutral_actor)
-        {
+        for person in self.people.values().filter(|p| {
+            p.active && p.id != self.scenario.neutral_actor && self.player_character != Some(p.id)
+        }) {
             groups
                 .entry(self.resident_activity(person))
                 .or_default()
@@ -168,6 +170,36 @@ impl World {
                 });
             }
         }
+        let home_walkers: Vec<_> = groups
+            .get(&Activity::Home)
+            .into_iter()
+            .flatten()
+            .filter_map(|person| {
+                let home = self.scheduled_home(person.id)?;
+                Some(StreetResident {
+                    id: person.id,
+                    name: person.name.clone(),
+                    activity: Activity::Home,
+                    start: YardPoint {
+                        x: home.at.x,
+                        z: home.at.z + 330,
+                    },
+                    end: YardPoint {
+                        x: home.at.x,
+                        z: home.at.z + 470,
+                    },
+                    slot: 0,
+                    slots: 1,
+                })
+            })
+            .collect();
+        let street_limit: usize = layout
+            .paths
+            .iter()
+            .map(|path| usize::from(path.slots))
+            .sum();
+        street.truncate(street_limit.saturating_sub(home_walkers.len()));
+        street.extend(home_walkers);
         Some(NeighborhoodView {
             routines: groups
                 .into_iter()

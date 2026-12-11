@@ -182,3 +182,12 @@ bash tools/test-godot.sh inventory_smoke
 ```
 
 Set `REVOLUTION_INVENTORY_SMOKE_SAVE` to retain the returned inventory for CLI replay. With `REVOLUTION_INVENTORY_LEGACY_SAVE` pointing to an earlier quarter save, the smoke checks that the original quarter loads without the new cabinets.
+
+## Quarter residence schedules
+
+The quarter Rust test checks that Oren and Ivo appear on their respective courtyard paths on days 1 and 2 and that the same residents are absent from actual workshop production on those days. It also checks the 16-pedestrian cap, player reassignment and replay. The Godot quarter smoke checks the rendered resident identity and route on both days.
+
+```sh
+cargo test --locked -p sim-core --test quarter quarter_rest_days_move_residents_between_home_and_work
+bash tools/test-godot.sh quarter_smoke
+```
