@@ -1,5 +1,7 @@
 extends SceneTree
 
+const PulseCycle = preload("res://pulse_cycle.gd")
+
 var failed := false
 
 func check(condition: bool, message: String) -> void:
@@ -46,6 +48,13 @@ func collect_cartridge(scene: Node3D) -> void:
     await key(KEY_E)
     check(scene.state.yard.cartridge == "Carried" and scene.yard.held_cartridge.visible, "Pickup moves the cartridge from rack to pawn")
     await walk(&"yard_right", 56)
+
+func wait_for_phase(cycle: PulseCycle, phase: int) -> void:
+    for frame in range(360):
+        if cycle.phase == phase:
+            return
+        await physics_frame
+    check(false, "Pulse cycle did not reach phase %d" % phase)
 
 func _run() -> void:
     var fixture := load("res://main.tscn") as PackedScene
@@ -131,13 +140,34 @@ func _run() -> void:
     check(scene.state.yard.integrity == 3 and scene.yard.notice_text.contains("missed"), "An out-of-range pulse leaves the encounter available")
     await walk(&"yard_forward", 39)
     check(scene.yard.pawn.position.z < 4.1, "First-person movement moves the grounded pawn")
-    # Walk into the telegraphed ring and stay for a real physics-driven injury.
-    await frames(180)
-    check(scene.state.yard.own_health == 2, "A grounded contact records injury in Rust")
-    for remaining in [2, 1, 0]:
+    var cycle: PulseCycle = scene.yard.pulse_cycle
+    await wait_for_phase(cycle, PulseCycle.Phase.WARNING)
+    check(scene.yard.hazard_ring.visible, "Warning shows the full wave reach")
+    await capture("charging")
+    while cycle.phase == PulseCycle.Phase.WARNING and cycle.progress() < 0.80:
+        await physics_frame
+    Input.action_press(&"yard_jump")
+    await frames(3)
+    Input.action_release(&"yard_jump")
+    await wait_for_phase(cycle, PulseCycle.Phase.DISCHARGE)
+    check(scene.yard.discharge_ring.visible and not scene.yard.hazard_ring.visible, "Discharge displays the expanding wave")
+    await wait_for_phase(cycle, PulseCycle.Phase.RECOVERY)
+    check(scene.state.yard.own_health == 3, "Jumping over the wave avoids injury")
+
+    await wait_for_phase(cycle, PulseCycle.Phase.WARNING)
+    await wait_for_phase(cycle, PulseCycle.Phase.DISCHARGE)
+    await wait_for_phase(cycle, PulseCycle.Phase.RECOVERY)
+    check(scene.state.yard.own_health == 2, "A grounded crossing records exactly one injury in Rust")
+
+    await wait_for_phase(cycle, PulseCycle.Phase.WARNING)
+    await pulse()
+    check(cycle.phase == PulseCycle.Phase.INTERRUPTED and not scene.yard.hazard_ring.visible, "An accepted pulse cancels the warning phase")
+    check(scene.state.yard.integrity == 2 and scene.yard.pulse_flash > 0.0, "Interrupt still counts as a validated hit")
+    await frames(41)
+    check(scene.state.yard.own_health == 2, "An interrupted charge does not fire")
+    for remaining in [1, 0]:
         await pulse()
         check(scene.state.yard.integrity == remaining, "Click sends one in-range pulse to Rust")
-        check(scene.yard.pulse_flash > 0.0, "Accepted pulse gives visual feedback")
         await frames(41)
     check(scene.state.yard.route == "Pulse" and not scene.yard.automaton.visible, "Action route stops and hides the automaton")
     await walk(&"yard_forward", 85)

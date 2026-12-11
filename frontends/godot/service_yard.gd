@@ -7,8 +7,7 @@ const CompanionActor = preload("res://companion_actor.gd")
 const IndustrialYard = preload("res://industrial_yard.gd")
 const YardTerminal = preload("res://yard_terminal.gd")
 const CartridgeModel := preload("res://assets/industrial/models/relay_cartridge.glb")
-const CYCLE := 3.1
-const WARNING := 0.85
+const PulseCycle = preload("res://pulse_cycle.gd")
 
 signal action_requested(action: String, at: Vector3)
 
@@ -25,13 +24,14 @@ var industrial := IndustrialYard.new()
 var pulse_flash := 0.0
 var vanes: Array[MeshInstance3D] = []
 var hazard_ring: MeshInstance3D
+var discharge_ring: MeshInstance3D
 var relay: MeshInstance3D
 var hud: Label
 var base_hud_text := ""
 var prompt: Label
 var reticle: Label
 var note: Label
-var encounter_clock := CYCLE
+var pulse_cycle: PulseCycle
 var console_focused := false
 var focused_action := ""
 var terminals: Dictionary = {}
@@ -122,20 +122,10 @@ func _ready() -> void:
         var vane := _box(automaton, Vector3(side * 0.53, 0.22, 0), Vector3(0.52, 0.11, 0.48), "#9aac9e")
         vanes.append(vane)
     _box(automaton, Vector3(0, -0.61, 0), Vector3(1.05, 0.21, 0.95), "#494e4a")
-    hazard_ring = MeshInstance3D.new()
-    var disk := CylinderMesh.new()
-    disk.top_radius = model.hazard_cm * 0.01
-    disk.bottom_radius = disk.top_radius
-    disk.height = 0.018
-    hazard_ring.mesh = disk
-    hazard_ring.position = _position("automaton") + Vector3.UP * 0.014
-    var hazard_material := StandardMaterial3D.new()
-    hazard_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    hazard_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    hazard_material.albedo_color = Color(1.0, 0.37, 0.20, 0.35)
-    hazard_ring.material_override = hazard_material
-    add_child(hazard_ring)
-    hazard_ring.hide()
+    pulse_cycle = PulseCycle.new(model.hazard_cm * 0.01)
+    hazard_ring = _pulse_ring(0.94, Color(1.0, 0.65, 0.31, 0.83))
+    hazard_ring.scale = Vector3(pulse_cycle.reach, 0.10, pulse_cycle.reach)
+    discharge_ring = _pulse_ring(0.90, Color(1.0, 0.43, 0.20, 0.93))
 
     # Low trim marks the two side lanes without blocking either route.
     for x in [-6.9, 6.9]:
@@ -241,6 +231,25 @@ func _update_terminals() -> void:
     }.get(model.get("cartridge"), "RELAY OFFLINE")
     relay_terminal.configure(status_text, "Install cartridge", model.get("cartridge") == "Carried")
 
+func _pulse_ring(inner_radius: float, color: Color) -> MeshInstance3D:
+    var ring := MeshInstance3D.new()
+    var mesh := TorusMesh.new()
+    mesh.inner_radius = inner_radius
+    mesh.outer_radius = 1.0
+    mesh.rings = 32
+    mesh.ring_segments = 6
+    ring.mesh = mesh
+    ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    ring.position = targets.PulseAutomaton + Vector3.UP * 0.028
+    var material := StandardMaterial3D.new()
+    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.albedo_color = color
+    ring.material_override = material
+    add_child(ring)
+    ring.hide()
+    return ring
+
 func _build_hud() -> void:
     var canvas := CanvasLayer.new()
     canvas.layer = 1
@@ -307,6 +316,7 @@ func update_model(snapshot: Dictionary) -> void:
     industrial.set_service(model.relay_restored)
     if offline:
         hazard_ring.hide()
+        discharge_ring.hide()
         sound.stop()
     pawn.movement_enabled = not paused and not console_focused and model.own_health > 0
     var objective := "Stop the automaton or use the side console."
@@ -346,7 +356,10 @@ func reset_position() -> void:
     pawn.reset_at(_position("entrance"))
     if companion != null:
         companion.reset_at_checkpoint()
-    encounter_clock = CYCLE
+    pulse_cycle = PulseCycle.new(model.hazard_cm * 0.01)
+    hazard_ring.hide()
+    discharge_ring.hide()
+    sound.stop()
     pulse_cooldown = 0.0
     pulse_flash = 0.0
     pending_action = ""
@@ -486,6 +499,15 @@ func _physics_process(delta: float) -> void:
         "RestoreRelay": "E  Inspect relay controls" if rack.visible else "E  Restore relay",
         "UseAid": "E  Use first aid",
     }.get(action, "Click  Pulse automaton" if can_pulse else "")
+    if action.is_empty() and not console_focused and model.route == null and _near(targets.PulseAutomaton, pulse_cycle.reach + 1.5):
+        match pulse_cycle.phase:
+            PulseCycle.Phase.WARNING:
+                hint = "Charging · jump over the wave or step outside the ring"
+                if can_pulse:
+                    hint += "\nClick  Interrupt charge"
+            PulseCycle.Phase.RECOVERY:
+                if can_pulse:
+                    hint = "Cooling · Click  Pulse automaton"
     var can_cancel: bool = model.own_health > 0 and block != null and block.workshop != null and block.workshop.can_cancel(self)
     if can_cancel:
         hint = hint + "  ·  G  Cancel shift" if not hint.is_empty() else "G  Cancel shift"
@@ -550,38 +572,57 @@ func _physics_process(delta: float) -> void:
         action_requested.emit("PulseAutomaton", pawn.global_position)
         if model.integrity < integrity_before:
             pulse_flash = 0.20
+            if model.route == null and pulse_cycle.interrupt():
+                sound.stop()
+                flash_notice("Charge interrupted")
+                notice_time = 0.70
     elif pending_action == "pulse" and model.route == null and model.own_health > 0 and pulse_cooldown <= 0.0:
         flash_notice("Pulse missed · face the automaton and move closer")
         notice_time = 0.75
     pending_action = ""
     pulse_cooldown = maxf(0.0, pulse_cooldown - delta)
+    _step_encounter(delta)
+
+func _step_encounter(delta: float) -> void:
     if model.route != null or model.own_health == 0:
         hazard_ring.hide()
+        discharge_ring.hide()
         return
-    encounter_clock -= delta
-    if encounter_clock <= WARNING and not hazard_ring.visible:
-        sound.stream = CHARGE
-        if AudioServer.get_driver_name() != "Dummy":
-            sound.play()
-    hazard_ring.visible = encounter_clock <= WARNING
-    var charge := clampf(1.0 - encounter_clock / WARNING, 0.0, 1.0)
-    var recovery := maxf(0.0, (encounter_clock - CYCLE + 0.45) / 0.45)
-    automaton.rotation.y += delta * (0.65 + charge * 4.0)
+    var before := pulse_cycle.phase
+    var center: Vector3 = targets.PulseAutomaton
+    var offset := pawn.position - center
+    var distance := Vector2(roundf(offset.x * 100.0), roundf(offset.z * 100.0)).length() * 0.01
+    var took_hit := pulse_cycle.advance(delta, distance, pawn.is_on_floor())
+    var phase := pulse_cycle.phase
+    var progress := pulse_cycle.progress()
+    if phase != before:
+        if phase == PulseCycle.Phase.WARNING:
+            _play_encounter_sound(CHARGE)
+        elif phase == PulseCycle.Phase.DISCHARGE:
+            _play_encounter_sound(DISCHARGE)
+    hazard_ring.visible = phase == PulseCycle.Phase.WARNING
+    discharge_ring.visible = phase == PulseCycle.Phase.DISCHARGE
+    if discharge_ring.visible:
+        var radius := maxf(progress * pulse_cycle.reach, 0.03)
+        discharge_ring.scale = Vector3(radius, 0.12, radius)
+    var charge := progress if hazard_ring.visible else 0.0
+    var cooling := phase in [PulseCycle.Phase.RECOVERY, PulseCycle.Phase.INTERRUPTED]
+    automaton.rotation.y += delta * (0.25 if cooling else 0.65 + charge * 4.0)
     for index in vanes.size():
-        vanes[index].rotation.z = (-1.0 if index == 0 else 1.0) * (0.15 + charge * 1.0)
+        vanes[index].rotation.z = (-1.0 if index == 0 else 1.0) * (0.15 + charge)
     var eye_color := Color("#ffc087").lerp(Color("#ff684b"), charge)
-    if recovery > 0.0:
+    if cooling:
         eye_color = Color("#6d99a0")
     if pulse_flash > 0.0:
         eye_color = Color("#e6feff")
         pulse_flash = maxf(0.0, pulse_flash - delta)
     automaton_eye.material_override.albedo_color = eye_color
     automaton_eye.material_override.emission = eye_color * 0.8
-    automaton.scale.y = 1.0 + charge * 0.32 - recovery * 0.24
-    if encounter_clock <= 0.0:
-        sound.stream = DISCHARGE
-        if AudioServer.get_driver_name() != "Dummy":
-            sound.play()
-        encounter_clock = CYCLE
-        if _near(_position("automaton"), model.hazard_cm * 0.01) and pawn.is_on_floor():
-            action_requested.emit("HazardContact", pawn.global_position)
+    automaton.scale.y = 1.0 + charge * 0.32 - (0.23 * (1.0 - progress) if cooling else 0.0)
+    if took_hit:
+        action_requested.emit("HazardContact", pawn.global_position)
+
+func _play_encounter_sound(stream: AudioStream) -> void:
+    if AudioServer.get_driver_name() != "Dummy":
+        sound.stream = stream
+        sound.play()

@@ -1,0 +1,22 @@
+# Velin relay bay work light housing. The engine provides the luminous tube.
+units("mm")
+
+body = box(1540, 280, 116, z0=-54)
+  | bevel(vertical, 34)
+  | mat("Slate enamel", color=(0.24, 0.31, 0.32), metallic=0.25, roughness=0.74)
+
+mount_left = box(194, 172, 65, z0=42)
+  | move(-577, 0, 0)
+  | mat("Mounting steel", color=(0.36, 0.40, 0.38), metallic=0.35, roughness=0.76)
+mount_right = box(194, 172, 65, z0=42)
+  | move(577, 0, 0)
+  | mat("Mounting steel", color=(0.36, 0.40, 0.38), metallic=0.35, roughness=0.76)
+
+guard_front = box(1400, 29, 66, z0=-94)
+  | bevel(vertical, 8)
+  | move(0, -117, 0)
+  | mat("Tube guard", color=(0.48, 0.45, 0.34), metallic=0.2, roughness=0.79)
+guard_back = box(1400, 29, 66, z0=-94)
+  | bevel(vertical, 8)
+  | move(0, 117, 0)
+  | mat("Tube guard", color=(0.48, 0.45, 0.34), metallic=0.2, roughness=0.79)

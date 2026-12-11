@@ -4,6 +4,7 @@ extends Node3D
 const CONCRETE := preload("res://assets/industrial/concrete.png")
 const TREAD := preload("res://assets/industrial/tread.png")
 const HUM := preload("res://assets/industrial/relay_hum.wav")
+const WORKLIGHT := preload("res://assets/industrial/models/relay_worklight.glb")
 
 var relay_status: Label3D
 var relay_lights: Array[OmniLight3D] = []
@@ -42,7 +43,9 @@ func build(yard: Node3D, gate_pos: Vector3, relay_pos: Vector3) -> void:
     _panel(yard, Vector3(0, 3.91, -5.12), Vector3(20.3, 0.20, 5.2), concrete)
     for z in [-3.35, -5.15, -7.10]:
         _panel(yard, Vector3(0.0, 3.71, z), Vector3(20.3, 0.22, 0.22), steel)
-        yard._box(self, Vector3(0.0, 3.55, z), Vector3(1.6, 0.13, 0.24), "#354046")
+        var housing := WORKLIGHT.instantiate() as Node3D
+        housing.position = Vector3(0.0, 3.59, z)
+        add_child(housing)
         var strip: MeshInstance3D = yard._box(self, Vector3(0.0, 3.48, z), Vector3(1.32, 0.06, 0.14), "#e8b97c")
         status_strips.append(strip)
         var lamp := OmniLight3D.new()

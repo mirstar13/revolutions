@@ -104,3 +104,8 @@ When a proposed choice conflicts with approved design, preserve approved design 
 - The relay cartridge is a single object with an authored rack contact. Fresh yard layouts require its holder to confirm installation at the relay. The accepted action releases workshop supplies through the established service rules. Layouts without a rack retain the direct relay interaction and replay with their original canonical data.
 - The side console and relay reuse a focus camera and two terminal pages. Navigation and cancellation are local presentation actions. Rust validates pickup, return and installation and reconstructs custody from recorded yard interactions.
 - The civic sign uses the explicit controller identity when the native snapshot supplies it. With an earlier adapter it uses the public controller name already carried by that snapshot.
+
+## M2.6 Service Yard encounter phases
+
+- Godot owns the pulse timing, animated rings, and crossing sample. The wave can pass a jumping pawn without injury. A validated pulse during the warning interrupts the charge. A grounded wave contact goes through the existing Rust injury command. Saves retain the outcomes and reload at the entrance with fresh timing.
+- The relay work light uses a Sculta housing and a Godot luminous strip. The same housing appears in three positions. Light color and ambience continue to follow the saved relay state.

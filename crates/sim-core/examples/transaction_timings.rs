@@ -17,7 +17,12 @@ fn main() -> Result<()> {
                 "../../../scenarios/velin_residents.toml"
             ))?)?;
         }
-        for days in [1, 60] {
+        let histories: &[u64] = if neighborhood {
+            &[1, 60, 365, 1000]
+        } else {
+            &[1, 60]
+        };
+        for &days in histories {
             let mut initial = World::new(scenario.clone(), 42)?;
             initial.advance(days)?;
             for op in ["accept", "reject", "day"] {
