@@ -73,8 +73,10 @@ The east end of the quay has a traversable freight basin. Marked gantry jumps an
 
 The first increment records local player control and protects that character’s political decisions while NPCs keep their autonomous affiliations. Windows and Linux CI run all seven Godot suites. The proposed reference location, faction presentation, and gameplay acceptance checks are in [the M2.6 assignment](M2_6_CODEX_PROMPT.md).
 
-The Service Yard now has a textured relay bay, modular industrial fixtures, new automaton feedback and distinct service states. Faction styles are authored in scenario data and appear on the yard board and plaza registries. The next increment in the M2.6 assignment covers the reusable encounter, physical object custody and terminal interactions.
+The Service Yard now has a textured relay bay, modular industrial fixtures, new automaton feedback and distinct service states. Faction styles are authored in scenario data and appear on the yard board and plaza registries.
 
 Both Service Yard routes now converge on a physical cartridge pickup and installation. The side console and relay controls share actionable and read-only terminal pages. Rust records cartridge custody so the relay can verify the installer and preserve the object on reload. Existing Service Yard saves keep their original interaction at the relay.
 
-The Service Yard reference slice now covers a timed warning, an expanding fictional pulse wave, interruption, recovery, and a noncombat shutdown. Both routes converge at the relay and connect to the workshop and clinic. The relay bay instances Sculta-authored work lights alongside the reusable cartridge. This is the M2.6 playtest baseline within the current Velin map. The larger M2 area target and interactive Windows playtest of the new timing remain open.
+The Service Yard reference slice covers a timed warning, an expanding fictional pulse wave, interruption, recovery, and a noncombat shutdown. Both routes converge at the relay and connect to the workshop and clinic. The relay bay instances Sculta-authored work lights alongside the reusable cartridge.
+
+The project owner accepted the M2.6 Service Yard playtest at `805a908`. The larger M2 area target remains open. [Acceptance and verification](TESTING.md#m26-playable-service-yard-reference)

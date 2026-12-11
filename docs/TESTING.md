@@ -107,6 +107,8 @@ For a Windows playtest, launch with `-- --yard-only` and use either encounter ro
 
 ## M2.6 playable Service Yard reference
 
+The project owner accepted the Service Yard playtest at `805a908` on December 11, 2026. All seven Godot smoke suites and the yard and quay save replays passed in Linux and Windows CI. Rendered Linux checks covered both encounter routes at 1280×800 and 800×600, with the warning and relay state visible with audio muted. [Foundation workflow](https://github.com/mirstar13/revolutions/actions/runs/48746087215)
+
 The yard smoke drives both routes, checks the warning ring and expanding wave, jumps across one discharge, takes one grounded hit on the next, and interrupts a later charge with a validated pulse. It then completes the relay with a cartridge and checks the resulting save. The Godot tests run on Linux and Windows CI. For a rendered check, the existing capture option also saves the charging phase.
 
 For a short interactive Windows playtest, use Godot 4.7.2 and launch the fresh district. In the yard, switch views with V, enter the amber ring and jump just before the wave reaches you. Click during a later charge from close range to interrupt it. Complete the relay, then carry clinic supplies through the normal delivery route. Start a fresh run for the side console route and compare the relay state and return trip. Repeat the warning with audio muted and check that the ring and prompt still communicate the charge.
