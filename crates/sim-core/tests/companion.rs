@@ -157,6 +157,70 @@ fn delegated_parcel_keeps_one_holder_and_is_delivered_once_after_reload() {
 }
 
 #[test]
+fn companion_dialogue_requires_contact_and_uses_shared_history_without_writing() {
+    let mut world = start();
+    let listener = PersonId(1);
+    let initial = view(&world);
+    let post = initial.companion.unwrap().layout.post;
+    let intake = initial.district.unwrap().layout.intake;
+    let console = initial.yard.unwrap().layout.console;
+    let before = world.clone();
+    assert!(world.companion_dialogue(listener, console, post).is_err());
+    assert!(
+        world
+            .companion_dialogue(listener, console, console)
+            .is_err()
+    );
+    let greeting = world.companion_dialogue(listener, post, post).unwrap();
+    assert_eq!(greeting.speaker, "Neri Vale");
+    assert!(greeting.text.contains("limited service"));
+    assert_eq!(world, before);
+
+    order(&mut world, 1, CompanionAction::Invite, post, post).unwrap();
+    assert!(world.companion_dialogue(PersonId(3), post, post).is_err());
+    assert!(
+        world
+            .companion_dialogue(listener, console, console)
+            .unwrap()
+            .text
+            .contains("active")
+    );
+    let bay = collect(&mut world);
+    assert!(
+        world
+            .companion_dialogue(listener, console, console)
+            .unwrap()
+            .text
+            .contains("clear")
+    );
+    order(&mut world, 1, CompanionAction::HandParcel, bay, bay).unwrap();
+    assert!(
+        world
+            .companion_dialogue(listener, bay, bay)
+            .unwrap()
+            .text
+            .contains("got the parcel")
+    );
+    order(
+        &mut world,
+        1,
+        CompanionAction::DeliverTogether,
+        intake,
+        intake,
+    )
+    .unwrap();
+    order(&mut world, 1, CompanionAction::Dismiss, intake, intake).unwrap();
+
+    let saved = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    let partner = saved.companion_dialogue(listener, post, post).unwrap();
+    let visitor = saved.companion_dialogue(PersonId(3), post, post).unwrap();
+    assert!(partner.text.contains("together"));
+    assert_eq!(visitor.text, "The clinic intake is open. The sign is lit.");
+    assert_eq!(saved, world);
+    assert_eq!(saved.replay().unwrap(), saved);
+}
+
+#[test]
 fn delegated_parcel_can_be_reclaimed_before_dismissal() {
     use CompanionAction::*;
     let mut world = start();

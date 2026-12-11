@@ -379,13 +379,6 @@ func close_console() -> void:
         _update_terminals()
     pawn.movement_enabled = not paused and model.own_health > 0
 
-func resident_reply() -> String:
-    if companion != null and companion.position.distance_to(targets.ConsoleShutdown) < 3.0:
-        return "Neri: The interlock light is clear." if model.route != null else "Neri: The interlock still shows active."
-    if district_model.service_ready:
-        return "Neri: The clinic intake is open. The sign is lit."
-    return "Neri: The intake sign says limited service. We need supplies."
-
 func _near(target: Vector3, radius: float) -> bool:
     var p := pawn.global_position
     return Vector2(p.x, p.z).distance_to(Vector2(target.x, target.z)) <= radius
@@ -556,7 +549,7 @@ func _physics_process(delta: float) -> void:
         terminals[focused_action].focus()
         _update_terminals()
     elif pending_action == "talk" and near_partner:
-        flash_notice(resident_reply())
+        action_requested.emit("TalkToCompanion", pawn.global_position)
     elif pending_action == "interact" and action != "":
         action_requested.emit(action, pawn.global_position)
     elif pending_action == "cancel_work" and can_cancel:

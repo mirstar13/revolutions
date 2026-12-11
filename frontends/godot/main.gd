@@ -250,6 +250,11 @@ func _load() -> void:
 func _yard_action(action: String, at: Vector3) -> void:
     var x_cm := roundi(at.x * 100)
     var z_cm := roundi(at.z * 100)
+    if action == "TalkToCompanion":
+        var peer: Vector3 = yard.companion.position
+        var answer: Dictionary = JSON.parse_string(bridge.companion_dialogue(x_cm, z_cm, roundi(peer.x * 100), roundi(peer.z * 100)))
+        yard.flash_notice("%s: %s" % [answer.value.speaker, answer.value.text] if answer.ok else str(answer.error))
+        return
     if action in ["TakeSpare", "ReturnSpare", "InstallSpare", "SetSignalA", "SetSignalB", "StartStandby", "SetFreightReleaseA", "SetFreightReleaseB", "OpenFreight"]:
         if _receive(bridge.quay_action(action, x_cm, z_cm)):
             if action == "OpenFreight":

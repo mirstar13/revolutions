@@ -25,6 +25,19 @@ fn view(world: &World) -> NeighborhoodView {
 }
 
 #[test]
+fn accepted_velin_fixture_keeps_its_1000_day_digest() {
+    let mut world = World::new(scenario().with_neighborhood(content()).unwrap(), 42).unwrap();
+    world.advance(1_000).unwrap();
+    assert_eq!(world.events().len(), 16_612);
+    // Recorded by the accepted fixture at db2fd0f before changing journal staging.
+    assert_eq!(
+        world.digest().unwrap(),
+        "38cf9fd1daf4bb556068af526804d8c455d4113357971049c776060d02602b9c"
+    );
+    assert_eq!(world.replay().unwrap(), world);
+}
+
+#[test]
 fn roster_and_visible_subset_remain_distinct_through_simulation_and_reload() {
     let mut world = World::new(scenario().with_neighborhood(content()).unwrap(), 42).unwrap();
     let ids = world.people().keys().copied().collect::<BTreeSet<_>>();

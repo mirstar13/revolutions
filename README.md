@@ -75,7 +75,7 @@ godot --path frontends/godot
 | E | Use a nearby station, open the gate, or return to the entrance after a knockdown |
 | Enter / Escape at a yard terminal | Confirm the selected action / leave the terminal |
 | Up / Down at a yard terminal | Switch between the action and status pages |
-| F near Neri | Talk about the local service status |
+| F near Neri | Talk about local services, the parcel or a shared delivery |
 | Left click | Pulse the automaton while facing it at close range |
 | G at the workshop desk | Cancel your current shift |
 | C near Neri | Ask her to wait or follow |

@@ -88,6 +88,12 @@ pub struct CompanionView {
     pub intake_cm: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DialogueLine {
+    pub speaker: String,
+    pub text: &'static str,
+}
+
 fn inside_district(point: YardPoint, scenario: &Scenario) -> bool {
     if let Some(quay) = &scenario.waterfront
         && (crate::waterfront::inside_quay(point)
@@ -199,13 +205,13 @@ impl World {
         })
     }
 
-    pub(crate) fn apply_companion(
-        &mut self,
+    fn companion_contact(
+        &self,
         actor: &Person,
-        action: CompanionAction,
         at: YardPoint,
         peer: YardPoint,
-    ) -> Result<LocalOutcome> {
+        reach: i64,
+    ) -> Result<(&CompanionLayout, &CompanionState)> {
         let layout = self
             .scenario
             .companion
@@ -218,23 +224,15 @@ impl World {
         let state = self.companion.as_ref().ok_or("companion unavailable")?;
         let yard_layout = self.scenario.yard.as_ref().ok_or("yard unavailable")?;
         let yard = self.yard.as_ref().ok_or("yard unavailable")?;
-        let lead = state.leader == Some(actor.id);
-        let resident = companion.id;
-        if actor.id == resident
+        if actor.id == companion.id
+            || !actor.active
             || !companion.active
             || actor.location != companion.location
             || yard.health(actor.id) == 0
-            || yard.health(resident) == 0
+            || yard.health(companion.id) == 0
             || !inside_district(at, &self.scenario)
             || !inside_district(peer, &self.scenario)
-            || !at.near(
-                peer,
-                if action == CompanionAction::DeliverTogether {
-                    INTAKE_REACH
-                } else {
-                    REACH
-                },
-            )
+            || !at.near(peer, reach)
             || !yard.gate_open() && (at.z < yard_layout.gate.z || peer.z < yard_layout.gate.z)
         {
             return Err("meet the companion nearby before interacting".into());
@@ -247,6 +245,80 @@ impl World {
         if expected.is_some_and(|point| !peer.near(point, 30)) {
             return Err("companion is at their post or waiting point".into());
         }
+        Ok((layout, state))
+    }
+
+    /// Local, read-only conversation based on observable signs and shared experience.
+    pub fn companion_dialogue(
+        &self,
+        listener: PersonId,
+        at: YardPoint,
+        peer: YardPoint,
+    ) -> Result<DialogueLine> {
+        let actor = self.people.get(&listener).ok_or("listener unavailable")?;
+        let (layout, state) = self.companion_contact(actor, at, peer, REACH)?;
+        if state.leader.is_some_and(|leader| leader != listener) {
+            return Err("companion is accompanying someone else".into());
+        }
+        let resident = layout.resident;
+        let yard_layout = self.scenario.yard.as_ref().ok_or("yard unavailable")?;
+        let text = if self
+            .district
+            .as_ref()
+            .is_some_and(|district| district.delegated_holder() == Some(resident))
+        {
+            "I've got the parcel. Let's bring it to the clinic intake."
+        } else if peer.near(yard_layout.console, 300) {
+            let yard = self.yard.as_ref().ok_or("yard unavailable")?;
+            if yard.view(yard_layout, Some(resident)).route.is_some() {
+                "The interlock light is clear."
+            } else {
+                "The interlock still shows active."
+            }
+        } else if self
+            .district_view(Some(listener))
+            .is_some_and(|view| view.service_ready)
+        {
+            let shared_delivery = self
+                .history
+                .get(&Entity::Person(resident))
+                .iter()
+                .rev()
+                .any(|id| {
+                    let event = &self.events[id.0 as usize - 1];
+                    matches!(event.kind, EventKind::ParcelDelivered { .. })
+                        && event.participants.contains(&listener)
+                        && event.audience.allows(listener)
+                });
+            if shared_delivery {
+                "The intake is open. We brought those supplies in together."
+            } else {
+                "The clinic intake is open. The sign is lit."
+            }
+        } else {
+            "The intake sign says limited service. We need supplies."
+        };
+        Ok(DialogueLine {
+            speaker: self.people[&resident].name.clone(),
+            text,
+        })
+    }
+
+    pub(crate) fn apply_companion(
+        &mut self,
+        actor: &Person,
+        action: CompanionAction,
+        at: YardPoint,
+        peer: YardPoint,
+    ) -> Result<LocalOutcome> {
+        let reach = if action == CompanionAction::DeliverTogether {
+            INTAKE_REACH
+        } else {
+            REACH
+        };
+        let (layout, state) = self.companion_contact(actor, at, peer, reach)?;
+        let resident = layout.resident;
+        let lead = state.leader == Some(actor.id);
         let clinic = self.scenario.clinic;
         let carrying = self
             .district

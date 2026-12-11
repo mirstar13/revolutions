@@ -19,6 +19,9 @@ jobs:
       - run: rustup toolchain install 1.100.1 --profile minimal --component clippy
       - run: cargo clippy --locked -p godot-extension --all-targets -- -D warnings
       - run: cargo build --locked -p godot-extension
+      - name: Verify the shared strategic replay digest on Windows
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p sim-core --test neighborhood accepted_velin_fixture_keeps_its_1000_day_digest
       - name: Install pinned Godot for the native runtime check
         if: runner.os == 'Linux'
         run: |

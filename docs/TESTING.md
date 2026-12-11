@@ -136,3 +136,9 @@ After reusing journal storage during staging, the same AMD EPYC 9V74 fixture pro
 |---:|---:|---:|---:|---:|
 | 365 | 6,081 | 1.24 ms | 0.013 ms | 1.28 ms |
 | 1,000 | 16,612 | 3.20 ms | 0.016 ms | 3.41 ms |
+
+Linux and Windows CI compare the same 1,000-day seed 42, 100-resident fixture against the digest captured at `db2fd0f`. The fixture also compares every event during replay. This checks strategic determinism for the recorded fixture. The engine saves still have separate native replay checks on each platform.
+
+## Companion dialogue
+
+The companion smoke presses F at Neri's post, after handing her a parcel and after the shared delivery. It presses F again from her post after reloading the campaign. The Rust test checks range, the post anchor, access while she accompanies another character, and the difference between a delivery partner and a visitor. Reading a reply leaves the campaign state and replay digest unchanged.

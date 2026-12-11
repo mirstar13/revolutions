@@ -13,7 +13,9 @@ mod workshop;
 mod yard;
 pub use civic::{AffiliationDesk, CivicAction, CivicContent, CivicLayout, CivicStatus, CivicView};
 use companion::CompanionState;
-pub use companion::{CompanionAction, CompanionLayout, CompanionOrder, CompanionView};
+pub use companion::{
+    CompanionAction, CompanionLayout, CompanionOrder, CompanionView, DialogueLine,
+};
 use district::DistrictState;
 pub use district::{DistrictAction, DistrictLayout, DistrictView, Relief};
 pub use model::*;

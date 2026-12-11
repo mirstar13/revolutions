@@ -191,6 +191,22 @@ impl SimBridge {
     }
 
     #[func]
+    fn companion_dialogue(&self, x_cm: i32, z_cm: i32, peer_x_cm: i32, peer_z_cm: i32) -> GString {
+        response((|| {
+            let world = self.world.as_ref().ok_or("simulation not initialized")?;
+            let line = world.companion_dialogue(
+                world.player_controller().character,
+                YardPoint { x: x_cm, z: z_cm },
+                YardPoint {
+                    x: peer_x_cm,
+                    z: peer_z_cm,
+                },
+            )?;
+            serde_json::to_value(line).map_err(|error| error.to_string())
+        })())
+    }
+
+    #[func]
     fn civic_action(&mut self, action_json: GString, x_cm: i32, z_cm: i32) -> GString {
         response((|| {
             let action = serde_json::from_str(&action_json.to_string())
