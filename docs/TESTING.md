@@ -161,6 +161,8 @@ A rendered Chromium check of a 14-day, 100-resident save exercised the five view
 
 The quarter Rust tests cover qualification through worked shifts, remote and duplicate vote rejection, one ballot per resident, private vote and home views, quorum and a reserve shortfall. They compare the observer tie-break with a player casting the deciding vote, reject a tampered tally and replay the recorded result. The Godot smoke walks from Civic Plaza into Mira's home, completes the normal paid shift, votes, checks the installed lamps and round-trips both the open ballot and completed project through SQLite.
 
+The assembly uses the Service Yard terminal components. The smoke verifies that the status page and Escape leave the ballot untouched, restores the first-person camera on cancel and confirms the ballot from the action page.
+
 ```sh
 cargo test --locked -p sim-core --test quarter
 cargo build --locked -p godot-extension

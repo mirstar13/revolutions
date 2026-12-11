@@ -87,8 +87,8 @@ godot --path frontends/godot
 | Shift, Space | Sprint and jump |
 | V | Switch first and third person |
 | E | Use a nearby station, open the gate, or return to the entrance after a knockdown |
-| Enter / Escape at a yard terminal | Confirm the selected action / leave the terminal |
-| Up / Down at a yard terminal | Switch between the action and status pages |
+| Enter / Escape at a terminal | Confirm the selected action / leave the terminal |
+| Up / Down at a terminal | Switch between the action and status pages |
 | F near Neri | Talk about local services, the parcel or a shared delivery |
 | Left click | Pulse the automaton while facing it at close range |
 | G at the workshop desk | Cancel your current shift |
@@ -113,7 +113,7 @@ Walk around Canal Clinic to reach **Canal Civic Plaza**. The three public regist
 
 From Civic Plaza, take the east exit to **East Quay**. Collect the spare from the depot and install it at the **Pump House** for full service. For a temporary repair, prepare both marked standby signals, then start standby at the controls. The crew starts standby on day 6 if the pump is still offline. A spare already collected stays with its carrier, and you can upgrade standby to full service later.
 
-In a fresh campaign, take the west exit from Civic Plaza to the **Industrial Workers’ Quarter**. Press E inside **Your Home** to read the assembly notice. A completed paid workshop shift qualifies Mira to vote at either project table. Vote for lamps or shelving before day 6, then use **Wait a day** in the journal to reach the result. A funded project uses two supply units from the civic reserve and appears in the assembly hall. The vote and the finished project persist in the save.
+In a fresh campaign, take the west exit from Civic Plaza to the **Industrial Workers’ Quarter**. Press E inside **Your Home** to read the assembly notice. A completed paid workshop shift qualifies Mira to vote. At either project table, press E to open its terminal and Enter to confirm your ballot before day 6. Use **Wait a day** in the journal to reach the result. A funded project uses two supply units from the civic reserve and appears in the assembly hall. The vote and the finished project persist in the save.
 
 The **Market Cistern** displays how much of its three-unit daily demand was met, the stored water and local welfare. Standby meets two units a day. Full repair can meet all three and improve welfare. Let a day pass, or use **Wait a day**, to see service on the market display.
 

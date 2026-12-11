@@ -369,15 +369,27 @@ func reset_position() -> void:
 
 func close_console() -> void:
     if console_focused:
+        var terminal := _terminal_for(focused_action)
         pawn.set_third_person(pawn.third_person)
         reticle.show()
         note.show()
+        if terminal != null:
+            terminal.refresh()
     console_focused = false
     pending_action = ""
     focused_action = ""
     if not terminals.is_empty():
         _update_terminals()
     pawn.movement_enabled = not paused and model.own_health > 0
+
+func _terminal_for(action: String) -> YardTerminal:
+    if action == "RestoreRelay" and not rack.visible:
+        return null
+    if terminals.has(action):
+        return terminals[action]
+    if block != null and block.quarter != null:
+        return block.quarter.terminals.get(action) as YardTerminal
+    return null
 
 func _near(target: Vector3, radius: float) -> bool:
     var p := pawn.global_position
@@ -488,8 +500,8 @@ func _physics_process(delta: float) -> void:
         "PackBatch": "E  Pack clinic supplies",
         "CompleteShift": "E  Turn in batch and collect pay",
         "ReadQuarterNotice": "E  Read your assembly notice",
-        "WorkshopLamps": "E  Vote for workshop lamps",
-        "MeetingShelves": "E  Vote for meeting shelves",
+        "WorkshopLamps": "E  Inspect workshop lamps proposal",
+        "MeetingShelves": "E  Inspect meeting shelves proposal",
         "AskClinic": "E  Ask about the shortage",
         "TakeParcel": "E  Collect clinic supplies",
         "DeliverParcel": "E  Hand supplies to the clinic",
@@ -532,10 +544,10 @@ func _physics_process(delta: float) -> void:
         hint = block.quay.hint(self)
     notice_time = maxf(0.0, notice_time - delta)
     prompt.text = notice_text if notice_time > 0.0 else hint
-    if console_focused and action != focused_action:
+    var terminal := _terminal_for(action)
+    if console_focused and (action != focused_action or terminal == null):
         close_console()
     if console_focused:
-        var terminal: YardTerminal = terminals[focused_action]
         if pending_action == "terminal_page":
             terminal.navigate()
         prompt.text = terminal.hint()
@@ -543,7 +555,7 @@ func _physics_process(delta: float) -> void:
             var confirmed := focused_action
             close_console()
             action_requested.emit(confirmed, pawn.global_position)
-    elif pending_action == "interact" and (action == "ConsoleShutdown" or (action == "RestoreRelay" and rack.visible)):
+    elif pending_action == "interact" and terminal != null:
         focused_action = action
         console_focused = true
         pawn.velocity = Vector3.ZERO
@@ -551,7 +563,7 @@ func _physics_process(delta: float) -> void:
         pawn.body_mesh.hide()
         reticle.hide()
         note.hide()
-        terminals[focused_action].focus()
+        terminal.focus()
         _update_terminals()
     elif pending_action == "talk" and near_partner:
         action_requested.emit("TalkToCompanion", pawn.global_position)

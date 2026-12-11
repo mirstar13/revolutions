@@ -4,11 +4,11 @@ extends Node3D
 const Doorframe := preload("res://assets/industrial/models/rowhouse_doorframe.glb")
 const Workbench := preload("res://assets/industrial/models/workbench.glb")
 const Worklight := preload("res://assets/industrial/models/relay_worklight.glb")
+const YardTerminal = preload("res://yard_terminal.gd")
 
 var model: Dictionary
 var home_signs: Array[Label3D]
-var lamps_sign: Label3D
-var shelves_sign: Label3D
+var terminals: Dictionary[String, YardTerminal]
 var lamps := Node3D.new()
 var shelves := StaticBody3D.new()
 var geometry: Array
@@ -60,8 +60,8 @@ func _build_assembly(yard: Node3D, lamps_at: Vector3, shelves_at: Vector3) -> vo
         table.position = point + Vector3(0, 0, 0.34)
         add_child(table)
         yard._collision_box(self, point + Vector3(0, 0.47, 0.34), Vector3(1.8, 0.94, 0.70))
-    lamps_sign = yard._sign("", lamps_at + Vector3.UP * 1.88)
-    shelves_sign = yard._sign("", shelves_at + Vector3.UP * 1.88)
+    _build_terminal(yard, "WorkshopLamps", lamps_at)
+    _build_terminal(yard, "MeetingShelves", shelves_at)
 
     add_child(lamps)
     for x in [-29.4, -23.8]:
@@ -86,6 +86,18 @@ func _build_assembly(yard: Node3D, lamps_at: Vector3, shelves_at: Vector3) -> vo
         yard._box(shelves, Vector3(x, 0.85, 55.05), Vector3(0.10, 1.7, 0.81), "#4f6056")
     yard._collision_box(shelves, Vector3(-26.8, 0.85, 55.05), Vector3(2.50, 1.70, 0.81))
 
+func _build_terminal(yard: Node3D, action: String, at: Vector3) -> void:
+    yard._box(self, at + Vector3(0, 1.34, 0.56), Vector3(1.37, 0.67, 0.18), "#293e38")
+    var terminal := YardTerminal.new()
+    terminal.position = at + Vector3(0, 1.53, -1.02)
+    terminal.screen = yard._sign("", at + Vector3(0, 1.34, 0.45))
+    terminal.screen.font_size = 27
+    terminal.screen.pixel_size = 0.0035
+    terminal.screen.modulate = Color("#d0edcd")
+    add_child(terminal)
+    terminal.look_at(terminal.screen.global_position)
+    terminals[action] = terminal
+
 func _point(point: Dictionary) -> Vector3:
     return Vector3(point.x * 0.01, 0.0, point.z * 0.01)
 
@@ -99,8 +111,16 @@ func update_model(snapshot: Dictionary) -> void:
     model = snapshot
     for index in range(home_signs.size()):
         home_signs[index].text = "YOUR HOME" if model.homes[index].has("resident") else "RESIDENCE %02d" % (index + 1)
-    lamps_sign.text = "WORKSHOP LAMPS\n%d VOTES" % model.lamps_votes
-    shelves_sign.text = "MEETING SHELVES\n%d VOTES" % model.shelves_votes
+    var deadline := "Closes day %d" % model.closes_day if model.resolution == null else "Voting closed"
+    if model.resolution == null and not model.can_vote:
+        if model.own_vote != null:
+            deadline += "\nBallot recorded"
+        elif model.homes.any(func(home: Dictionary) -> bool: return home.has("resident")):
+            deadline += "\nWorkshop contribution required"
+        else:
+            deadline += "\nReserved for quarter residents"
+    terminals.WorkshopLamps.configure("WORKSHOP LAMPS\n%d votes · %s" % [model.lamps_votes, deadline], "Vote for lamps", model.can_vote)
+    terminals.MeetingShelves.configure("MEETING SHELVES\n%d votes · %s" % [model.shelves_votes, deadline], "Vote for shelves", model.can_vote)
     var built: String = model.resolution.get("Built", "") if model.resolution is Dictionary else ""
     lamps.visible = built == "WorkshopLamps"
     shelves.visible = built == "MeetingShelves"
@@ -119,11 +139,10 @@ func _at(yard: Node3D, point: Dictionary) -> bool:
     return yard._near(target, model.use_cm * 0.01) and yard._visible_target(target)
 
 func contact(yard: Node3D) -> String:
-    if model.can_vote:
-        if _at(yard, model.lamps_station):
-            return "WorkshopLamps"
-        if _at(yard, model.shelves_station):
-            return "MeetingShelves"
+    if _at(yard, model.lamps_station):
+        return "WorkshopLamps"
+    if _at(yard, model.shelves_station):
+        return "MeetingShelves"
     for home in model.homes:
         if home.has("resident") and _at(yard, home.at):
             return "ReadQuarterNotice"
