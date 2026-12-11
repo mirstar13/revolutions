@@ -155,6 +155,8 @@ cargo test --locked -p sim-core --test society
 
 The CLI report test exports a real campaign and checks the embedded developer snapshot, literal display of campaign text and full precision for stock values above the browser's safe integer range. The report refuses an existing output path, and replay verifies the source save after export. An exported report runs locally with embedded data, styles and scripts.
 
+The same test checks that a recorded affiliation appears in both the character's and the organization's Legends index. Export a save with `cargo run --locked -p sim-cli -- developer-report --save <path> --out <new-html-path>`. In Legends, search for the Courtyard Co-op or its founder. Check the phase and founding day, switch between key and all recorded events, and follow the founding event's work evidence into History. A character or faction link opens the same timeline as its Legends directory entry.
+
 A rendered Chromium check of a 14-day, 100-resident save exercised the five views, text filtering, pagination and event details at desktop and mobile widths. The character view reads the same scheduled activity as the district's staffing rules.
 
 ## Industrial Workers' Quarter

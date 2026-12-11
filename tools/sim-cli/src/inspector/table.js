@@ -2,7 +2,7 @@
 
 const byId = (id) => document.getElementById(id);
 const report = JSON.parse(byId("campaign-data").textContent);
-const { snapshot, events, digest } = report;
+const { snapshot, events, legends, digest } = report;
 const names = (rows) => new Map(rows.map(({ id, name }) => [id, name]));
 const locationNames = names(snapshot.locations);
 const personNames = names(snapshot.people);
@@ -13,6 +13,17 @@ const label = (name) => name.replace(/([a-z])([A-Z])/g, "$1 $2");
 const platforms = new Map((snapshot.faction_platforms ?? []).map(({ organization, positions }) => [organization, positions]));
 const cooperative = snapshot.cooperative;
 const showLifecycle = cooperative && cooperative.phase !== "Proposed";
+const figures = {
+  person: new Map(snapshot.people.map((person) => [person.id, person])),
+  organization: new Map(snapshot.organizations.map((faction) => [faction.id, faction])),
+};
+const eventsById = new Map(events.map((event) => [event.id, event]));
+const historyColumns = ["Day", "Event", "Location", "People", "Institutions"];
+const routineEvents = new Set(["Produced", "Service", "QuayWaterDay", "WorkshopClaimed", "WorkshopPacked", "PlayerControlBound"]);
+const eventFields = ({ kind }) => typeof kind === "string" ? [kind, {}] : Object.entries(kind)[0];
+const legendLink = (type, subject) => ({ title: subject.name, href: `#legends/${type}/${subject.id}` });
+const legendEvents = (type, id) => (type === "person" ? legends.people[id] : legends.organizations[id]) ?? [];
+const memberCount = (id) => snapshot.people.filter((person) => person.memberships.includes(id)).length;
 
 function showPositions(positions) {
   return positions ? `Autonomy ${positions.local_autonomy} · Worker representation ${positions.worker_representation} · Services ${positions.public_services}` : "—";
@@ -24,21 +35,86 @@ function supportShares(support) {
   return shares.sort((a, b) => b[1] - a[1]).map(([name, value]) => `${name} ${value / 100}%`).join(" · ");
 }
 
-function historyRow(event) {
-  const [kind, fields] = typeof event.kind === "string" ? [event.kind, {}] : Object.entries(event.kind)[0];
-  let title = label(kind);
+function eventTitle(event) {
+  const [kind, fields] = eventFields(event);
   if (kind === "CooperativeChanged") {
-    title = fields.phase === "Dissolved" ? "Cooperative dissolved" : {
+    return fields.phase === "Dissolved" ? "Cooperative dissolved" : {
       Found: "Cooperative founded", Join: "Joined cooperative", Leave: "Left cooperative",
     }[fields.action];
   }
+  if (kind === "Joined" || kind === "Left") {
+    return `${kind} ${factionNames.get(fields.organization) ?? "organization"}`;
+  }
+  if (kind === "LendingOfficeChanged") {
+    if (fields.action === "Volunteer") return "Took the lending office";
+    if (fields.action === "RevokeDelegate") return "Revoked lending delegation";
+    if (fields.action.Delegate) return `Delegated lending to ${personNames.get(fields.action.Delegate.to)}`;
+    if (fields.action.SetPublic) return fields.action.SetPublic.open ? "Opened visitor lending" : "Restored resident lending";
+  }
+  if (kind === "ControlChanged") return `Control passed to ${factionNames.get(fields.after)}`;
+  return {
+    WorkshopCompleted: "Completed a paid workshop shift",
+    ParcelDelivered: "Delivered clinic supplies",
+    LendingTermExpired: "Lending office term expired",
+  }[kind] ?? label(kind);
+}
+
+function historyRow(event) {
+  const [, fields] = eventFields(event);
   return [
     event.tick,
-    { title, detail: { id: event.id, ...fields, causes: event.causes, audience: event.audience } },
+    { title: eventTitle(event), detail: { id: event.id, ...fields, audience: event.audience }, causes: event.causes },
     locationNames.get(event.location),
     affiliations(event.participants, personNames),
     affiliations(event.institutions, institutionNames),
   ];
+}
+
+const historyRows = new Map(events.map((event) => [event.id, historyRow(event)]));
+
+function legendDirectory() {
+  const rows = [];
+  for (const [type, records] of Object.entries(figures)) {
+    for (const subject of records.values()) {
+      const refs = legendEvents(type, subject.id);
+      const last = eventsById.get(refs.at(-1));
+      rows.push([legendLink(type, subject), type === "person" ? "Character" : "Organization", refs.length, last ? `Day ${last.tick}` : "—"]);
+    }
+  }
+  return rows.sort((a, b) => a[0].title.localeCompare(b[0].title));
+}
+
+function legendProfile(type, subject) {
+  const ids = [...legendEvents(type, subject.id)].reverse();
+  const facts = type === "person" ? [
+    ["Location", locationNames.get(subject.location)],
+    ["Employment", institutionNames.get(subject.employment) ?? "—"],
+    ["Memberships", affiliations(subject.memberships, factionNames)],
+  ] : [
+    ["Current members", memberCount(subject.id)],
+    ["Public platform", showPositions(platforms.get(subject.id))],
+  ];
+  if (type === "organization" && subject.id === cooperative?.organization) {
+    facts.unshift(["Status", cooperative.phase]);
+    const founding = ids.map((id) => eventsById.get(id)).find(({ kind }) => kind.CooperativeChanged?.action === "Found");
+    if (founding) {
+      facts.push(["Founded", `Day ${founding.tick}`]);
+      const founder = figures.person.get(founding.participants[0]);
+      if (founder) facts.push(["Founder", legendLink("person", founder)]);
+    }
+  }
+  if (ids.length) {
+    const first = eventsById.get(ids.at(-1)).tick;
+    const last = eventsById.get(ids[0]).tick;
+    facts.push(["Recorded activity", first === last ? `Day ${first}` : `Days ${first}–${last}`]);
+  }
+  return {
+    title: `${subject.name} · Timeline`,
+    columns: historyColumns,
+    rows: ids.map((id) => historyRows.get(id)),
+    keyRows: ids.filter((id) => !routineEvents.has(eventFields(eventsById.get(id))[0])).map((id) => historyRows.get(id)),
+    subject: { title: subject.name, back: { title: "All Legends", href: "#legends" }, facts },
+  };
 }
 
 const views = {
@@ -53,7 +129,7 @@ const views = {
     title: "Characters",
     columns: ["Name", "Location", "Employment", "Scheduled activity", "Memberships", "Profile"],
     rows: snapshot.people.map((person) => [
-      person.name,
+      legendLink("person", person),
       locationNames.get(person.location),
       institutionNames.get(person.employment) ?? "—",
       person.scheduled_activity ? label(person.scheduled_activity) : "—",
@@ -68,8 +144,8 @@ const views = {
     title: "Factions",
     columns: ["Faction", "Members", "Public platform", ...(showLifecycle ? ["Status"] : [])],
     rows: snapshot.organizations.map((faction) => [
-      faction.name,
-      snapshot.people.filter((person) => person.memberships.includes(faction.id)).length,
+      legendLink("organization", faction),
+      memberCount(faction.id),
       showPositions(platforms.get(faction.id)),
       ...(showLifecycle ? [faction.id === cooperative.organization ? cooperative.phase : "Active"] : []),
     ]),
@@ -84,8 +160,13 @@ const views = {
   },
   history: {
     title: "History",
-    columns: ["Day", "Event", "Location", "People", "Institutions"],
-    rows: events.map(historyRow).reverse(),
+    columns: historyColumns,
+    rows: Array.from(historyRows.values()).reverse(),
+  },
+  legends: {
+    title: "Legends directory",
+    columns: ["Name", "Type", "Recorded events", "Last recorded day"],
+    rows: legendDirectory(),
   },
 };
 
@@ -120,6 +201,7 @@ if (snapshot.inventory) {
 }
 
 const search = byId("search");
+const timeline = byId("timeline");
 const navigation = Array.from(byId("views").querySelectorAll("a"));
 const pageSize = 50;
 let activeView;
@@ -128,17 +210,26 @@ let matchingRows = [];
 
 function findRows() {
   const term = search.value.trim().toLocaleLowerCase();
-  matchingRows = term ? activeView.rows.filter((row) => row.some((value) => {
-    const text = typeof value === "object" ? `${value.title} ${JSON.stringify(value.detail)}` : String(value);
+  const rows = timeline.value === "key" && activeView.keyRows ? activeView.keyRows : activeView.rows;
+  matchingRows = term ? rows.filter((row) => row.some((value) => {
+    const text = value && typeof value === "object"
+      ? `${value.title} ${JSON.stringify(value.detail ?? "")} ${(value.causes ?? []).join(" ")}`
+      : String(value);
     return text.toLocaleLowerCase().includes(term);
-  })) : activeView.rows;
+  })) : rows;
   page = 0;
   drawRows();
 }
 
 function cellValue(cell, value) {
-  if (typeof value !== "object") {
+  if (value == null || typeof value !== "object") {
     cell.textContent = value ?? "—";
+    return;
+  }
+  if (value.href) {
+    const link = document.createElement("a");
+    updateLink(link, value);
+    cell.append(link);
     return;
   }
   const details = document.createElement("details");
@@ -147,8 +238,50 @@ function cellValue(cell, value) {
   const content = document.createElement("pre");
   content.className = "detail";
   content.textContent = typeof value.detail === "string" ? value.detail : JSON.stringify(value.detail, null, 2);
-  details.append(summary, content);
+  details.append(summary);
+  if (value.causes?.length) {
+    const heading = document.createElement("p");
+    heading.className = "evidence-label";
+    heading.textContent = "Recorded causes";
+    const evidence = document.createElement("ul");
+    evidence.className = "evidence";
+    evidence.setAttribute("aria-label", "Causes");
+    for (const id of value.causes) {
+      const event = eventsById.get(id);
+      const cause = document.createElement("li");
+      const link = document.createElement("a");
+      updateLink(link, { title: `Day ${event.tick} · ${eventTitle(event)}`, href: `#history/${id}` });
+      cause.append(link);
+      evidence.append(cause);
+    }
+    details.append(heading, evidence);
+  }
+  details.append(content);
   cell.append(details);
+}
+
+function updateLink(link, { title, href }) {
+  link.textContent = title;
+  link.href = href;
+  link.className = "record-link";
+}
+
+function showSubject(subject) {
+  byId("subject").hidden = !subject;
+  const facts = byId("subject-facts");
+  facts.replaceChildren();
+  if (!subject) return;
+  updateLink(byId("subject-return"), subject.back);
+  byId("subject-name").textContent = subject.title;
+  for (const [title, value] of subject.facts) {
+    const entry = document.createElement("div");
+    const term = document.createElement("dt");
+    term.textContent = title;
+    const definition = document.createElement("dd");
+    cellValue(definition, value);
+    entry.append(term, definition);
+    facts.append(entry);
+  }
 }
 
 function drawRows() {
@@ -177,9 +310,25 @@ function drawRows() {
 }
 
 function selectView() {
-  const requested = location.hash.slice(1);
+  const [requested, ...parts] = location.hash.slice(1).split("/");
   const name = Object.hasOwn(views, requested) ? requested : "world";
   activeView = views[name];
+  if (name === "legends" && parts.length === 2) {
+    const [type, id] = parts;
+    const subject = Object.hasOwn(figures, type) ? figures[type].get(Number(id)) : undefined;
+    if (subject) activeView = legendProfile(type, subject);
+  } else if (name === "history" && parts.length === 1) {
+    const event = eventsById.get(Number(parts[0]));
+    if (event) {
+      activeView = {
+        title: `Event ${event.id}`,
+        columns: historyColumns,
+        rows: [historyRows.get(event.id)],
+        subject: { title: eventTitle(event), back: { title: "All history", href: "#history" }, facts: [] },
+      };
+    }
+  }
+  showSubject(activeView.subject);
   for (const link of navigation) {
     if (link.hash === `#${name}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -194,14 +343,22 @@ function selectView() {
     cell.textContent = title;
     row.append(cell);
   }
+  byId("search-label").textContent = activeView === views.legends ? "Find a person or organization" : "Filter records";
+  byId("timeline-options").hidden = !activeView.keyRows;
+  timeline.value = activeView.keyRows?.length ? "key" : "all";
   search.value = "";
   findRows();
+  if (activeView.subject) {
+    window.scrollTo(0, 0);
+    byId("subject-name").focus({ preventScroll: true });
+  }
 }
 
 byId("campaign-name").textContent = locationNames.get(1) ?? "Campaign";
 byId("campaign-summary").textContent = `Day ${snapshot.tick.toLocaleString()} · ${snapshot.people.length.toLocaleString()} residents · ${events.length.toLocaleString()} events`;
 byId("digest").textContent = digest;
 search.addEventListener("input", findRows);
+timeline.addEventListener("change", findRows);
 byId("previous").addEventListener("click", () => { page -= 1; drawRows(); });
 byId("next").addEventListener("click", () => { page += 1; drawRows(); });
 window.addEventListener("hashchange", selectView);

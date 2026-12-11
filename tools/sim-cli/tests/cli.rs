@@ -215,6 +215,17 @@ fn developer_report_preserves_campaign_text_and_large_quantities() {
         "--save",
         save,
     ]);
+    good(&[
+        "command",
+        "--save",
+        save,
+        "--out",
+        save,
+        "--actor",
+        "1",
+        "--request",
+        r#"{"id":1,"actor":1,"command":{"Join":{"organization":2}}}"#,
+    ]);
     good(&["developer-report", "--save", save, "--out", report]);
     let page = std::fs::read_to_string(report).unwrap();
     let (_, embedded) = page.split_once("id=\"campaign-data\">").unwrap();
@@ -225,6 +236,21 @@ fn developer_report_preserves_campaign_text_and_large_quantities() {
         data["snapshot"]["institutions"][1]["stock"],
         "9007199254740993"
     );
+    let joined = data["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|event| event["kind"]["Joined"]["organization"] == 2)
+        .unwrap();
+    assert_eq!(
+        data["legends"]["people"]["1"],
+        serde_json::json!([joined["id"]])
+    );
+    assert_eq!(
+        data["legends"]["organizations"]["2"],
+        serde_json::json!([joined["id"]])
+    );
+    assert!(page.contains("href=\"#legends\""));
     assert!(!page.contains(title));
     assert!(
         !run(&["developer-report", "--save", save, "--out", save])

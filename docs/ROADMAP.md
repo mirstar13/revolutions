@@ -97,7 +97,7 @@ Fresh Velin districts give six residents authored beliefs, civic engagement and 
 
 ### Developer inspector
 
-The CLI can export a read-only offline HTML inspector from a SQLite campaign. It uses the core's developer snapshot and ordered event stream to show locations, characters, factions, institutions and searchable event history. Legends biographies, live simulation controls and performance views are future increments. [Export command](../README.md)
+The CLI can export a read-only offline HTML inspector from a SQLite campaign. It uses the core's developer snapshot and ordered event stream to show locations, characters, factions, institutions and searchable event history. Legends adds character biographies, organization chronicles and links to the recorded causes of events. Live simulation controls and performance views are future increments. [Export command](../README.md)
 
 ### Workers’ Quarter assembly
 

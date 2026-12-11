@@ -25,12 +25,25 @@
       <a href="#offices" hidden>Offices</a>
       <a href="#institutions">Institutions</a>
       <a href="#inventory" hidden>Inventory</a>
+      <a href="#legends">Legends</a>
       <a href="#history">History</a>
     </nav>
+    <section class="subject" aria-labelledby="subject-name" id="subject" hidden>
+      <a id="subject-return" class="record-link"></a>
+      <h2 id="subject-name" tabindex="-1"></h2>
+      <dl id="subject-facts"></dl>
+    </section>
     <section class="panel" aria-label="Selected campaign records">
       <div class="toolbar">
-        <label for="search">Filter records</label>
+        <label for="search" id="search-label">Filter records</label>
         <input id="search" type="search" autocomplete="off">
+        <label id="timeline-options" hidden>
+          Timeline
+          <select id="timeline">
+            <option value="key">Key events</option>
+            <option value="all">All recorded events</option>
+          </select>
+        </label>
         <output id="count" for="search" aria-live="polite"></output>
       </div>
       <div class="table-scroll">

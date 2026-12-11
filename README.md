@@ -53,7 +53,7 @@ cargo run --locked -p sim-cli -- inspect --save /tmp/velin-society.db --actor 1
 cargo run --locked -p sim-cli -- replay --save /tmp/velin-society.db
 ```
 
-Create an offline developer inspector for any save, then open the resulting HTML in a browser. The report includes privileged history and character profiles. Campaigns with the lending charter show its holder, deputy, term and current access in the Offices view. Use a new output filename for each export.
+Create an offline developer inspector for any save, then open the resulting HTML in a browser. The report includes privileged history and character profiles. Open **Legends** to find a character or organization and browse their timeline. Expand an event to follow its recorded causes. Campaigns with the lending charter also show its holder, deputy, term and current access in the Offices view. Use a new output filename for each export.
 
 ```sh
 cargo run --locked -p sim-cli -- developer-report --save /tmp/velin-society.db --out velin-report.html

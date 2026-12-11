@@ -157,3 +157,8 @@ When a proposed choice conflicts with approved design, preserve approved design 
 - The optional charter reserves the co-op's identity, public platform and registry contact. A resident with a recorded workshop contribution can found it or join an active one. Founding inserts a real organization and zero support shares while retaining the current distribution of support. The registry governs the co-op's membership. Employment, institutional authority and territorial control follow their existing rules.
 - After daily production, the eligible NPC with the lowest stable ID can enroll if their beliefs meet the charter's alignment threshold. They can found a vacant co-op from the charter's founding day. Player-controlled residents make their own decisions. The last member's departure records dissolution. The retained identity keeps earlier history references valid and prevents reuse.
 - Restore reconstructs the co-op's lifecycle and membership from the accepted registry commands, their location and their recorded work evidence. Campaigns that predate the optional charter keep their original organization roster and replay rules.
+
+## Developer Legends
+
+- The offline inspector exports event IDs from the core's existing person and organization history indexes. Each event body appears once in the report. Legends pages combine the current developer snapshot with a newest-first view of those recorded events. Key events are a display filter, and the full timeline remains available.
+- Direct links use stable person, organization and event IDs. Expanding an event exposes only the causal links recorded by the simulation. The read-only developer report includes spoilers and works for earlier campaigns through their existing history indexes.

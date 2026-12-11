@@ -29,6 +29,11 @@ pub struct HistoryView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub developer_causes: Option<Vec<EventId>>,
 }
+#[derive(Debug, Serialize)]
+pub struct DeveloperLegends<'a> {
+    pub people: &'a BTreeMap<PersonId, Vec<EventId>>,
+    pub organizations: &'a BTreeMap<OrgId, Vec<EventId>>,
+}
 #[derive(Debug, Clone, Serialize)]
 pub struct PersonView {
     pub id: PersonId,
@@ -91,6 +96,14 @@ pub struct SnapshotView {
     pub memories: Vec<SharedMemory>,
 }
 impl World {
+    /// Full-history event references for the trusted, spoiler-enabled developer export.
+    pub fn developer_legends(&self) -> DeveloperLegends<'_> {
+        DeveloperLegends {
+            people: &self.history.people,
+            organizations: &self.history.organizations,
+        }
+    }
+
     fn authorize(&self, ctx: ViewContext) -> Result<Option<PersonId>> {
         match ctx {
             ViewContext::Developer => Ok(None),

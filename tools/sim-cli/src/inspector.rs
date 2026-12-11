@@ -6,6 +6,7 @@ pub fn write(world: &World, out: &Path) -> Result<()> {
     let mut data = serde_json::json!({
         "snapshot": world.snapshot(ViewContext::Developer)?,
         "events": world.events(),
+        "legends": world.developer_legends(),
         "digest": world.digest()?,
     });
     preserve_large_integers(&mut data);
