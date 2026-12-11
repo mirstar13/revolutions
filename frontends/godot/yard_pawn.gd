@@ -6,11 +6,18 @@ const DistrictFigure = preload("res://district_figure.gd")
 const ACTION_KEYS := {
     &"yard_forward": KEY_W, &"yard_back": KEY_S,
     &"yard_left": KEY_A, &"yard_right": KEY_D,
-    &"yard_run": KEY_SHIFT, &"yard_jump": KEY_SPACE,
+    &"yard_run": KEY_SHIFT, &"yard_jump": KEY_SPACE, &"yard_crouch": KEY_CTRL,
 }
 
 signal foot_contact(surface: StringName, strength: float)
 
+var collision := CollisionShape3D.new()
+var standing := CapsuleShape3D.new()
+var crouched := false
+var sensitivity := 0.0026
+var chase_arm := SpringArm3D.new()
+var contacts := preload("res://workwear_contacts.gd").new()
+var fall_time := 0.0
 var head := Node3D.new()
 var eyes := Camera3D.new()
 var chase := Camera3D.new()
@@ -23,6 +30,8 @@ var carrying_cartridge := false
 var carrying_case := false
 var full_body_first_person := false
 var movement_factor := 1.0
+var condition_allows_sprint := true
+var condition_allows_jump := true
 var acceleration := 48.0
 var deceleration := 66.0
 var step_height := 0.0
@@ -40,13 +49,18 @@ func _ready() -> void:
     var capsule := CapsuleShape3D.new()
     capsule.radius = 0.35
     capsule.height = 1.7
-    var collision := CollisionShape3D.new()
+    standing.radius = capsule.radius
+    standing.height = capsule.height
     collision.shape = capsule
     collision.position.y = 0.85
     add_child(collision)
 
     add_child(body_mesh)
 
+    if full_body_first_person:
+        body_mesh.skeleton.add_child(contacts)
+    else:
+        contacts.free()
     head.position.y = 1.58
     if full_body_first_person:
         head.position.z = -0.23
@@ -55,7 +69,7 @@ func _ready() -> void:
     add_child(head)
     eyes.near = 0.05
     head.add_child(eyes)
-    var arm := SpringArm3D.new()
+    var arm := chase_arm
     arm.position = Vector3(0.27, 0.30, 0.0)
     arm.rotation.x = -0.22
     arm.spring_length = 3.2
@@ -78,11 +92,14 @@ func set_third_person(enabled: bool) -> void:
         eyes.make_current()
 
 func look_motion(motion: Vector2) -> void:
-    rotate_y(-motion.x * 0.0026)
+    rotate_y(-motion.x * sensitivity)
     var down_limit := -1.30 if full_body_first_person and not third_person else -1.12
-    head.rotation.x = clampf(head.rotation.x - motion.y * 0.0026, down_limit, 0.98)
+    head.rotation.x = clampf(head.rotation.x - motion.y * sensitivity, down_limit, 0.98)
 
 func reset_at(spawn: Vector3) -> void:
+    if fall_time > 0:
+        body_mesh.stop_fall()
+        fall_time = 0.0
     global_position = spawn
     rotation.y = 0.0
     head.rotation.x = 0.0
@@ -90,13 +107,22 @@ func reset_at(spawn: Vector3) -> void:
     step_distance = 0.0
 
 func _physics_process(delta: float) -> void:
+    if fall_time > 0:
+        fall_time = maxf(0.0, fall_time - delta)
+        body_mesh.simulator.influence = minf(1.0, fall_time / 0.35)
+        if fall_time == 0.0:
+            body_mesh.stop_fall()
+    if full_body_first_person:
+        _update_stance(delta)
     var direction := Vector2.ZERO
-    if movement_enabled:
+    if movement_enabled and fall_time == 0.0:
         direction = Input.get_vector(&"yard_left", &"yard_right", &"yard_forward", &"yard_back")
     var world_direction := basis * Vector3(direction.x, 0, direction.y)
-    var can_sprint := not carrying_parcel and not carrying_cartridge and carried_load_kg <= 4.0
+    var can_sprint := condition_allows_sprint and not crouched and not carrying_parcel and not carrying_cartridge and carried_load_kg <= 4.0
     var load_factor := clampf(1.0 - carried_load_kg / 56.0, 0.57, 1.0)
     var speed := WALK_SPEED * movement_factor * load_factor * (1.45 if Input.is_action_pressed(&"yard_run") and can_sprint else 1.0)
+    if crouched:
+        speed *= 0.48
     var rate := deceleration if direction == Vector2.ZERO else acceleration * movement_factor
     var horizontal := Vector2(velocity.x, velocity.z).move_toward(Vector2(world_direction.x, world_direction.z) * speed, rate * delta)
     velocity.x = horizontal.x
@@ -104,20 +130,34 @@ func _physics_process(delta: float) -> void:
     var grounded := is_on_floor()
     if not is_on_floor():
         velocity.y -= 16.0 * delta
-    elif movement_enabled and Input.is_action_just_pressed(&"yard_jump"):
+    elif movement_enabled and condition_allows_jump and not crouched and fall_time == 0.0 and Input.is_action_just_pressed(&"yard_jump"):
         velocity.y = 5.0 * movement_factor * sqrt(load_factor)
     elif step_height > 0.0 and horizontal.length_squared() > 0.02 and direction != Vector2.ZERO:
         _try_low_step(Vector3(horizontal.x, 0, horizontal.y).normalized() * 0.14)
+    var impact_speed := -velocity.y
     move_and_slide()
+    if full_body_first_person:
+        var lateral_loss := basis.x.dot(Vector3(horizontal.x, 0, horizontal.y) - get_real_velocity())
+        var tilt := clampf(lateral_loss * -0.024, -0.09, 0.09) if is_on_wall() else 0.0
+        body_mesh.rotation.z = move_toward(body_mesh.rotation.z, tilt, delta * 0.7)
     var pace := Vector2(get_real_velocity().x, get_real_velocity().z).length()
     if not grounded and is_on_floor():
+        if full_body_first_person and impact_speed > 9.0:
+            begin_fall()
         landing = 0.10
         if foot_contacts_enabled:
             foot_contact.emit(_floor_surface(), 0.9)
             step_distance = 0.0
     landing = move_toward(landing, 0.0, delta * 0.55)
     body_mesh.position.y = -landing
-    body_mesh.pose(pace, is_on_floor(), carrying_parcel or carrying_cartridge or carrying_case or carried_load_kg > 0.0)
+    body_mesh.pose(pace, is_on_floor(), carrying_parcel or carrying_cartridge or carrying_case or carried_load_kg > 0.0, crouched, direction)
+    if full_body_first_person:
+        contacts.active = fall_time == 0.0
+        for i in 2:
+            var origin := to_global(Vector3(-0.11 if i == 0 else 0.11, 0.35, 0.0))
+            var ray := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 0.55, collision_mask, [get_rid()])
+            var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+            contacts.floor_normals[i] = hit.get("normal", Vector3.UP)
     if foot_contacts_enabled and is_on_floor() and pace > 0.15:
         step_distance += pace * delta
         if step_distance >= 0.98:
@@ -150,3 +190,24 @@ func _floor_surface() -> StringName:
             if surface != null:
                 return surface.get_meta(&"surface", &"concrete")
     return &"concrete"
+
+func begin_fall() -> void:
+    if fall_time == 0.0:
+        fall_time = 1.45
+        body_mesh.start_fall(self)
+
+func _update_stance(delta: float) -> void:
+    var low := movement_enabled and Input.is_action_pressed(&"yard_crouch")
+    if crouched and not low:
+        var query := PhysicsShapeQueryParameters3D.new()
+        query.shape = standing
+        query.transform = global_transform.translated_local(Vector3.UP * 0.86)
+        query.collision_mask = collision_mask
+        query.exclude = [get_rid()]
+        low = not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+    if low != crouched:
+        crouched = low
+        var capsule := collision.shape as CapsuleShape3D
+        capsule.height = 1.24 if low else 1.70
+        collision.position.y = capsule.height * 0.5
+    head.position.y = move_toward(head.position.y, 1.15 if crouched else 1.58, delta * 3.8)

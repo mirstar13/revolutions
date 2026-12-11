@@ -71,13 +71,13 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
                 "../../../scenarios/east_quay.toml"
             ))?)?
             .with_social_profiles(SocialProfiles::parse(include_str!(
-                "../../../scenarios/velin_social_profiles.toml"
+                "../../../scenarios/velin_social_profiles_v2.toml"
             ))?)?
             .with_quarter(QuarterContent::parse(include_str!(
                 "../../../scenarios/workers_quarter.toml"
             ))?)?
             .with_inventory(InventoryLayout::parse(include_str!(
-                "../../../scenarios/workers_quarter_inventory.toml"
+                "../../../scenarios/workers_quarter_inventory_v2.toml"
             ))?)?
             .with_lending_charter(LendingCharter::parse(include_str!(
                 "../../../scenarios/workers_quarter_lending.toml"
@@ -86,7 +86,7 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
                 "../../../scenarios/courtyard_cooperative.toml"
             ))?)?
             .with_public_sentiment(PublicSentiment::parse(include_str!(
-                "../../../scenarios/velin_public_sentiment.toml"
+                "../../../scenarios/velin_public_sentiment_v2.toml"
             ))?)?
     } else {
         scenario

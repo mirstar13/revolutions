@@ -8,6 +8,8 @@
     {"id":"door", "name":"Office door", "mesh":"office_door", "bounds":[1.68,2.38,0.198], "mass_kg":24.0, "material":"metal", "audio":"metal", "condition":89, "capabilities":["hinge"]}
   ],
   "instances": [
+    {"id":"crew.102.kit", "definition":"case", "at":[-3.20,0.00,7.60]},
+    {"id":"crew.103.kit", "definition":"case", "at":[4.35,0.00,-3.20]},
     {"id":"courtyard.crate", "definition":"crate", "at":[0.0,0.00,10.55], "yaw_degrees":9},
     {"id":"workshop.crate", "definition":"crate", "at":[-11.10,0.00,-2.3], "yaw_degrees":-14},
     {"id":"workshop.case", "definition":"case", "at":[-12.5,0.00,-3.9], "yaw_degrees":22},

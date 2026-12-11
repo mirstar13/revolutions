@@ -251,6 +251,12 @@ impl World {
             .shared_experiences(speaker)
             .find(|(_, id, _)| *id == listener)
         {
+            Some((_, _, MemoryKind::LostDelegation)) => {
+                "I still remember when you took me off cabinet duty."
+            }
+            Some((_, _, MemoryKind::EndedDelegation)) => {
+                "We used to share cabinet duty. We should talk about that."
+            }
             Some((_, _, MemoryKind::AskedToDeputize)) => {
                 "You asked me to help run the lending cabinet. I remember."
             }

@@ -172,6 +172,10 @@ impl Institution {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scenario {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub encounters: Vec<crate::EncounterDefinition>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub furniture: Vec<crate::FurnitureFixture>,
     pub schema: u32,
     pub content_version: String,
     pub name: String,
@@ -215,6 +219,8 @@ pub struct Scenario {
     pub lending_charter: Option<crate::LendingCharter>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cooperative_charter: Option<crate::CooperativeCharter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub charters: Vec<crate::AssociationCharter>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public_sentiment: Option<crate::PublicSentiment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -228,6 +234,20 @@ pub struct Controller {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    Furniture {
+        id: String,
+        action: crate::FurnitureAction,
+        at: YardPoint,
+    },
+    Association {
+        organization: OrgId,
+        action: crate::CharterAction,
+    },
+    Encounter {
+        encounter: crate::EncounterId,
+        action: crate::EncounterAction,
+        at: YardPoint,
+    },
     ActivityContact {
         action: crate::ActivityContact,
         at: YardPoint,
@@ -329,6 +349,17 @@ pub enum Entity {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
+    FurnitureChanged {
+        id: String,
+        action: crate::FurnitureAction,
+    },
+    AssociationChanged {
+        action: crate::CharterAction,
+    },
+    EncounterChanged {
+        encounter: crate::EncounterId,
+        action: crate::EncounterAction,
+    },
     ExertionChanged {
         action: crate::ActivityContact,
     },

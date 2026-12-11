@@ -141,3 +141,120 @@ fn aspiration_changes_a_borderline_affiliation_decision() {
     );
     assert_eq!(ambitious.replay().unwrap(), ambitious);
 }
+
+#[test]
+fn generated_profiles_and_lived_experience_are_reproducible_and_private() {
+    let v2 = SocialProfiles::parse(include_str!(
+        "../../../scenarios/velin_social_profiles_v2.toml"
+    ))
+    .unwrap();
+    let authored = v2.residents[0].clone();
+    let mut world = world(v2);
+    let initial = world.snapshot(ViewContext::Developer).unwrap();
+    let rerolled = world
+        .developer_reseed(8001)
+        .unwrap()
+        .snapshot(ViewContext::Developer)
+        .unwrap();
+    assert!(initial.people.iter().all(|p| p.profile.is_some()));
+    let person = initial
+        .people
+        .iter()
+        .position(|p| p.id == authored.person)
+        .unwrap();
+    assert_eq!(initial.people[person].profile.as_ref(), Some(&authored));
+    assert_eq!(rerolled.people[person].profile.as_ref(), Some(&authored));
+    assert!(
+        initial
+            .people
+            .iter()
+            .zip(&rerolled.people)
+            .any(|(a, b)| a.profile != b.profile)
+    );
+
+    world.advance(14).unwrap();
+    let changed = world.snapshot(ViewContext::Developer).unwrap();
+    let participant = changed
+        .people
+        .iter()
+        .find(|p| !p.relationships.is_empty())
+        .unwrap();
+    assert!(
+        participant
+            .relationships
+            .iter()
+            .all(|t| t.peer != participant.id && t.trust > 0)
+    );
+    assert!(
+        changed
+            .people
+            .iter()
+            .any(|p| Some(p.profile.as_ref().unwrap().beliefs) != p.initial_beliefs)
+    );
+    for peer in world
+        .snapshot(ViewContext::Actor(participant.id))
+        .unwrap()
+        .people
+    {
+        if peer.id != participant.id {
+            assert!(
+                peer.relationships.is_empty()
+                    && peer.initial_beliefs.is_none()
+                    && peer.profile.is_none()
+            );
+        }
+    }
+    let loaded = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    assert_eq!(loaded.replay().unwrap(), world);
+    let restored = loaded.snapshot(ViewContext::Developer).unwrap();
+    assert_eq!(
+        serde_json::to_value(restored).unwrap(),
+        serde_json::to_value(changed).unwrap()
+    );
+}
+
+#[test]
+fn version_two_society_digest_is_stable() {
+    let rules = SocialProfiles::parse(include_str!(
+        "../../../scenarios/velin_social_profiles_v2.toml"
+    ))
+    .unwrap();
+    let mut world = World::new(scenario().with_social_profiles(rules).unwrap(), 42).unwrap();
+    world.advance(14).unwrap();
+    assert_eq!(
+        world.digest().unwrap(),
+        "196e03f9ef70e3e845372f75cc2e70aa6df964928dfb348db805c19c512591e7"
+    );
+}
+
+#[test]
+fn repeated_shared_shifts_change_a_borderline_affiliation_decision() {
+    let mut rules = profiles();
+    rules.version = 2;
+    rules.platforms = vec![FactionPlatform {
+        organization: OrgId(3),
+        positions: PoliticalPositions {
+            local_autonomy: 94,
+            worker_representation: 3,
+            public_services: 0,
+        },
+    }];
+    let worker = rules
+        .residents
+        .iter_mut()
+        .find(|p| p.person == PersonId(2))
+        .unwrap();
+    worker.beliefs = PoliticalPositions {
+        local_autonomy: 0,
+        worker_representation: 0,
+        public_services: 0,
+    };
+    worker.aspiration = None;
+    worker.temperament = None;
+    worker.civic_engagement = 0;
+    let mut world = world(rules);
+    world.advance(7).unwrap();
+    assert!(!world.people()[&PersonId(2)].memberships.contains(&OrgId(3)));
+    world.advance(7).unwrap();
+    assert!(world.people()[&PersonId(2)].memberships.contains(&OrgId(3)));
+}

@@ -46,6 +46,8 @@ func _contact(other: Node) -> void:
     if other is RigidBody3D:
         other_velocity = other.linear_velocity
     var speed := (last_velocity - other_velocity).length()
+    if other.has_method(&"receive_impact"):
+        other.receive_impact(speed)
     if contact_cooldown == 0.0 and speed > 0.65:
         contact_cooldown = 0.13
         impact.emit(global_position, StringName(definition.audio), clampf(speed / 5.0, 0.20, 1.0))

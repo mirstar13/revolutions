@@ -51,7 +51,11 @@ impl FoundryBridge {
             "name": person.name,
             "active": person.active,
             "inventory": view.inventory,
+            "furniture": world.furniture_at(person.location).map(|(f, broken)| json!({"id":f.id,"at":f.at,"broken":broken})).collect::<Vec<_>>(),
+            "encounters": world.encounter_views(actor)?,
             "stations": view.exertion_stations,
+            "condition": world.character_condition(actor),
+            "mobility": world.character_condition(actor).ok_or("missing condition")?.mobility_percent(),
             "winded": view.people.iter().find(|p| p.id == actor).and_then(|p| p.winded).ok_or("missing actor condition")?,
             "digest": world.digest()?,
             "commands": world.next_command_id() - 1,
@@ -73,8 +77,73 @@ impl FoundryBridge {
     }
 
     #[func]
+    fn use_encounter(&mut self, id: u32, action: GString, x_cm: i32, z_cm: i32) -> GString {
+        response((|| {
+            use sim_core::EncounterAction::*;
+            let action = match action.to_string().as_str() {
+                "Begin" => Begin,
+                "Assist" => Assist,
+                "Delegate" => Delegate,
+                "Interrupt" => Interrupt,
+                "Resume" => Resume,
+                "Abandon" => Abandon,
+                _ => return Err("unknown incident action".into()),
+            };
+            let world = self.world.as_mut().ok_or("start a Foundry session")?;
+            let controller = world.player_controller();
+            world.submit(
+                controller,
+                Envelope {
+                    id: world.next_command_id(),
+                    actor: controller.character,
+                    command: Command::Encounter {
+                        encounter: sim_core::EncounterId(id),
+                        action,
+                        at: YardPoint { x: x_cm, z: z_cm },
+                    },
+                },
+            )?;
+            self.view()
+        })())
+    }
+    #[func]
     fn inspect_session(&self) -> GString {
         response(self.view())
+    }
+
+    #[func]
+    fn change_furniture(
+        &mut self,
+        id: GString,
+        mode: GString,
+        speed_cm_s: u16,
+        x_cm: i32,
+        z_cm: i32,
+    ) -> GString {
+        response((|| {
+            use sim_core::FurnitureAction;
+            let world = self.world.as_mut().ok_or("start a Foundry session")?;
+            let controller = world.player_controller();
+            let action = match mode.to_string().as_str() {
+                "impact" => FurnitureAction::Impact { speed_cm_s },
+                "test" => FurnitureAction::LoadTest,
+                "rebuild" => FurnitureAction::Rebuild,
+                _ => return Err("unavailable fixture interaction".into()),
+            };
+            world.submit(
+                controller,
+                Envelope {
+                    id: world.next_command_id(),
+                    actor: controller.character,
+                    command: Command::Furniture {
+                        id: id.to_string(),
+                        action,
+                        at: YardPoint { x: x_cm, z: z_cm },
+                    },
+                },
+            )?;
+            self.view()
+        })())
     }
 
     #[func]
@@ -133,6 +202,53 @@ impl FoundryBridge {
                     },
                 },
             )?;
+            self.view()
+        })())
+    }
+
+    #[func]
+    fn report_activity(
+        &mut self,
+        kind: GString,
+        measurement: u16,
+        x_cm: i32,
+        z_cm: i32,
+    ) -> GString {
+        response((|| {
+            let action = match kind.to_string().as_str() {
+                "sprint" => ActivityContact::Sprint {
+                    distance_cm: measurement,
+                },
+                "landing" => ActivityContact::Landing {
+                    speed_cm_s: measurement,
+                },
+                "aid" if measurement == 0 => ActivityContact::FirstAid,
+                _ => return Err("unsupported physical outcome".into()),
+            };
+            let world = self.world.as_mut().ok_or("start a Foundry session")?;
+            let controller = world.player_controller();
+            world.submit(
+                controller,
+                Envelope {
+                    id: world.next_command_id(),
+                    actor: controller.character,
+                    command: Command::ActivityContact {
+                        action,
+                        at: YardPoint { x: x_cm, z: z_cm },
+                    },
+                },
+            )?;
+            self.view()
+        })())
+    }
+
+    #[func]
+    fn advance_recovery_day(&mut self) -> GString {
+        response((|| {
+            self.world
+                .as_mut()
+                .ok_or("start a Foundry session")?
+                .advance(1)?;
             self.view()
         })())
     }

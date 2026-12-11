@@ -875,3 +875,161 @@ fn repair_counter_sells_finite_stock_and_moves_real_credits() {
         .unwrap();
     assert!(reply.text.contains("bought the bench tools"));
 }
+
+#[test]
+fn legal_title_survives_storage_and_only_sales_transfer_it() {
+    let layout = InventoryLayout::parse(include_str!(
+        "../../../scenarios/workers_quarter_inventory_v2.toml"
+    ))
+    .unwrap();
+    let mut world = World::new(
+        scenario()
+            .with_quarter(quarter())
+            .unwrap()
+            .with_inventory(layout.clone())
+            .unwrap(),
+        42,
+    )
+    .unwrap();
+    let actor = PersonId(1);
+    let transfer = |slot: usize, item, action| Command::Inventory {
+        transfer: InventoryTransfer {
+            action,
+            item: ItemId(item),
+            container: layout.containers[slot].id,
+        },
+        at: layout.containers[slot].at,
+    };
+    let title = |world: &World, item| {
+        let v = world
+            .snapshot(ViewContext::Developer)
+            .unwrap()
+            .inventory
+            .unwrap()
+            .developer_items
+            .unwrap()
+            .into_iter()
+            .find(|i| i.id == ItemId(item))
+            .unwrap();
+        (v.owner, v.organization_owner)
+    };
+    assert_eq!(title(&world, 3), (Some(PersonId(2)), None));
+    command(&mut world, actor, transfer(4, 3, InventoryAction::Buy)).unwrap();
+    command(&mut world, actor, transfer(1, 3, InventoryAction::Store)).unwrap();
+    command(&mut world, actor, transfer(0, 1, InventoryAction::Take)).unwrap();
+    assert_eq!(title(&world, 3), (Some(actor), None));
+    assert_eq!(title(&world, 1), (None, Some(OrgId(3))));
+    assert_eq!(
+        World::from_snapshot(&world.canonical_bytes().unwrap())
+            .unwrap()
+            .replay()
+            .unwrap(),
+        world
+    );
+}
+
+#[test]
+fn service_outcomes_name_the_operator_at_delivery() {
+    let rules = PublicSentiment::parse(include_str!(
+        "../../../scenarios/velin_public_sentiment_v2.toml"
+    ))
+    .unwrap();
+    let mut source = Scenario::parse(include_str!("../../../scenarios/industrial_district.toml"))
+        .unwrap()
+        .with_public_sentiment(rules)
+        .unwrap();
+    let clinic = source.clinic;
+    source
+        .institutions
+        .iter_mut()
+        .find(|i| i.id == clinic)
+        .unwrap()
+        .stock = 50;
+    let operator = source
+        .institutions
+        .iter()
+        .find(|i| i.id == clinic)
+        .unwrap()
+        .operator;
+    let mut world = World::new(source, 42).unwrap();
+    world.advance(2).unwrap();
+    let event = world
+        .events()
+        .iter()
+        .find(|e| matches!(e.kind, EventKind::Service { .. }))
+        .unwrap();
+    assert_eq!(event.organizations, [operator]);
+    let change = world
+        .events()
+        .iter()
+        .find(|e| {
+            e.causes.contains(&event.id) && matches!(e.kind, EventKind::SupportShifted { .. })
+        })
+        .unwrap();
+    assert_eq!(change.organizations, [operator]);
+    assert_eq!(world.replay().unwrap(), world);
+}
+
+#[test]
+fn revoked_delegation_changes_the_former_deputys_view_of_the_holder() {
+    let mut source = scenario();
+    source.social_profiles.as_mut().unwrap().version = 2;
+    let inventory = InventoryLayout::parse(include_str!(
+        "../../../scenarios/workers_quarter_inventory.toml"
+    ))
+    .unwrap();
+    let mut world = World::new(
+        source
+            .with_quarter(quarter())
+            .unwrap()
+            .with_inventory(inventory)
+            .unwrap()
+            .with_lending_charter(charter())
+            .unwrap(),
+        42,
+    )
+    .unwrap();
+    let holder = PersonId(1);
+    let deputy = PersonId(4);
+    world.bind_local_player().unwrap();
+    world.advance(1).unwrap();
+    let workshop = world
+        .snapshot(ViewContext::Actor(holder))
+        .unwrap()
+        .workshop
+        .unwrap()
+        .layout;
+    for (action, at) in [
+        (WorkshopAction::ClaimShift, workshop.desk),
+        (WorkshopAction::PackBatch, workshop.bench),
+        (WorkshopAction::CompleteShift, workshop.desk),
+    ] {
+        command(&mut world, holder, Command::Workshop { action, at }).unwrap();
+    }
+    office_command(&mut world, holder, LendingAction::Volunteer).unwrap();
+    office_command(&mut world, holder, LendingAction::Delegate { to: deputy }).unwrap();
+    office_command(&mut world, holder, LendingAction::RevokeDelegate).unwrap();
+    let view = world.snapshot(ViewContext::Actor(deputy)).unwrap();
+    let tie = view
+        .people
+        .iter()
+        .find(|p| p.id == deputy)
+        .unwrap()
+        .relationships
+        .iter()
+        .find(|tie| tie.peer == holder)
+        .unwrap();
+    assert_eq!(tie.resentment, 5);
+    assert!(
+        view.memories
+            .iter()
+            .any(|m| m.peer == holder && m.kind == MemoryKind::LostDelegation)
+    );
+    assert_eq!(
+        World::from_snapshot(&world.canonical_bytes().unwrap())
+            .unwrap()
+            .replay()
+            .unwrap(),
+        world
+    );
+}

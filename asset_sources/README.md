@@ -63,3 +63,9 @@ The original workwear source exports the body, camera-filtered head, skinned can
 Both models were authored for Revolutions. The editable sources and exports are included with the project. Sculta’s GPL covers the authoring tool. They use a floor-centered origin. The door scene offsets the leaf half its width from the hinge. Rebuild with the Sculta 0.4.6 command above, using `asset_sources/foundry` and `frontends/godot/assets/foundry`.
 
 Rebuild the original 22.05 kHz mono concrete, wood and steel contact samples with `python3 asset_sources/foundry/contact_audio.py`. The same spatial emitter pool serves footsteps, the hinged door and rigid-body impacts. [Editable audio source](foundry/contact_audio.py)
+
+The workwear rig also exports an interchangeable service-cap head with a broad jaw and tied hair. Velin assigns the two silhouettes by stable resident ID, including modest height and shoulder-width differences. Both heads use the camera head layer. The same Blender source authors separate run, lateral step, crouch and crouch-walk loops. Each uses the existing 13-bone rig, metre scale and feet origin. The pawn's temporary physical bones and grip targets are created in Godot.
+
+Foundry's load-test bench reuses the named component meshes in `industrial/courtyard_bench.sculta`. The two detachable boards are `seat_front` and `seat_middle`. Preserve these names and individual mesh origins when exporting. The remaining slat and legs supply the damaged silhouette and colliders. Both configurations use the original bench materials.
+
+The 2.4 m industrial guard rail uses original octagonal steel tubes, cast feet and joint sleeves. Its shared scene places a capsule-blocking collider at a floor-centred origin. East Quay and the Foundry vehicle apron use the same scene. Rebuild with `blender -b --factory-startup --python-exit-code 1 --python asset_sources/industrial/guard_rail.py`.

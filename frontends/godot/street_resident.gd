@@ -26,6 +26,7 @@ func _ready() -> void:
     add_child(figure)
     var id := int(get_meta("person_id"))
     figure.scale = Vector3.ONE * 0.8
+    figure.set_appearance(id)
     figure.set_coat(Color(COAT_COLORS[id % COAT_COLORS.size()]))
     label.position = Vector3(0, 1.65, 0)
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

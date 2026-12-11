@@ -142,3 +142,5 @@ Visible clinic, quay and assembly outcomes move local public support in small re
 ### Quarter repair counter
 
 The physical repair counter sells finite stock through the same inventory and credit rules as other item transfers. Its offer appears in the journal and reflects the fixture's merchant, price and actual remaining stock. Buyer and seller can later recall their transaction in a courtyard conversation. [Inventory checks](TESTING.md#quarter-inventory)
+
+M3.1 introduces two charter-governed associations in Foundry. New Velin campaigns use versioned resident profiles, service attribution and inventory title. See the [cycle checklist](DEVELOPMENT_CYCLE.md).

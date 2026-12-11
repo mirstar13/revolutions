@@ -133,3 +133,55 @@ fn exertion_is_private_location_bound_and_replayed_per_person() {
     broken["accepted"][0]["envelope"]["command"]["ActivityContact"]["at"]["x"] = 0.into();
     assert!(World::from_snapshot(&serde_json::to_vec(&broken).unwrap()).is_err());
 }
+
+#[test]
+fn bounded_activity_gradually_recovers_and_impairment_requires_aid() {
+    use sim_core::ActivityContact::{FirstAid, Landing, Sprint};
+    let mut scenario = Scenario::parse(include_str!("../../../scenarios/foundry_01.toml")).unwrap();
+    let stations = scenario.exertion.unwrap();
+    let policy = stations.condition.unwrap();
+    let actor = PersonId(103);
+    let send = |world: &mut World, action, at| {
+        world.submit(
+            Controller { character: actor },
+            Envelope {
+                id: world.next_command_id(),
+                actor,
+                command: Command::ActivityContact { action, at },
+            },
+        )
+    };
+    let mut world = World::new(scenario.clone(), 42).unwrap();
+    let initial = world.clone();
+    assert!(send(&mut world, Sprint { distance_cm: 8000 }, stations.work).is_err());
+    assert_eq!(world, initial);
+    send(&mut world, Sprint { distance_cm: 1200 }, stations.work).unwrap();
+    for _ in 0..3 {
+        send(&mut world, Landing { speed_cm_s: 820 }, stations.work).unwrap();
+    }
+    let hurt = world.character_condition(actor).unwrap();
+    assert!(hurt.impairment && hurt.mobility_percent() < 100);
+    assert_eq!(world.character_condition(PersonId(101)).unwrap().fatigue, 0);
+    world.advance(2).unwrap();
+    let recovering = world.character_condition(actor).unwrap();
+    assert!(
+        recovering.impairment && recovering.strain < hurt.strain && recovering.stress < hurt.stress
+    );
+    assert!(send(&mut world, FirstAid, stations.work).is_err());
+    send(&mut world, FirstAid, policy.aid).unwrap();
+    assert!(!world.character_condition(actor).unwrap().impairment);
+    assert_eq!(
+        world.replay().unwrap(),
+        World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap()
+    );
+    scenario.exertion.as_mut().unwrap().condition = None;
+    let mut legacy = World::new(scenario, 42).unwrap();
+    send(&mut legacy, sim_core::ActivityContact::Work, stations.work).unwrap();
+    assert!(send(&mut legacy, Sprint { distance_cm: 1200 }, stations.work).is_err());
+    assert_eq!(legacy, legacy.replay().unwrap());
+    assert!(
+        !String::from_utf8(legacy.canonical_bytes().unwrap())
+            .unwrap()
+            .contains("\"conditions\"")
+    );
+}

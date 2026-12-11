@@ -136,13 +136,23 @@ def workwear(rig):
     belt.section("Hips", webbing, [(0.131, 0.082, 0.881, 0.062, 0.048), (0.131, 0.082, 0.979, 0.065, 0.048)], 4)
     mesh.object(rig, materials, "Workwear")
     head.object(rig, materials, "FaceAndHair")
+    # Second head has a broader jaw, tied hair and a worn service cap.
+    broad = FigureMesh()
+    broad.section("Head", skin, [(0, 0.008, 1.39, 0.073, 0.062), (0, 0.02, 1.47, 0.134, 0.099), (0, 0, 1.61, 0.145, 0.115), (0, 0, 1.67, 0.125, 0.10)])
+    broad.section("Head", hair, [(0, -0.084, 1.42, 0.063, 0.046), (0, -0.116, 1.54, 0.083, 0.079), (0, -0.08, 1.63, 0.127, 0.089)])
+    broad.section("Head", webbing, [(0, 0, 1.603, 0.153, 0.129), (0, 0, 1.684, 0.148, 0.124), (0, 0, 1.712, 0.102, 0.093)])
+    broad.section("Head", canvas, [(0, 0.085, 1.602, 0.138, 0.104), (0, 0.085, 1.615, 0.138, 0.104)])
+    broad.section("Head", skin, [(0, 0.111, 1.505, 0.028, 0.027), (0, 0.102, 1.558, 0.023, 0.021)], 4)
+    for sign in (-1, 1):
+        broad.section("Head", hair, [(sign * 0.058, 0.104, 1.558, 0.021, 0.012), (sign * 0.058, 0.105, 1.571, 0.018, 0.012)], 4)
+    broad.object(rig, materials, "ServiceCapHead")
     vest.object(rig, materials, "CanvasVest")
     belt.object(rig, materials, "UtilityBelt")
 
 
 def clips(rig):
     rig.animation_data_create()
-    for name in ("Idle", "Walk", "CarryIdle", "Carry", "Jump"):
+    for name in ("Idle", "Walk", "CarryIdle", "Carry", "Jump", "Run", "Crouch", "CrouchWalk", "Sidestep"):
         action = bpy.data.actions.new(name)
         rig.animation_data.action = action
         for frame in range(0, 25, 4):
@@ -159,6 +169,22 @@ def clips(rig):
                     joints["Shin." + side].rotation_euler.x = max(0, stride) * -0.55
                     joints["UpperArm." + side].rotation_euler.x = -stride * 0.35
                     joints["Forearm." + side].rotation_euler.x = 0.15
+                if name == "Run":
+                    joints["Chest"].rotation_euler.x = -0.13
+                    joints["Thigh." + side].rotation_euler.x = stride * 0.74
+                    joints["Shin." + side].rotation_euler.x = -0.29 - max(0, stride) * 0.77
+                    joints["UpperArm." + side].rotation_euler.x = -stride * 0.62
+                    joints["Forearm." + side].rotation_euler.x = 0.88
+                if name in {"Crouch", "CrouchWalk"}:
+                    swing = 0.22 * stride if name == "CrouchWalk" else 0
+                    joints["Hips"].location.y = -0.30
+                    joints["Thigh." + side].rotation_euler.x = 0.87 + swing
+                    joints["Shin." + side].rotation_euler.x = -1.55 - swing
+                    joints["Foot." + side].rotation_euler.x = 0.68
+                    joints["Chest"].rotation_euler.x = -0.20
+                if name == "Sidestep":
+                    joints["Thigh." + side].rotation_euler.z = sin(phase) * 0.30
+                    joints["Shin." + side].rotation_euler.x = -max(0, stride) * 0.26
                 if name in {"Carry", "CarryIdle"}:
                     joints["UpperArm." + side].rotation_euler.x = 0.42
                     joints["Forearm." + side].rotation_euler.x = 0.82

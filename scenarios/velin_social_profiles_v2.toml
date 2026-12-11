@@ -1,0 +1,62 @@
+version = 2
+fabrication_bonus = { minimum_skill = 75, units = 1 }
+
+[[platforms]]
+organization = 1 # Aster Directorate
+positions = { local_autonomy = -75, worker_representation = -65, public_services = 20 }
+
+[[platforms]]
+organization = 2 # Lantern Assembly
+positions = { local_autonomy = 80, worker_representation = 85, public_services = 50 }
+
+[[platforms]]
+organization = 3 # Velin Civic Circle
+positions = { local_autonomy = 40, worker_representation = 5, public_services = 95 }
+
+[[residents]]
+person = 1 # Mira Venn
+civic_engagement = 70
+fabrication = 42
+temperament = { caution = 35, sociability = 58 }
+aspiration = "WorkerRepresentation"
+beliefs = { local_autonomy = 70, worker_representation = 85, public_services = 80 }
+
+[[residents]]
+person = 2 # Oren Hale
+civic_engagement = 80
+fabrication = 79
+temperament = { caution = 20, sociability = 72 }
+aspiration = "WorkerRepresentation"
+beliefs = { local_autonomy = 90, worker_representation = 100, public_services = 30 }
+
+[[residents]]
+person = 4 # Ivo Renn
+civic_engagement = 43
+fabrication = 88
+temperament = { caution = 74, sociability = 32 }
+aspiration = "PublicService"
+beliefs = { local_autonomy = 40, worker_representation = 10, public_services = 85 }
+
+[[residents]]
+person = 7 # Neri Vale
+civic_engagement = 59
+fabrication = 26
+temperament = { caution = 42, sociability = 94 }
+aspiration = "PublicService"
+beliefs = { local_autonomy = 60, worker_representation = 30, public_services = 96 }
+
+[[residents]]
+person = 9 # Rin Daro
+civic_engagement = 10
+fabrication = 12
+temperament = { caution = 37, sociability = 0 }
+aspiration = "PublicService"
+beliefs = { local_autonomy = -15, worker_representation = -48, public_services = 40 }
+
+[[residents]]
+person = 10 # Ena Sorn
+civic_engagement = 25
+fabrication = 64
+temperament = { caution = 55, sociability = 65 }
+aspiration = "LocalAutonomy"
+beliefs = { local_autonomy = 68, worker_representation = 74, public_services = 49 }

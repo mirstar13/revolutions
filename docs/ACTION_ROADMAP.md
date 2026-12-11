@@ -18,4 +18,4 @@ The action track runs alongside M3 and later society milestones. Each increment 
 | A11 | Multiscale conflict simulation. |
 | A12 | Campaign integration and balancing. |
 
-A0–A2 define the first Foundry 01 delivery. A3 has a playable exertion and recovery loop with per-person private history, configurable practice and exact checkpoint replay. Injury severity and longer-term recovery remain open within A3. A4–A12 are future milestones. Integrate campaign behavior through working slices and record physical outcomes at the Rust boundary.
+Foundry now exercises A1 clearance and directional locomotion, A3 impairment and recovery, A4 cooperative incidents, A5 physical falls, A6 local crew and early A8 furniture damage. Each remains open for broader content and interactive acceptance. See the [development checklist](DEVELOPMENT_CYCLE.md).

@@ -6,9 +6,11 @@ fn unique<T: Ord>(ids: impl Iterator<Item = T>, expected: usize) -> bool {
 }
 impl Scenario {
     pub fn validate(&self) -> Result<()> {
+        self.validate_furniture()?;
         if let Some(stations) = self.exertion {
             stations.validate(self)?;
         }
+        self.validate_encounters()?;
         if self.schema != SCHEMA {
             return Err("unsupported scenario schema".into());
         }
@@ -135,6 +137,7 @@ impl Scenario {
         if let Some(charter) = &self.lending_charter {
             charter.validate(self)?;
         }
+        self.validate_charters()?;
         if let Some(charter) = &self.cooperative_charter {
             charter.validate(self)?;
         }
@@ -282,6 +285,11 @@ impl World {
             .iter()
             .map(|org| (org.id, org.clone()))
             .collect();
+        for c in &self.scenario.charters {
+            if self.registry.contains_key(&c.organization.id) {
+                expected_organizations.insert(c.organization.id, c.organization.clone());
+            }
+        }
         let cooperative_id = self.scenario.cooperative_charter.as_ref().map(|charter| {
             let org = &charter.organization;
             if self.organizations.contains_key(&org.id) {
@@ -455,8 +463,11 @@ impl World {
         if history != self.history {
             return Err("history index mismatch".into());
         }
+        self.validate_encounter_history()?;
         self.validate_exertion_history()?;
+        self.verify_furniture()?;
         self.validate_cooperative_history()?;
+        self.validate_registry()?;
         self.validate_public_sentiment()?;
         if inventory_history != self.inventory
             || inventory_commands
@@ -490,13 +501,24 @@ impl World {
                 return Err("invalid accepted input stream".into());
             }
             match a.envelope.command {
+                Command::Association { .. }
+                    if a.origin == Origin::Autonomous
+                        && bound_character == Some(a.envelope.actor) =>
+                {
+                    return Err("autonomous charter action for controlled person".into());
+                }
                 Command::Cooperative { .. } => {
                     self.validate_cooperative_input(a, bound_character)?
                 }
                 Command::Join { organization } | Command::Leave { organization }
-                    if Some(organization) == cooperative_id =>
+                    if Some(organization) == cooperative_id
+                        || self
+                            .scenario
+                            .charters
+                            .iter()
+                            .any(|c| c.organization.id == organization) =>
                 {
-                    return Err("cooperative membership bypasses its registry".into());
+                    return Err("organization membership bypasses its registry".into());
                 }
                 Command::LendingOffice { .. } => self.validate_lending_input(a, bound_character)?,
                 Command::Inventory { .. } if self.scenario.inventory.is_none() => {

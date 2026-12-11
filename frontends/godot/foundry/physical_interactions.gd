@@ -142,6 +142,8 @@ func grab(object: CollisionObject3D) -> bool:
 
 func _hold(prop: Prop) -> void:
     held = prop
+    pawn.contacts.grip = prop
+    pawn.contacts.grip_size = prop.bounds
     hold_distance = clampf(0.64 + maxf(prop.bounds.x, prop.bounds.z) * 0.45, 0.94, 1.44)
     relative_yaw = wrapf(prop.rotation.y - pawn.rotation.y, -PI, PI)
     prop.freeze = false
@@ -153,6 +155,7 @@ func _hold(prop: Prop) -> void:
 func _release() -> void:
     held.remove_collision_exception_with(pawn)
     held = null
+    pawn.contacts.grip = null
     pawn.carried_load_kg = 0
 
 func release() -> bool:

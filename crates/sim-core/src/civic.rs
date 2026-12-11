@@ -273,6 +273,14 @@ impl World {
     ) -> Result<EventKind> {
         if self
             .scenario
+            .charters
+            .iter()
+            .any(|c| c.organization.id == organization)
+        {
+            return Err("use the association registry".into());
+        }
+        if self
+            .scenario
             .cooperative_charter
             .as_ref()
             .is_some_and(|charter| charter.organization.id == organization)

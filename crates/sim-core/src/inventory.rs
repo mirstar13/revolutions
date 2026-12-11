@@ -51,6 +51,8 @@ pub struct ItemLayout {
     pub initial_container: ContainerId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<PersonId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organization_owner: Option<OrgId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,6 +88,8 @@ pub struct InventoryTransfer {
 #[serde(deny_unknown_fields)]
 pub(crate) struct InventoryState {
     places: BTreeMap<ItemId, ItemPlace>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    personal_owners: BTreeMap<ItemId, PersonId>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -95,6 +99,8 @@ pub struct ItemView {
     pub place: ItemPlace,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub owner: Option<PersonId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organization_owner: Option<OrgId>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -131,7 +137,7 @@ impl InventoryLayout {
     }
 
     pub(crate) fn validate(&self, scenario: &Scenario) -> Result<()> {
-        if self.version != 1 || self.containers.is_empty() || self.items.is_empty() {
+        if !(1..=2).contains(&self.version) || self.containers.is_empty() || self.items.is_empty() {
             return Err("invalid inventory version or empty layout".into());
         }
         let mut containers = BTreeSet::new();
@@ -180,6 +186,15 @@ impl InventoryLayout {
                 || !items.insert(item.id)
                 || item.name.trim().is_empty()
                 || !containers.contains(&item.initial_container)
+                || item.organization_owner.is_some_and(|id| {
+                    self.version < 2
+                        || item.owner.is_some()
+                        || !scenario.organizations.iter().any(|o| o.id == id)
+                        || self
+                            .containers
+                            .iter()
+                            .any(|c| c.id == item.initial_container && c.sale.is_some())
+                })
                 || item.owner.is_some_and(|owner| {
                     !scenario.people.iter().any(|person| person.id == owner)
                         || self.containers.iter().any(|container| {
@@ -218,6 +233,22 @@ impl Scenario {
 impl InventoryState {
     pub(crate) fn new(layout: &InventoryLayout) -> Self {
         Self {
+            personal_owners: layout
+                .items
+                .iter()
+                .filter(|_| layout.version == 2)
+                .filter_map(|item| {
+                    let owner = item.owner.or_else(|| {
+                        layout
+                            .containers
+                            .iter()
+                            .find(|c| c.id == item.initial_container)?
+                            .sale
+                            .map(|sale| sale.merchant)
+                    })?;
+                    Some((item.id, owner))
+                })
+                .collect(),
             places: layout
                 .items
                 .iter()
@@ -226,7 +257,7 @@ impl InventoryState {
         }
     }
 
-    fn carried(&self, actor: PersonId) -> Option<ItemId> {
+    pub(crate) fn carried(&self, actor: PersonId) -> Option<ItemId> {
         self.places
             .iter()
             .find_map(|(&item, &place)| (place == ItemPlace::Carried(actor)).then_some(item))
@@ -264,6 +295,14 @@ impl InventoryState {
                 );
             }
         };
+        if transfer.action == InventoryAction::Buy
+            && let Some(owner) = self.personal_owners.get_mut(&transfer.item)
+        {
+            if container.sale.is_none_or(|sale| sale.merchant != *owner) {
+                return Err("merchant does not own this item".into());
+            }
+            *owner = actor;
+        }
         self.places.insert(transfer.item, destination);
         Ok(())
     }
@@ -406,7 +445,8 @@ impl World {
             id: item.id,
             name: item.name.clone(),
             place: state.places[&item.id],
-            owner: item.owner,
+            owner: state.personal_owners.get(&item.id).copied().or(item.owner),
+            organization_owner: item.organization_owner,
         };
         let carried = actor
             .and_then(|actor| state.carried(actor))

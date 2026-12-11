@@ -145,11 +145,13 @@ func _annexes() -> void:
     label_at("TEMPORARY STORAGE", LOCKER_SLOT + Vector3(0, 0.60, 0.1), 0.0045)
     _mesh(WORKBENCH, Vector3(12.4, 0.02, -5.5))
     block(Vector3(12.4, 0.48, -5.5), Vector3(1.8, 0.96, 0.72), "#6b6852")
+    label_at("FIRST AID", Vector3(10.3, 1.15, -5.5), 0.006)
     _mesh(BENCH, Vector3(10.3, 0.02, -5.5), PI * 0.5)
     block(Vector3(10.3, 0.23, -5.5), Vector3(0.44, 0.46, 1.72), "#5a654f")
     _clerestory(Vector3(12, 2.25, -7.29))
 
 func _courtyard() -> void:
+    _mesh(preload("res://guard_rail.tscn"), Vector3(15.9, 0.03, 12.6), PI * 0.5)
     block(Vector3(-17, 1.1, 9.5), Vector3(0.36, 2.2, 16.8), "#83897f", CONCRETE)
     block(Vector3(0, 0.81, 17.6), Vector3(34, 1.62, 0.42), "#879083", CONCRETE)
     block(Vector3(17, 1.1, 9.5), Vector3(0.36, 2.2, 16.8), "#83897f", CONCRETE)
@@ -168,6 +170,12 @@ func _courtyard() -> void:
     label_at("REST BENCH", Vector3(-8.2, 0.85, 3.7), 0.005)
     _mesh(BENCH, Vector3(-8.2, 0.02, 3.7))
     block(Vector3(-8.2, 0.24, 3.7), Vector3(1.72, 0.48, 0.43), "#596451")
+    # Short inspection rack. The beam underside is 1.41 m above the floor.
+    for x in [-14.4, -12.6]:
+        for z in [8.8, 10.1]:
+            block(Vector3(x, 0.73, z), Vector3(0.10, 1.46, 0.10), "#52625c")
+    block(Vector3(-13.5, 1.47, 9.45), Vector3(1.95, 0.12, 1.45), "#786c4e", TREAD)
+    label_at("INSPECTION RACK   /   1.41 m", Vector3(-13.5, 1.50, 10.19), 0.0038)
     for x in [-14.75, 14.76]:
         block(Vector3(x, 0.32, 2.2), Vector3(0.27, 0.64, 0.27), "#b49a66")
         block(Vector3(x, 0.64, 2.2), Vector3(0.28, 0.10, 0.28), "#474b41")

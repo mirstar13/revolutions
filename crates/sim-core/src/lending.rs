@@ -139,6 +139,20 @@ impl Scenario {
 }
 
 impl LendingState {
+    pub(crate) fn counterpart(
+        &self,
+        action: LendingAction,
+        record_revocation: bool,
+    ) -> Option<PersonId> {
+        match action {
+            LendingAction::Delegate { to } => Some(to),
+            LendingAction::RevokeDelegate if record_revocation => {
+                self.term.as_ref().and_then(|term| term.deputy)
+            }
+            _ => None,
+        }
+    }
+
     fn apply(
         &mut self,
         charter: &LendingCharter,
@@ -166,18 +180,17 @@ impl LendingState {
             .as_mut()
             .filter(|term| tick < term.ends)
             .ok_or("no active lending term")?;
+        let authority = crate::charter::OfficeAuthority {
+            holder: Some(term.holder),
+            deputy: term.deputy,
+        };
         match action {
-            LendingAction::Delegate { to }
-                if actor == term.holder && to != actor && term.deputy.is_none() =>
-            {
+            LendingAction::Delegate { to } if authority.can_delegate(actor, to) => {
                 term.deputy = Some(to)
             }
-            LendingAction::RevokeDelegate if actor == term.holder && term.deputy.is_some() => {
-                term.deputy = None
-            }
+            LendingAction::RevokeDelegate if authority.can_revoke(actor) => term.deputy = None,
             LendingAction::SetPublic { open }
-                if (term.holder == actor || term.deputy == Some(actor))
-                    && term.public_lending != open =>
+                if authority.can_exercise(actor) && term.public_lending != open =>
             {
                 term.public_lending = open
             }
@@ -379,11 +392,16 @@ impl World {
                 else {
                     return Err("invalid lending input".into());
                 };
-                let participants = if let LendingAction::Delegate { to } = action {
-                    vec![actor, to]
-                } else {
-                    vec![actor]
-                };
+                let mut participants = vec![actor];
+                participants.extend(
+                    state.counterpart(
+                        action,
+                        self.scenario
+                            .social_profiles
+                            .as_ref()
+                            .is_some_and(|s| s.version == 2),
+                    ),
+                );
                 if requested != office
                     || request != action
                     || input.tick != event.tick

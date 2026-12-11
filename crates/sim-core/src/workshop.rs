@@ -241,6 +241,13 @@ impl World {
             .workshop
             .as_ref()
             .ok_or("workshop unavailable")?;
+        if action != WorkshopAction::CancelShift
+            && self
+                .character_condition(actor.id)
+                .is_some_and(|c| c.impairment || c.fatigue >= 90)
+        {
+            return Err("recover before workshop work".into());
+        }
         if !self.can_access_workshop(actor)
             || self
                 .yard

@@ -248,3 +248,5 @@ The quarter test checks that a funded project changes support with a causal reco
 The rendered review checked character framing, the counter price, the assembly monitor and the co-op charter at 800 × 600 and 1280 × 800 window sizes. At the populated quarter checkpoint on day 1, the Godot 4.7.2 Compatibility renderer averaged 19.02 ms and 25.90 ms per frame respectively over 120 frames with Linux Mesa llvmpipe. These measurements describe the cloud software renderer.
 
 To check the live inspector, launch `cargo run --locked -p sim-cli -- developer-observe --save <path>`. Open the printed address, step one day, run and pause, advance 30 days, and start again with another seed. Check event totals, journal buffer memory, timing and the active Legends route after stepping. Replay the source save to verify its digest after the session.
+
+Run the complete Rust workspace tests plus the Godot motion and Foundry suites for this cycle. The operator-change test changes the live clinic operator between service days, then validates the full support stream. Inventory tests compare merchant sale and organizational loan title after restore and replay.
