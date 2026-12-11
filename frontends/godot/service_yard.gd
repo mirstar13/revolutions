@@ -6,6 +6,7 @@ const ClinicBlock = preload("res://clinic_block.gd")
 const CompanionActor = preload("res://companion_actor.gd")
 const IndustrialYard = preload("res://industrial_yard.gd")
 const YardTerminal = preload("res://yard_terminal.gd")
+const CartridgeModel := preload("res://assets/industrial/models/relay_cartridge.glb")
 const CYCLE := 3.1
 const WARNING := 0.85
 
@@ -35,10 +36,10 @@ var console_focused := false
 var focused_action := ""
 var terminals: Dictionary = {}
 var rack: StaticBody3D
-var rack_cartridge: MeshInstance3D
+var rack_cartridge: Node3D
 var rack_label: Label3D
-var held_cartridge: MeshInstance3D
-var installed_cartridge: MeshInstance3D
+var held_cartridge: Node3D
+var installed_cartridge: Node3D
 var sound := AudioStreamPlayer3D.new()
 const CHARGE := preload("res://assets/charge.wav")
 const DISCHARGE := preload("res://assets/discharge.wav")
@@ -103,11 +104,11 @@ func _ready() -> void:
     add_child(rack)
     _box(rack, Vector3(0, 0.38, 0), Vector3(1.0, 0.76, 0.72), "#536966", true)
     _box(rack, Vector3(0, 0.77, 0), Vector3(1.10, 0.1, 0.78), "#768480")
-    rack_cartridge = _cartridge(rack, Vector3(0, 0.94, 0), Vector3(0.48, 0.22, 0.32))
+    rack_cartridge = _cartridge(rack, Vector3(0, 0.93, 0))
     rack_label = _sign("RELAY CARTRIDGE", Vector3.ZERO)
     rack_label.reparent(rack, false)
     rack_label.position.y = 1.39
-    installed_cartridge = _cartridge(self, targets.RestoreRelay + Vector3(0.20, 1.14, 0.0), Vector3(0.30, 0.13, 0.22))
+    installed_cartridge = _cartridge(self, targets.RestoreRelay + Vector3(0.12, 1.18, 0.0))
     _sign("SERVICE GATE", gate_pos + Vector3(0, 3.43, 0.49))
 
     automaton = _box(self, _position("automaton") + Vector3(0, 0.95, 0), Vector3(0.82, 0.78, 0.64), "#a78360")
@@ -159,7 +160,7 @@ func _ready() -> void:
     pawn = Pawn.new()
     pawn.position = _position("entrance")
     add_child(pawn)
-    held_cartridge = _cartridge(pawn.head, Vector3(0.37, -0.33, -0.54), Vector3(0.23, 0.12, 0.16))
+    held_cartridge = _cartridge(pawn.head, Vector3(0.37, -0.33, -0.54), 0.5)
     _build_hud()
     update_model(model)
 
@@ -206,10 +207,12 @@ func _sign(text: String, at: Vector3) -> Label3D:
     add_child(label)
     return label
 
-func _cartridge(parent: Node3D, at: Vector3, size: Vector3) -> MeshInstance3D:
-    var casing := _box(parent, at, size, "#b8a476")
-    _box(casing, Vector3(0, size.y * 0.52, 0), Vector3(size.x * 0.55, 0.018, size.z * 0.85), "#558b81")
-    return casing
+func _cartridge(parent: Node3D, at: Vector3, display_scale: float = 1.0) -> Node3D:
+    var model := CartridgeModel.instantiate() as Node3D
+    model.position = at
+    model.scale = Vector3.ONE * display_scale
+    parent.add_child(model)
+    return model
 
 func _add_terminal(action: String, screen_at: Vector3, camera_at: Vector3) -> void:
     var terminal := YardTerminal.new()

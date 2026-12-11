@@ -1,0 +1,40 @@
+# Velin relay cartridge. Millimetres, centered at the assembly origin.
+units("mm")
+
+boot = box(480, 320, 38, z0=-110)
+  | bevel(vertical, 21)
+  | mat("Rubber bumper", color=(0.24, 0.28, 0.27), roughness=0.93)
+
+housing = box(456, 298, 147, z0=-79)
+  | bevel(vertical, 23)
+  | mat("Ochre enamel", color=(0.64, 0.52, 0.34), metallic=0.2, roughness=0.73)
+
+cap = box(452, 296, 29, z0=64)
+  | bevel(vertical, 22)
+  | mat("Teal cap", color=(0.29, 0.51, 0.46), metallic=0.18, roughness=0.71)
+
+grip_left = box(37, 46, 17, z0=89)
+  | move(-91, 24, 0)
+  | mat("Rubber grip", color=(0.19, 0.24, 0.24), roughness=0.88)
+grip_right = box(37, 46, 17, z0=89)
+  | move(91, 24, 0)
+  | mat("Rubber grip", color=(0.19, 0.24, 0.24), roughness=0.88)
+grip = box(213, 38, 12, z0=98)
+  | bevel(vertical, 6)
+  | move(0, 24, 0)
+  | mat("Rubber grip", color=(0.19, 0.24, 0.24), roughness=0.88)
+
+socket_plate = box(171, 15, 70, z0=-39)
+  | bevel(vertical, 3)
+  | move(82, -151, 0)
+  | mat("Connector plate", color=(0.22, 0.30, 0.30), metallic=0.3, roughness=0.78)
+socket_left = box(39, 3, 25, z0=-16)
+  | move(43, -158, 0)
+  | mat("Contact", color=(0.76, 0.67, 0.47), metallic=0.42, roughness=0.58)
+socket_right = box(39, 3, 25, z0=-16)
+  | move(119, -158, 0)
+  | mat("Contact", color=(0.76, 0.67, 0.47), metallic=0.42, roughness=0.58)
+
+badge = box(122, 7, 45, z0=-28)
+  | move(-124, -148, 0)
+  | mat("Enamel badge", color=(0.78, 0.73, 0.57), roughness=0.88)

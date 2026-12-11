@@ -38,3 +38,7 @@ The district figure uses Godot primitives with feet at the origin and one world 
 Boots, visible hands and a tool pocket add detail to the shared workwear silhouette. The relay bay uses metre-scale fabricated frames, bulkheads, station shells and mounting panels. Shared triplanar concrete and tread materials tile at fixed world scales with nearest mipmapped sampling. The two 64×64 textures and the mono relay loop are original project assets. The loop is a sum of periodic tones at 22,050 Hz. Separate emissive fixtures and a status sign communicate the amber offline and teal operating states. The automaton’s eye shows its warning and recovery phases, then flashes when Rust accepts a pulse that lowers integrity.
 
 Faction appearance is public scenario data. The yard shows the controller’s official colors and emblem above a separate measure of the largest public support share, including neutral. Civic Plaza registry desks use the same faction data. An organization without a profile keeps its name and uses neutral styling.
+
+## Scripted prop models
+
+The relay cartridge is the first reusable Sculta-authored prop. Its source and pinned GLB export command are in [Velin model sources](../asset_sources/README.md). Use this workflow for small rigid props with repeatable dimensions and materials. The Godot scene owns the placement and collision. The simulation owns the object's custody.
