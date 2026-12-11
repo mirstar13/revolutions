@@ -50,3 +50,16 @@ blender --background --factory-startup --python-exit-code 1 --python asset_sourc
 ```
 
 The model's origin is at the feet. Its face points toward −Z in Godot, and the gameplay capsule remains part of the owning character scene. [Blender source](characters/workwear.py)
+
+## Foundry 01 models and contact audio
+
+The original workwear source exports the body, camera-filtered head, skinned canvas overvest and utility belt on a shared skeleton. The head shares the standard rig and remains visible in third person. The wardrobe meshes share the body pose and can be changed independently. Foundry uses the same workbench, crate, tool case, bench, locker, doorframe, monitor and luminaire as the district.
+
+| Foundry model | Editable Sculta source | Export | Dimensions (X × Y × Z) |
+|---|---|---|---|
+| Office door | [Source](foundry/office_door.sculta) | [GLB](../frontends/godot/assets/foundry/office_door.glb) | 1.68 × 2.38 × 0.198 m |
+| Fabrication press | [Source](foundry/fabrication_press.sculta) | [GLB](../frontends/godot/assets/foundry/fabrication_press.glb) | 3.28 × 2.346 × 1.40 m |
+
+Both models were authored for Revolutions. The editable sources and exports are included with the project. Sculta’s GPL covers the authoring tool. They use a floor-centered origin. The door scene offsets the leaf half its width from the hinge. Rebuild with the Sculta 0.4.6 command above, using `asset_sources/foundry` and `frontends/godot/assets/foundry`.
+
+Rebuild the original 22.05 kHz mono concrete, wood and steel contact samples with `python3 asset_sources/foundry/contact_audio.py`. The same spatial emitter pool serves footsteps, the hinged door and rigid-body impacts. [Editable audio source](foundry/contact_audio.py)

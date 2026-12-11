@@ -41,11 +41,11 @@ class FigureMesh:
         self.faces.append(tuple(range(len(self.vertices) - sides, len(self.vertices))))
         self.face_materials.extend([surface] * (2 + (len(rings) - 1) * sides))
 
-    def object(self, rig, materials):
-        mesh = bpy.data.meshes.new("Velin workwear")
+    def object(self, rig, materials, name):
+        mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.vertices, [], self.faces)
         mesh.update()
-        actor = bpy.data.objects.new("Workwear mesh", mesh)
+        actor = bpy.data.objects.new(name, mesh)
         bpy.context.collection.objects.link(actor)
         for surface in materials:
             mesh.materials.append(surface)
@@ -96,7 +96,10 @@ def armature():
 
 def workwear(rig):
     mesh = FigureMesh()
-    coat, fabric, leather, skin, hair, pin = range(6)
+    head = FigureMesh()
+    vest = FigureMesh()
+    belt = FigureMesh()
+    coat, fabric, leather, skin, hair, pin, canvas, webbing = range(8)
     materials = [
         material("Workwear", (0.18, 0.26, 0.24)),
         material("Trousers", (0.084, 0.107, 0.111)),
@@ -104,24 +107,37 @@ def workwear(rig):
         material("Skin", (0.51, 0.32, 0.20)),
         material("Hair and trim", (0.052, 0.039, 0.032)),
         material("Safety brass", (0.50, 0.34, 0.15)),
+        material("Ochre canvas", (0.52, 0.32, 0.15)),
+        material("Utility webbing", (0.24, 0.21, 0.16)),
     ]
     mesh.section("Hips", fabric, [(0, 0, 0.87, 0.195, 0.104), (0, 0, 1.00, 0.19, 0.108)])
     mesh.section("Chest", coat, [(0, 0, 0.965, 0.192, 0.106), (0, 0, 1.29, 0.218, 0.128), (0, 0, 1.38, 0.218, 0.105), (0, 0, 1.42, 0.107, 0.079)])
     mesh.section("Chest", hair, [(0, 0.02, 1.375, 0.106, 0.081), (0, 0.015, 1.435, 0.088, 0.066)])
     mesh.section("Chest", hair, [(0, 0.107, 1.03, 0.009, 0.011), (0, 0.121, 1.31, 0.009, 0.01), (0, 0.097, 1.381, 0.008, 0.01)], 4)
     mesh.section("Chest", pin, [(-0.10, 0.114, 1.255, 0.03, 0.013), (-0.10, 0.118, 1.278, 0.03, 0.012)], 4)
-    mesh.section("Head", skin, [(0, 0.014, 1.39, 0.066, 0.057), (0, 0.025, 1.47, 0.118, 0.085), (0, 0.009, 1.60, 0.139, 0.113), (0, -0.003, 1.686, 0.111, 0.092)])
-    mesh.section("Head", hair, [(0, -0.025, 1.607, 0.139, 0.099), (0, -0.015, 1.697, 0.139, 0.112), (0, -0.014, 1.729, 0.106, 0.088)])
-    mesh.section("Head", skin, [(0, 0.106, 1.515, 0.019, 0.022), (0, 0.104, 1.565, 0.021, 0.016)], 4)
+    head.section("Head", skin, [(0, 0.014, 1.39, 0.066, 0.057), (0, 0.025, 1.47, 0.118, 0.085), (0, 0.009, 1.60, 0.139, 0.113), (0, -0.003, 1.686, 0.111, 0.092)])
+    head.section("Head", hair, [(0, -0.025, 1.607, 0.139, 0.099), (0, -0.015, 1.697, 0.139, 0.112), (0, -0.014, 1.729, 0.106, 0.088)])
+    head.section("Head", skin, [(0, 0.106, 1.515, 0.019, 0.022), (0, 0.104, 1.565, 0.021, 0.016)], 4)
     for sign, side in [(-1, "L"), (1, "R")]:
-        mesh.section("Head", hair, [(sign * 0.056, 0.105, 1.565, 0.017, 0.012), (sign * 0.056, 0.107, 1.576, 0.016, 0.012)], 4)
+        head.section("Head", hair, [(sign * 0.056, 0.105, 1.565, 0.017, 0.012), (sign * 0.056, 0.107, 1.576, 0.016, 0.012)], 4)
         mesh.section("UpperArm." + side, coat, [(sign * 0.257, 0, 1.12, 0.065, 0.081), (sign * 0.226, 0, 1.37, 0.084, 0.091), (sign * 0.215, 0, 1.40, 0.071, 0.073)])
         mesh.section("Forearm." + side, coat, [(sign * 0.262, 0, 0.938, 0.050, 0.058), (sign * 0.258, 0, 1.152, 0.064, 0.081)])
         mesh.section("Forearm." + side, skin, [(sign * 0.262, 0.014, 0.859, 0.039, 0.043), (sign * 0.262, 0, 0.952, 0.046, 0.050)])
         mesh.section("Thigh." + side, fabric, [(sign * 0.111, 0.009, 0.505, 0.074, 0.075), (sign * 0.108, 0, 0.965, 0.093, 0.097)])
         mesh.section("Shin." + side, fabric, [(sign * 0.111, 0, 0.128, 0.061, 0.067), (sign * 0.111, 0.015, 0.541, 0.072, 0.077)])
         mesh.section("Foot." + side, leather, [(sign * 0.111, 0.048, 0.0, 0.078, 0.137), (sign * 0.111, 0.042, 0.067, 0.077, 0.125), (sign * 0.111, -0.005, 0.173, 0.065, 0.073)])
-    mesh.object(rig, materials)
+    vest.section("Chest", canvas, [
+        (0, 0.006, 1.034, 0.222, 0.127),
+        (0, 0.006, 1.267, 0.234, 0.145),
+        (0, 0.006, 1.361, 0.231, 0.121),
+        (0, 0.006, 1.389, 0.117, 0.100),
+    ])
+    belt.section("Hips", webbing, [(0, 0, 0.914, 0.205, 0.113), (0, 0, 0.966, 0.204, 0.114)])
+    belt.section("Hips", webbing, [(0.131, 0.082, 0.881, 0.062, 0.048), (0.131, 0.082, 0.979, 0.065, 0.048)], 4)
+    mesh.object(rig, materials, "Workwear")
+    head.object(rig, materials, "FaceAndHair")
+    vest.object(rig, materials, "CanvasVest")
+    belt.object(rig, materials, "UtilityBelt")
 
 
 def clips(rig):

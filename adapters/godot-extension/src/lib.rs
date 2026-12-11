@@ -8,6 +8,8 @@ use sim_core::{
     World, YardLayout, YardPoint,
 };
 
+mod foundry;
+
 struct RevolutionExtension;
 // SAFETY: all engine interaction uses godot-rust's generated bindings on Godot's main thread.
 // This type has no manual FFI callbacks or shared mutable simulation state.

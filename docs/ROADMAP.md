@@ -18,6 +18,10 @@ Milestones are ordered by dependency and acceptance gates, not calendar estimate
 
 M1 and M2 are intentionally early to protect the action-RPG identity. Economic and narrative depth should be developed through integrated slices rather than waiting until every subsystem is complete. Rearrange M3–M8 when dependencies warrant, with documented decisions.
 
+## Parallel action development
+
+The permanent action track runs alongside M3 society development. Foundry 01 is its separately launched industrial sandbox. A0–A2 cover the facility, a shared humanoid and physical interaction. A3 adds recorded exertion at the hall step drill and recovery at the courtyard bench. Later milestones cover encounters, NPC detail levels, modular damage and vehicles. [Action roadmap](ACTION_ROADMAP.md)
+
 ## M0 concrete boundaries
 
 Implement 3 fictional organizations, 2–3 locations, 12–30 persistent people, 2–3 institutions. Seeded historical run 30–90 days, meaningful ordered events and a bounded repeatable observer CLI. A small autonomous daily routine includes membership/application or departure, employment/service or resource transaction, and territory/support evolution through abstract fictional scenario events. Demonstrate independent territorial controller and support; no actual combat simulation yet. One event-grounded mission/opportunity with autonomous resolution, two contradictory claims with restricted knowledge, an entity timeline and historical export/import or snapshot continuation. SQLite minimal persistence, versioned data, deterministic digest and replay. Godot bridge: run same sim core, display stable entities, step/observe, interact through one validated command, and change environment from state. Primitive geometry only. If native integration blocked, leave a documented working core, implement buildable adapter source where feasible, and report unverified checks rather than inventing success. No fake Godot game using a duplicate simulation.

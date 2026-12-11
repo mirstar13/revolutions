@@ -45,6 +45,8 @@ pub struct PersonView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scheduled_activity: Option<Activity>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub winded: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub profile: Option<ResidentProfile>,
 }
 #[derive(Debug, Clone, Serialize)]
@@ -69,6 +71,8 @@ pub struct SnapshotView {
     pub institutions: Vec<Institution>,
     pub reports: Vec<ReportView>,
     pub own_balance: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exertion_stations: Option<ExertionStations>,
     pub opportunity: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub yard: Option<YardView>,
@@ -145,6 +149,7 @@ impl World {
         }
         Ok(SnapshotView {
             tick: self.tick,
+            exertion_stations: self.scenario.exertion,
             actor,
             people: self
                 .people
@@ -153,6 +158,11 @@ impl World {
                     id: p.id,
                     name: p.name.clone(),
                     active: p.active,
+                    winded: self
+                        .scenario
+                        .exertion
+                        .filter(|_| actor.is_none() || actor == Some(p.id))
+                        .map(|_| self.winded(p.id)),
                     location: p.location,
                     memberships: p.memberships.iter().copied().collect(),
                     employment: p.employment,

@@ -49,6 +49,8 @@ pub struct ItemLayout {
     pub id: ItemId,
     pub name: String,
     pub initial_container: ContainerId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<PersonId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,6 +93,8 @@ pub struct ItemView {
     pub id: ItemId,
     pub name: String,
     pub place: ItemPlace,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<PersonId>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -176,6 +180,12 @@ impl InventoryLayout {
                 || !items.insert(item.id)
                 || item.name.trim().is_empty()
                 || !containers.contains(&item.initial_container)
+                || item.owner.is_some_and(|owner| {
+                    !scenario.people.iter().any(|person| person.id == owner)
+                        || self.containers.iter().any(|container| {
+                            container.id == item.initial_container && container.sale.is_some()
+                        })
+                })
             {
                 return Err("invalid or duplicate item definition".into());
             }
@@ -396,6 +406,7 @@ impl World {
             id: item.id,
             name: item.name.clone(),
             place: state.places[&item.id],
+            owner: item.owner,
         };
         let carried = actor
             .and_then(|actor| state.carried(actor))

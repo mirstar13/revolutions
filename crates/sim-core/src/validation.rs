@@ -6,6 +6,9 @@ fn unique<T: Ord>(ids: impl Iterator<Item = T>, expected: usize) -> bool {
 }
 impl Scenario {
     pub fn validate(&self) -> Result<()> {
+        if let Some(stations) = self.exertion {
+            stations.validate(self)?;
+        }
         if self.schema != SCHEMA {
             return Err("unsupported scenario schema".into());
         }
@@ -452,6 +455,7 @@ impl World {
         if history != self.history {
             return Err("history index mismatch".into());
         }
+        self.validate_exertion_history()?;
         self.validate_cooperative_history()?;
         self.validate_public_sentiment()?;
         if inventory_history != self.inventory

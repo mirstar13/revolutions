@@ -1,0 +1,25 @@
+version = 1
+
+[[containers]]
+id = 101
+name = "Workshop dispatch pad"
+location = 101
+at = { x = -1150, z = -430 }
+contact = { radius_cm = 175 }
+capacity = 1
+access = { Personal = { resident = 101 } }
+
+[[containers]]
+id = 102
+name = "Hall receipt pad"
+location = 101
+at = { x = 515, z = -485 }
+contact = { radius_cm = 175 }
+capacity = 1
+access = { Personal = { resident = 101 } }
+
+[[items]]
+id = 101
+name = "Tagged work case"
+initial_container = 101
+owner = 101

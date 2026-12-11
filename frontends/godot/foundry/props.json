@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "definitions": [
+    {"id":"crate", "name":"Pine shipping crate", "mesh":"supply_crate", "bounds":[0.90,0.58,0.65], "mass_kg":8.0, "material":"wood", "audio":"wood", "condition":94, "capabilities":["grab"]},
+    {"id":"case", "name":"Steel tool case", "mesh":"repair_tool_case", "bounds":[0.43,0.231,0.262], "mass_kg":2.5, "material":"metal", "audio":"metal", "condition":86, "capabilities":["grab","store"]},
+    {"id":"bench", "name":"Maintenance bench", "mesh":"courtyard_bench", "bounds":[1.76,0.501,0.46], "mass_kg":13.0, "material":"wood", "audio":"wood", "condition":75, "capabilities":["grab"]},
+    {"id":"tagged", "name":"Tagged work case", "mesh":"repair_tool_case", "bounds":[0.43,0.231,0.262], "mass_kg":3.0, "material":"metal", "audio":"metal", "condition":98, "capabilities":["tagged"], "item_id":101},
+    {"id":"door", "name":"Office door", "mesh":"office_door", "bounds":[1.68,2.38,0.198], "mass_kg":24.0, "material":"metal", "audio":"metal", "condition":89, "capabilities":["hinge"]}
+  ],
+  "instances": [
+    {"id":"courtyard.crate", "definition":"crate", "at":[0.0,0.00,10.55], "yaw_degrees":9},
+    {"id":"workshop.crate", "definition":"crate", "at":[-11.10,0.00,-2.3], "yaw_degrees":-14},
+    {"id":"workshop.case", "definition":"case", "at":[-12.5,0.00,-3.9], "yaw_degrees":22},
+    {"id":"hall.bench", "definition":"bench", "at":[-3.85,0.00,-4.7], "yaw_degrees":0},
+    {"id":"tagged.dispatch", "definition":"tagged"},
+    {"id":"offices.door", "definition":"door", "at":[11.15,0.00,0.97]}
+  ]
+}

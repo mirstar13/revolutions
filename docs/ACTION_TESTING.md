@@ -1,0 +1,49 @@
+# Foundry 01 testing
+
+Use Godot 4.7.2 and Rust 1.100.1, the versions pinned for Velin.
+
+```sh
+cargo build --locked -p godot-extension
+python3 tools/prepare-godot.py
+godot --path frontends/godot res://foundry/foundry_01.tscn
+bash tools/test-godot.sh foundry_smoke
+```
+
+On Windows use the same launch arguments with the console executable or Godot alias. Use `python tools/prepare-godot.py --godot <executable>` if the executable is outside PATH.
+
+## Acceptance
+
+The independent smoke suite exercises the native Foundry bridge, scene reset, pause and single stepping, both camera views, condition profiles, wall and camera clearance, low traversal, manipulated object identity, storage, invalid uses and replay of tagged custody. Compare physical positions with tolerances. Compare custody views and Rust digests exactly. Both CI platforms include Foundry in their Godot suite list. Run the existing Velin suites and strategic digest tests alongside the Foundry checks.
+
+```sh
+cargo test --locked -p sim-core --test foundry
+godot --headless --path frontends/godot --fixed-fps 60 --script foundry_smoke.gd
+```
+
+## Interactive route
+
+Start in the courtyard. Walk through the central opening into the hall and use the west workshop and east office door. Walk the control room ramp and inspect the console. Switch views while moving and while holding a crate. Rotate a held crate, release it beside a wall and wait for it to settle. Move a small ordinary prop to the storage locker. Take the tagged case from the workshop pad and store it on the hall pad. Checkpoint, move it again, restore, then run replay from the developer panel. Use a slow condition preset, verify its effect in both views, and reset.
+
+For A3, leave the movement preset on **Follow character**. Press **E** beside the hall step drill, check for **Winded**, and switch views while moving. Checkpoint in F1, rest at the courtyard bench, verify replay, then restore and check that the movement limit returns. Repeat in practice mode and verify the command count stays fixed. The native regression also checks independent NPC exertion, privacy, invalid contacts and rejection of altered journal data.
+
+Assess camera comfort, head and body clearance, readability, sound, physical responsiveness and whether both perspectives can complete the route. Record hardware, viewport, software settings and workload for performance samples.
+
+## Rendered route and frame sample
+
+Set a writable capture filename prefix to record both camera views, the control room, a manipulated crate, the developer panel and the tagged case route. Add the benchmark switch for 120 measured draws at the courtyard spawn after 40 warm-up draws.
+
+```sh
+REVOLUTION_FOUNDRY_BENCHMARK=1 REVOLUTION_FOUNDRY_CAPTURE_PREFIX=/tmp/foundry \
+  godot --path frontends/godot --disable-vsync --fixed-fps 60 --resolution 1280x800 --script foundry_smoke.gd
+```
+
+The sample includes Godot simulation and rendering at the courtyard spawn. Keep driver, window size, renderer and current workload with the result. Assess subjective feel and sound in a separate interactive playtest.
+
+| Window | Mean of 120 draws | Draw calls in last frame |
+|---|---:|---:|
+| 800 × 600 | 19.56 ms | 331 |
+| 1280 × 800 | 41.89 ms | 331 |
+
+Measured on the AMD EPYC 9V74 cloud instance with Mesa llvmpipe and Godot 4.7.2 Compatibility. The scripted route used an ALSA null device for the rendered checks. Linux validation included the 12 Godot suites, the 65 Rust tests and exact replay of six current and three older Velin saves.
+
+The A3 exertion increment passed 66 Rust tests, all 12 Linux Godot suites and exact replay of six earlier Velin SQLite saves. Its automated rendered route passed at 800 × 600 with Godot 4.7.2 Compatibility and Mesa llvmpipe. The courtyard averaged 20.58 ms across 120 draws with 333 draw calls in the last frame. Windows play feel and sound still require a human playtest.

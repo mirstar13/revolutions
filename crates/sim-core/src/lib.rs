@@ -4,6 +4,8 @@ mod civic;
 mod companion;
 mod cooperative;
 mod district;
+mod exertion;
+pub use exertion::{ActivityContact, ExertionStations};
 mod inventory;
 mod lending;
 mod model;
@@ -473,6 +475,11 @@ impl World {
                 EventKind::PlayerControlBound
             }
 
+            Command::ActivityContact { action, at } => {
+                self.exertion_contact(&actor, action, at)?;
+                audience = Audience::Restricted([actor.id].into());
+                EventKind::ExertionChanged { action }
+            }
             Command::Quay { action, at } => {
                 let outcome = self.apply_quay(&actor, action, at)?;
                 location = outcome.location;

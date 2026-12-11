@@ -217,6 +217,8 @@ pub struct Scenario {
     pub cooperative_charter: Option<crate::CooperativeCharter>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public_sentiment: Option<crate::PublicSentiment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exertion: Option<crate::ExertionStations>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.
@@ -226,6 +228,10 @@ pub struct Controller {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    ActivityContact {
+        action: crate::ActivityContact,
+        at: YardPoint,
+    },
     /// Trusted local session assignment, recorded at the current simulation tick.
     BindPlayer {
         character: PersonId,
@@ -323,6 +329,9 @@ pub enum Entity {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
+    ExertionChanged {
+        action: crate::ActivityContact,
+    },
     PlayerControlBound,
     InventoryMoved {
         transfer: crate::InventoryTransfer,

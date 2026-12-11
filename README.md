@@ -65,6 +65,20 @@ For live developer controls, start an observer from a save and open the loopback
 cargo run --locked -p sim-cli -- developer-observe --save /tmp/velin-society.db
 ```
 
+## Launch Foundry 01
+
+Foundry 01 is the independent action sandbox for the permanent development track. Use Godot 4.7.2 and Rust 1.100.1.
+
+```sh
+cargo build --locked -p godot-extension
+python3 tools/prepare-godot.py
+godot --path frontends/godot res://foundry/foundry_01.tscn
+```
+
+Use **WASD** and the mouse, **Shift** to sprint, **Space** to jump and **V** to switch views. Aim at an ordinary prop and click to grip or release it. **Q/R** turns it and the wheel adjusts reach. **E** operates doors, storage pads, the workshop locker and the control terminal. **F1** opens the local developer panel with reset, spawn, pause, single stepping, condition, clothing and diagnostics.
+
+Try carrying the tagged case from the workshop dispatch pad to the hall receipt pad. Press **E** at the step drill inside the hall, switch views, then rest with **E** at the marked courtyard bench. F1 offers practice without recording. Checkpoint and replay cover custody and character exertion. The surrounding props reset with the sandbox. [Action roadmap](docs/ACTION_ROADMAP.md) · [Interactive route and tests](docs/ACTION_TESTING.md)
+
 ## Play the Velin district
 
 From the repository root, build the native adapter, prepare the project, and launch Godot 4.7.2.

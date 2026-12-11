@@ -1,0 +1,179 @@
+schema = 1
+content_version = "foundry-01-2"
+name = "Foundry 01"
+control_day = 10
+incident_day = 2
+incident_location = 101
+incident_source = 103
+clinic = 101
+factory = 102
+courier = 103
+neutral_actor = 101
+membership_period = 7
+production_per_day = 3
+service_per_day = 2
+shipment_days = 1
+
+[exertion]
+location = 101
+work = { x = -530, z = -821 }
+rest = { x = -820, z = 370 }
+contact = { radius_cm = 145 }
+
+[[organizations]]
+id = 101
+name = "Foundry Operations"
+
+[[organizations]]
+id = 102
+name = "Maintenance Guild"
+
+[[organizations]]
+id = 103
+name = "Safety Office"
+
+[[locations]]
+id = 1
+name = "Foundry test grounds"
+controller = 101
+successor = 102
+support = { factions = { 101 = 2500, 102 = 2500, 103 = 2500 }, neutral = 2500 }
+welfare = 45
+condition = 70
+
+[[locations]]
+id = 101
+parent = 1
+name = "Foundry 01"
+controller = 101
+successor = 102
+support = { factions = { 101 = 2500, 102 = 2500, 103 = 2500 }, neutral = 2500 }
+welfare = 45
+condition = 70
+
+[[institutions]]
+id = 101
+name = "First aid room"
+kind = "Clinic"
+location = 101
+owner = 101
+operator = 103
+officer = 102
+stock = 0
+
+[[institutions]]
+id = 102
+name = "Fabrication shop"
+kind = "Factory"
+location = 101
+owner = 101
+operator = 101
+officer = 103
+stock = 12
+
+[[people]]
+id = 101
+name = "Ren Vale"
+location = 101
+active = true
+balance = 0
+memberships = []
+
+[[people]]
+id = 102
+name = "Elo Brink"
+location = 101
+active = true
+balance = 0
+memberships = [103]
+employment = 101
+
+[[people]]
+id = 103
+name = "Sima Karr"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 104
+name = "Lio Marsh"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 105
+name = "Tavi Bell"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 106
+name = "Ira Venn"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 107
+name = "Renna Holt"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 108
+name = "Pavel Orra"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 109
+name = "Nell Daro"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 110
+name = "Ari Penn"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 111
+name = "Lena Ross"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 112
+name = "Jori Lin"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102

@@ -6,11 +6,22 @@ const CLIPS := [&"Idle", &"Walk", &"CarryIdle", &"Carry", &"Jump"]
 
 var figure := Model.instantiate() as Node3D
 var animator: AnimationPlayer
+var skeleton: Skeleton3D
 var motion: StringName = &""
+var vest: MeshInstance3D
+var belt: MeshInstance3D
 
 func _ready() -> void:
     add_child(figure)
     animator = figure.find_child("AnimationPlayer", true, false) as AnimationPlayer
+    skeleton = figure.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
+    var face := figure.find_child("FaceAndHair", true, false) as MeshInstance3D
+    vest = figure.find_child("CanvasVest", true, false) as MeshInstance3D
+    belt = figure.find_child("UtilityBelt", true, false) as MeshInstance3D
+    if face != null:
+        face.set_layer_mask_value(1, false)
+        face.set_layer_mask_value(2, true)
+    set_workwear(false, false)
     if animator == null:
         push_error("The workwear rig has no animation player")
         return
@@ -20,6 +31,12 @@ func _ready() -> void:
             return
         animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
     pose(0.0)
+
+func set_workwear(canvas_vest: bool, utility_belt: bool) -> void:
+    if vest != null:
+        vest.visible = canvas_vest
+    if belt != null:
+        belt.visible = utility_belt
 
 func set_coat(tint: Color) -> void:
     for node in figure.find_children("*", "MeshInstance3D", true, false):

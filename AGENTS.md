@@ -4,6 +4,10 @@
 
 Read `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/TESTING.md` and the domain specifications relevant to the task. The first assignment is `CODEX_MASTER_PROMPT.md`. Design documents describe the long-term vision; they are not blanket authorization to implement everything now. Current task scope takes priority over future features. Record conflicts or deviations explicitly.
 
+## Permanent action track
+
+Foundry 01 is the independent action development scenario. Develop and validate action gameplay in parallel with M3 society work. Before action changes, read [ACTION_DESIGN.md](docs/ACTION_DESIGN.md), [ACTION_ARCHITECTURE.md](docs/ACTION_ARCHITECTURE.md), [ACTION_ROADMAP.md](docs/ACTION_ROADMAP.md) and [ACTION_TESTING.md](docs/ACTION_TESTING.md). Use one character across camera modes. Keep sandbox developer controls away from campaign permissions and run the standalone Foundry tests alongside affected Velin regressions.
+
 ## Non-negotiable architecture
 
 - Rust owns authoritative persistent state. Godot 4 is the initial presentation and active physics frontend, via godot-rust/GDExtension. A separate Go renderer may later use the same API via IPC. Never require either frontend to run the core.
