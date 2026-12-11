@@ -59,6 +59,12 @@ Create an offline developer inspector for any save, then open the resulting HTML
 cargo run --locked -p sim-cli -- developer-report --save /tmp/velin-society.db --out velin-report.html
 ```
 
+For live developer controls, start an observer from a save and open the loopback address it prints. Use **Run**, **Pause** or the advance buttons to observe the same campaign. **Start from seed** starts a fresh in-memory run using the save's scenario. The toolbar shows event counts, journal buffer memory and advance timing.
+
+```sh
+cargo run --locked -p sim-cli -- developer-observe --save /tmp/velin-society.db
+```
+
 ## Play the Velin district
 
 From the repository root, build the native adapter, prepare the project, and launch Godot 4.7.2.
@@ -117,6 +123,8 @@ In a fresh campaign, take the west exit from Civic Plaza to the **Industrial Wor
 
 Quarter residents can press E at the **Tool lending cabinet** outside the assembly to borrow a case. In **Your Home**, press E at the locker to store or retrieve it. E at the lending cabinet returns the case. Carry one case at a time and store one in your locker. Saves preserve which case is in each container or in hand.
 
+Oren's repair counter has a separate case for sale. Use E with an empty carry slot to pay the posted price and take the case. The journal lists the offer while the case is in stock. Paid stock and case custody survive reload.
+
 A workshop shift also qualifies Mira to volunteer at the **Lending Office** near the quarter entrance. Press E at the desk and Enter to confirm. Volunteer before day 3 or during a later vacancy. During your four-day term, use the same terminal to open lending to visitors or restore residents-only access. The **Lending Delegation** desk across the courtyard lets you share that power with a qualified resident. Both the delegation and visitor access end with the term. Visitors can still return cases they borrowed. The journal's **Wait a day** control lets you see an eligible NPC take office after a vacancy.
 
 A qualified resident can also register the **Courtyard Co-op** at the nearby **Cooperative Registry**. Press E and Enter to register, join or leave. Register before day 8 to found it yourself, or let a qualified NPC with matching beliefs found it. Other eligible NPCs can join as days pass. The co-op stays open while anyone belongs to it. Leaving as the last member closes it permanently and keeps its records available in the developer inspector.
@@ -140,7 +148,7 @@ Use **Save** and **Load** in the civic journal. The district slot is `user://cli
 To observe the courier delivery, quay standby recovery, assembly vote, lending appointments and a resident founding the cooperative from the CLI, run a nine-day campaign.
 
 ```sh
-cargo run --locked -p sim-cli -- run --yard-layout scenarios/service_yard.toml --district-layout scenarios/clinic_district.toml --neighborhood scenarios/velin_residents.toml --workshop-layout scenarios/workshop_shift.toml --companion-layout scenarios/clinic_companion.toml --civic-plaza scenarios/civic_plaza.toml --waterfront scenarios/east_quay.toml --social-profiles scenarios/velin_social_profiles.toml --quarter scenarios/workers_quarter.toml --inventory scenarios/workers_quarter_inventory.toml --lending-charter scenarios/workers_quarter_lending.toml --cooperative-charter scenarios/courtyard_cooperative.toml --days 9 --save /tmp/velin-clinic.db
+cargo run --locked -p sim-cli -- run --yard-layout scenarios/service_yard.toml --district-layout scenarios/clinic_district.toml --neighborhood scenarios/velin_residents.toml --workshop-layout scenarios/workshop_shift.toml --companion-layout scenarios/clinic_companion.toml --civic-plaza scenarios/civic_plaza.toml --waterfront scenarios/east_quay.toml --social-profiles scenarios/velin_social_profiles.toml --quarter scenarios/workers_quarter.toml --inventory scenarios/workers_quarter_inventory.toml --lending-charter scenarios/workers_quarter_lending.toml --cooperative-charter scenarios/courtyard_cooperative.toml --public-sentiment scenarios/velin_public_sentiment.toml --days 9 --save /tmp/velin-clinic.db
 cargo run --locked -p sim-cli -- inspect --save /tmp/velin-clinic.db --actor 1
 cargo run --locked -p sim-cli -- replay --save /tmp/velin-clinic.db
 ```

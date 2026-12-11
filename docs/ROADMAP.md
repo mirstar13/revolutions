@@ -97,7 +97,7 @@ Fresh Velin districts give six residents authored beliefs, civic engagement and 
 
 ### Developer inspector
 
-The CLI can export a read-only offline HTML inspector from a SQLite campaign. It uses the core's developer snapshot and ordered event stream to show locations, characters, factions, institutions and searchable event history. Legends adds character biographies, organization chronicles and links to the recorded causes of events. Live simulation controls and performance views are future increments. [Export command](../README.md)
+The CLI can export a read-only offline HTML inspector from a SQLite campaign. It uses the core's developer snapshot and ordered event stream to show locations, characters, factions, institutions and searchable event history. Legends adds character biographies, organization chronicles and links to the recorded causes of events. The live loopback observer adds campaign stepping, pause, reseeding and journal metrics to the same views. [Inspector commands](../README.md)
 
 ### Workers’ Quarter assembly
 
@@ -126,3 +126,15 @@ Authored lighting and haze profiles blend across the quarter, quay, freight basi
 ### Cooperative lifecycle
 
 Qualified quarter residents can found, join or leave the Courtyard Co-op. The charter's public platform and the residents' existing beliefs determine autonomous enrollment. The co-op can continue after its founder leaves, and the final departure archives the organization under its original ID. The inspector shows its membership, platform, status and recorded transitions. [Cooperative checks](TESTING.md#cooperative-lifecycle)
+
+### Shared characters and physical components
+
+The Service Yard and Workers’ Quarter reuse local contact checks, terminal focus, multi-page applications and carried-item presentation. The cooperative registry has a separate charter page. The yard's fictional pulse encounter owns its own timing, effects and audio. The modular kit adds a counter terminal, public bench and rowhouse bed. The pawn, companion and pedestrians share a Blender-authored workwear rig with idle, walk, carry and jump animation. [Asset sources](../asset_sources/README.md)
+
+### Public sentiment and resident aspirations
+
+Visible clinic, quay and assembly outcomes move local public support in small recorded steps. Residents' temperament, aspirations and recent shared work inform affiliation decisions alongside their political beliefs. The inspector exposes these decisions through updated profiles and evidence links. [Rules and checks](TESTING.md#public-sentiment-and-live-observer)
+
+### Quarter repair counter
+
+The physical repair counter sells finite stock through the same inventory and credit rules as other item transfers. Its offer appears in the journal and reflects the fixture's merchant, price and actual remaining stock. Buyer and seller can later recall their transaction in a courtyard conversation. [Inventory checks](TESTING.md#quarter-inventory)

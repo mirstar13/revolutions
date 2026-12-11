@@ -40,6 +40,35 @@ pub struct ResidentProfile {
     pub civic_engagement: u8,
     pub fabrication: u8,
     pub beliefs: PoliticalPositions,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperament: Option<Temperament>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aspiration: Option<Aspiration>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Temperament {
+    pub caution: u8,
+    pub sociability: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Aspiration {
+    LocalAutonomy,
+    WorkerRepresentation,
+    PublicService,
+}
+
+impl Aspiration {
+    fn score(self, positions: PoliticalPositions) -> i16 {
+        let priority = match self {
+            Self::LocalAutonomy => positions.local_autonomy,
+            Self::WorkerRepresentation => positions.worker_representation,
+            Self::PublicService => positions.public_services,
+        };
+        i16::from(priority) / 10
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,6 +114,9 @@ impl SocialProfiles {
                 || profile.civic_engagement > 100
                 || profile.fabrication > 100
                 || !profile.beliefs.valid()
+                || profile
+                    .temperament
+                    .is_some_and(|traits| traits.caution > 100 || traits.sociability > 100)
             {
                 return Err("invalid or duplicate resident profile".into());
             }
@@ -168,7 +200,20 @@ impl World {
         profile: &ResidentProfile,
         platforms: &[FactionPlatform],
     ) -> Option<Command> {
-        let join_threshold = 70 - i16::from(profile.civic_engagement) / 2;
+        let traits = profile.temperament.unwrap_or(Temperament {
+            caution: 0,
+            sociability: 0,
+        });
+        let join_threshold =
+            70 - i16::from(profile.civic_engagement) / 2 + i16::from(traits.caution) / 10;
+        let peers: BTreeSet<_> = if traits.sociability == 0 {
+            BTreeSet::new()
+        } else {
+            self.shared_experiences(actor.id)
+                .take_while(|(day, _, _)| self.tick.saturating_sub(*day) <= 14)
+                .map(|(_, peer, _)| peer)
+                .collect()
+        };
         platforms
             .iter()
             .filter_map(|platform| {
@@ -182,8 +227,20 @@ impl World {
                         Command::Leave { organization },
                     ))
                 } else {
-                    (alignment >= join_threshold).then_some((
-                        alignment - join_threshold,
+                    let aspiration = profile
+                        .aspiration
+                        .map_or(0, |goal| goal.score(platform.positions));
+                    let peer_influence = if peers.iter().any(|id| {
+                        self.people[id].active
+                            && self.people[id].memberships.contains(&organization)
+                    }) {
+                        i16::from(traits.sociability) / 12
+                    } else {
+                        0
+                    };
+                    let utility = alignment + aspiration + peer_influence - join_threshold;
+                    (utility >= 0).then_some((
+                        utility,
                         organization,
                         Command::Join { organization },
                     ))

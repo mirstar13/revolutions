@@ -96,6 +96,21 @@ pub struct SnapshotView {
     pub memories: Vec<SharedMemory>,
 }
 impl World {
+    /// Begin another observer run using this campaign's authored scenario.
+    pub fn developer_reseed(&self, seed: u64) -> Result<Self> {
+        Self::new(self.scenario.clone(), seed)
+    }
+
+    pub fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    /// The reserved backing buffers of the primary event and accepted input journals.
+    pub fn developer_journal_buffer_bytes(&self) -> usize {
+        self.events.capacity() * std::mem::size_of::<Event>()
+            + self.accepted.capacity() * std::mem::size_of::<Accepted>()
+    }
+
     /// Full-history event references for the trusted, spoiler-enabled developer export.
     pub fn developer_legends(&self) -> DeveloperLegends<'_> {
         DeveloperLegends {

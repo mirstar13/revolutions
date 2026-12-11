@@ -34,7 +34,7 @@ func _ready() -> void:
     var box := BoxMesh.new()
     box.size = Vector3(0.35, 0.32, 0.23)
     parcel.mesh = box
-    parcel.position = Vector3(0, 0.79, 0.23)
+    parcel.position = Vector3(0, 0.89, -0.29)
     var material := StandardMaterial3D.new()
     material.albedo_color = Color("#d1ad68")
     parcel.material_override = material
@@ -74,9 +74,13 @@ func update_appearance() -> void:
     var detail := {"AtPost": "Clinic volunteer", "Following": "Following", "Waiting": "Waiting"}
     figure.label.text = "%s\n%s" % [model.name, "Carrying clinic supplies" if model.carrying else detail[mode()]]
     parcel.visible = model.carrying
+    if mode() != "Following":
+        figure.pose_movement(0.0, true, model.carrying)
 
 func _physics_process(delta: float) -> void:
     if paused or mode() != "Following":
+        if figure != null:
+            figure.pose_movement(0.0, true, model.carrying)
         return
     var player := Vector3(yard.pawn.position.x, 0, yard.pawn.position.z)
     var basin = yard.block.quay.freight if yard.block != null and yard.block.quay != null else null
@@ -101,6 +105,8 @@ func _physics_process(delta: float) -> void:
     if not is_on_floor():
         velocity.y -= 16.0 * delta
     move_and_slide()
+    var pace := Vector2(get_real_velocity().x, get_real_velocity().z).length()
+    figure.pose_movement(pace, is_on_floor(), model.carrying)
 
 func _flat_distance(target: Vector3) -> float:
     return Vector2(target.x - position.x, target.z - position.z).length()

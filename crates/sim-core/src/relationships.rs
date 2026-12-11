@@ -10,6 +10,8 @@ pub enum MemoryKind {
     DeliveredClinicSupplies,
     AppointedDeputy,
     AskedToDeputize,
+    BoughtAtCounter,
+    SoldAtCounter,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -39,6 +41,13 @@ impl World {
                         MemoryKind::WorkshopCrew
                     }
                     EventKind::ParcelDelivered { .. } => MemoryKind::DeliveredClinicSupplies,
+                    EventKind::StockPurchased { sale, .. } => {
+                        if actor == sale.merchant {
+                            MemoryKind::SoldAtCounter
+                        } else {
+                            MemoryKind::BoughtAtCounter
+                        }
+                    }
                     EventKind::LendingOfficeChanged {
                         action: LendingAction::Delegate { to },
                         ..

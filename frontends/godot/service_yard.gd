@@ -1,15 +1,19 @@
 extends Node3D
-## Static collisions, encounter timing, prompts and native command dispatch.
+## Build and compose the service yard and its connected district.
 
 const Pawn = preload("res://yard_pawn.gd")
 const ClinicBlock = preload("res://clinic_block.gd")
 const CompanionActor = preload("res://companion_actor.gd")
 const IndustrialYard = preload("res://industrial_yard.gd")
 const YardTerminal = preload("res://yard_terminal.gd")
+const TerminalController = preload("res://terminal_controller.gd")
 const CartridgeModel := preload("res://assets/industrial/models/relay_cartridge.glb")
-const PulseCycle = preload("res://pulse_cycle.gd")
+const CarryPresentation = preload("res://carry_presentation.gd")
+const Monitor := preload("res://assets/industrial/models/terminal_monitor.glb")
+const PulseEncounter = preload("res://pulse_encounter.gd")
 const LocalInventory = preload("res://local_inventory.gd")
 const DistrictAtmosphere = preload("res://district_atmosphere.gd")
+const DistrictInteractions = preload("res://district_interactions.gd")
 
 signal action_requested(action: String, at: Vector3)
 signal courtyard_conversation(resident: int, at: Vector3, peer: Vector3)
@@ -22,33 +26,27 @@ var companion: CompanionActor
 var inventory: LocalInventory
 var targets: Dictionary
 var gate: StaticBody3D
-var automaton: MeshInstance3D
-var automaton_eye: MeshInstance3D
 var industrial := IndustrialYard.new()
 var atmosphere := DistrictAtmosphere.new()
-var pulse_flash := 0.0
-var vanes: Array[MeshInstance3D] = []
-var hazard_ring: MeshInstance3D
-var discharge_ring: MeshInstance3D
+var interactions := DistrictInteractions.new()
+var encounter := PulseEncounter.new()
 var relay: MeshInstance3D
 var hud: Label
 var base_hud_text := ""
 var prompt: Label
 var reticle: Label
 var note: Label
-var pulse_cycle: PulseCycle
-var console_focused := false
-var focused_action := ""
+var terminal_session := TerminalController.new()
+var console_focused: bool:
+    get:
+        return not terminal_session.station.is_empty()
+var focused_action: String:
+    get:
+        return terminal_session.station
 var terminals: Dictionary = {}
 var rack: StaticBody3D
-var rack_cartridge: Node3D
+var relay_placement := CarryPresentation.new()
 var rack_label: Label3D
-var held_cartridge: Node3D
-var installed_cartridge: Node3D
-var sound := AudioStreamPlayer3D.new()
-const CHARGE := preload("res://assets/charge.wav")
-const DISCHARGE := preload("res://assets/discharge.wav")
-var pulse_cooldown := 0.0
 var paused := false
 var pending_action := ""
 var notice_text := ""
@@ -65,7 +63,6 @@ func _ready() -> void:
         "OpenGate": _position("gate") + Vector3(0, 0, 0.48),
         "RestoreRelay": _position("relay"),
         "UseAid": _position("aid"),
-        "PulseAutomaton": _position("automaton"),
     }
     add_child(industrial)
     var floor_mesh := _box(self, Vector3(0, -0.25, 0.25), Vector3(20.8, 0.5, 16.3), "#3a4143", true)
@@ -99,10 +96,6 @@ func _ready() -> void:
     industrial.build(self, gate_pos, targets.RestoreRelay)
     _station("SERVICE CONTROL", targets.ConsoleShutdown, "#429e95")
     _add_terminal("ConsoleShutdown", targets.ConsoleShutdown + Vector3(0, 1.16, 0.21), targets.ConsoleShutdown + Vector3(0, 1.45, 1.95))
-    sound.position = targets.PulseAutomaton + Vector3.UP
-    sound.unit_size = 3.0
-    sound.max_distance = 15.0
-    add_child(sound)
     _station("FIRST AID", targets.UseAid, "#689b78")
     relay = _station("", targets.RestoreRelay, "#a9644e")
     _add_terminal("RestoreRelay", industrial.relay_status.position, targets.RestoreRelay + Vector3(0, 1.54, 2.48))
@@ -110,28 +103,14 @@ func _ready() -> void:
     add_child(rack)
     _box(rack, Vector3(0, 0.38, 0), Vector3(1.0, 0.76, 0.72), "#536966", true)
     _box(rack, Vector3(0, 0.77, 0), Vector3(1.10, 0.1, 0.78), "#768480")
-    rack_cartridge = _cartridge(rack, Vector3(0, 0.93, 0))
     rack_label = _sign("RELAY CARTRIDGE", Vector3.ZERO)
     rack_label.reparent(rack, false)
     rack_label.position.y = 1.39
-    installed_cartridge = _cartridge(self, targets.RestoreRelay + Vector3(0.12, 1.18, 0.0))
     _sign("SERVICE GATE", gate_pos + Vector3(0, 3.43, 0.49))
 
-    automaton = _box(self, _position("automaton") + Vector3(0, 0.95, 0), Vector3(0.82, 0.78, 0.64), "#a78360")
-    _box(automaton, Vector3(0, 0.45, 0), Vector3(0.48, 0.23, 0.46), "#495659")
-    _box(automaton, Vector3(0, 0.17, 0.34), Vector3(0.69, 0.27, 0.12), "#343f44")
-    automaton_eye = _box(automaton, Vector3(0, 0.17, 0.412), Vector3(0.44, 0.095, 0.036), "#ffba76")
-    automaton_eye.material_override.emission_enabled = true
-    for side in [-1, 1]:
-        _box(automaton, Vector3(side * 0.28, -0.41, 0), Vector3(0.17, 0.44, 0.26), "#596565")
-    for side in [-1, 1]:
-        var vane := _box(automaton, Vector3(side * 0.53, 0.22, 0), Vector3(0.52, 0.11, 0.48), "#9aac9e")
-        vanes.append(vane)
-    _box(automaton, Vector3(0, -0.61, 0), Vector3(1.05, 0.21, 0.95), "#494e4a")
-    pulse_cycle = PulseCycle.new(model.hazard_cm * 0.01)
-    hazard_ring = _pulse_ring(0.94, Color(1.0, 0.65, 0.31, 0.83))
-    hazard_ring.scale = Vector3(pulse_cycle.reach, 0.10, pulse_cycle.reach)
-    discharge_ring = _pulse_ring(0.90, Color(1.0, 0.43, 0.20, 0.93))
+    encounter.position = _position("automaton")
+    add_child(encounter)
+    encounter.build(self, model.hazard_cm * 0.01)
 
     # Low trim marks the two side lanes without blocking either route.
     for x in [-6.9, 6.9]:
@@ -144,7 +123,6 @@ func _ready() -> void:
     pawn = Pawn.new()
     pawn.position = _position("entrance")
     add_child(pawn)
-    held_cartridge = _cartridge(pawn.head, Vector3(0.37, -0.33, -0.54), 0.5)
     _build_hud()
     update_model(model)
 
@@ -194,19 +172,21 @@ func _sign(text: String, at: Vector3) -> Label3D:
     add_child(label)
     return label
 
-func _cartridge(parent: Node3D, at: Vector3, display_scale: float = 1.0) -> Node3D:
-    var model := CartridgeModel.instantiate() as Node3D
-    model.position = at
-    model.scale = Vector3.ONE * display_scale
-    parent.add_child(model)
-    return model
-
 func _add_terminal(action: String, screen_at: Vector3, camera_at: Vector3) -> void:
+    if action == "ConsoleShutdown":
+        var housing := Monitor.instantiate() as Node3D
+        housing.position = screen_at + Vector3(0, -0.335, -0.12)
+        housing.rotation.y = PI
+        add_child(housing)
     var terminal := YardTerminal.new()
     terminal.position = camera_at
     terminal.screen = _sign("", screen_at)
     terminal.screen.font_size = 27
     terminal.screen.modulate = Color("#a3f4cb")
+    if action == "ConsoleShutdown":
+        terminal.screen.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+        terminal.screen.pixel_size = 0.003
+        terminal.screen.outline_size = 4
     add_child(terminal)
     terminal.look_at(terminal.screen.global_position)
     terminals[action] = terminal
@@ -227,25 +207,6 @@ func _update_terminals() -> void:
         "Installed": "RELAY IN SERVICE",
     }.get(model.get("cartridge"), "RELAY OFFLINE")
     relay_terminal.configure(status_text, "Install cartridge", model.get("cartridge") == "Carried")
-
-func _pulse_ring(inner_radius: float, color: Color) -> MeshInstance3D:
-    var ring := MeshInstance3D.new()
-    var mesh := TorusMesh.new()
-    mesh.inner_radius = inner_radius
-    mesh.outer_radius = 1.0
-    mesh.rings = 32
-    mesh.ring_segments = 6
-    ring.mesh = mesh
-    ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    ring.position = targets.PulseAutomaton + Vector3.UP * 0.028
-    var material := StandardMaterial3D.new()
-    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    material.albedo_color = color
-    ring.material_override = material
-    add_child(ring)
-    ring.hide()
-    return ring
 
 func _build_hud() -> void:
     var canvas := CanvasLayer.new()
@@ -297,28 +258,29 @@ func update_model(snapshot: Dictionary) -> void:
         if node is CollisionShape3D:
             node.set_deferred("disabled", not rack.visible)
     var cartridge: Variant = model.get("cartridge")
-    rack_cartridge.visible = cartridge == "AtRack"
     rack_label.text = "CARTRIDGE RACK"
-    if cartridge == "AtRack":
-        rack_label.text = "RELAY CARTRIDGE"
-    elif cartridge == "Installed":
-        rack_label.text += "\nINSTALLED"
-    elif cartridge != null:
-        rack_label.text += "\nCHECKED OUT"
-    held_cartridge.visible = cartridge == "Carried"
-    installed_cartridge.visible = cartridge == "Installed"
+    match cartridge:
+        "AtRack":
+            rack_label.text = "RELAY CARTRIDGE"
+            relay_placement.place("cartridge", CartridgeModel, rack, Vector3(0, 0.93, 0))
+        "Carried":
+            rack_label.text += "\nCHECKED OUT"
+            relay_placement.place("cartridge", CartridgeModel, pawn.head, Vector3(0.37, -0.33, -0.54), 0.5)
+        "Installed":
+            rack_label.text += "\nINSTALLED"
+            relay_placement.place("cartridge", CartridgeModel, self, targets.RestoreRelay + Vector3(0.12, 1.18, 0.0))
+        _:
+            if cartridge != null:
+                rack_label.text += "\nCHECKED OUT"
+            relay_placement.keep({})
     pawn.carrying_cartridge = cartridge == "Carried"
-    automaton.visible = not offline
+    encounter.set_online(not offline)
     gate.visible = not model.gate_open
     for node in gate.get_children():
         if node is CollisionShape3D:
             node.set_deferred("disabled", model.gate_open)
     relay.material_override.albedo_color = Color("#80c6a4") if model.relay_restored else Color("#a9644e")
     industrial.set_service(model.relay_restored)
-    if offline:
-        hazard_ring.hide()
-        discharge_ring.hide()
-        sound.stop()
     pawn.movement_enabled = not paused and not console_focused and model.own_health > 0
     var objective := "Stop the automaton or use the side console."
     if offline:
@@ -348,35 +310,17 @@ func set_paused(value: bool) -> void:
     if paused:
         pending_action = ""
 
-func _exit_tree() -> void:
-    sound.stop()
-    sound.stream = null
-
 func reset_position() -> void:
     close_console()
     pawn.reset_at(_position("entrance"))
     if companion != null:
         companion.reset_at_checkpoint()
-    pulse_cycle = PulseCycle.new(model.hazard_cm * 0.01)
-    hazard_ring.hide()
-    discharge_ring.hide()
-    sound.stop()
-    pulse_cooldown = 0.0
-    pulse_flash = 0.0
+    encounter.reset(model.hazard_cm * 0.01)
     pending_action = ""
 
 func close_console() -> void:
-    if console_focused:
-        var terminal := _terminal_for(focused_action)
-        pawn.set_third_person(pawn.third_person)
-        reticle.show()
-        note.show()
-        _position_prompt(false)
-        if terminal != null:
-            terminal.refresh()
-    console_focused = false
+    terminal_session.close(self)
     pending_action = ""
-    focused_action = ""
     if not terminals.is_empty():
         _update_terminals()
     pawn.movement_enabled = not paused and model.own_health > 0
@@ -391,17 +335,16 @@ func _terminal_for(action: String) -> YardTerminal:
     return null
 
 func _near(target: Vector3, radius: float) -> bool:
-    var p := pawn.global_position
-    return Vector2(p.x, p.z).distance_to(Vector2(target.x, target.z)) <= radius
+    return DistrictInteractions.near(pawn.global_position, target, radius)
 
 func _visible_target(target: Vector3) -> bool:
-    var query := PhysicsRayQueryParameters3D.create(pawn.head.global_position, target + Vector3.UP * 1.05, 1, [pawn.get_rid()])
-    return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+    return DistrictInteractions.visible(pawn.head.global_position, target, pawn)
 
 func _can_pulse() -> bool:
-    var target: Vector3 = targets.PulseAutomaton
-    var flat_direction := Vector3(target.x - pawn.position.x, 0, target.z - pawn.position.z)
-    return model.route == null and pulse_cooldown <= 0.0 and _near(target, model.pulse_cm * 0.01) and (
+    var target := encounter.global_position
+    var at := pawn.global_position
+    var flat_direction := Vector3(target.x - at.x, 0, target.z - at.z)
+    return model.route == null and encounter.cooldown <= 0.0 and _near(target, model.pulse_cm * 0.01) and (
         flat_direction.length_squared() < 0.04 or -pawn.basis.z.dot(flat_direction.normalized()) > 0.60
     ) and _visible_target(target)
 
@@ -427,6 +370,7 @@ func _near_companion() -> bool:
     return companion != null and companion.model.available_to_actor and _near(companion.position, companion.model.use_cm * 0.01) and _visible_target(companion.position)
 
 func update_inventory(view: Dictionary) -> void:
+    pawn.carrying_case = view.get("carried") != null
     if inventory != null and (view.is_empty() or not inventory.same_layout(view)):
         remove_child(inventory)
         inventory.queue_free()
@@ -448,36 +392,7 @@ func companion_at_intake() -> bool:
     return companion.position.distance_to(intake) <= limit and _near(companion.position, limit) and _visible_target(companion.position)
 
 func _interaction() -> String:
-    if model.own_health == 0:
-        return "ReturnToEntrance"
-    if inventory != null and not inventory.interaction(self).is_empty():
-        return "Inventory"
-    if block != null:
-        if block.plaza != null and block.plaza.action(self) != null:
-            return "Civic"
-        var district_contact := block.contact(self)
-        if not district_contact.is_empty():
-            return district_contact
-    if _near_companion() and companion.mode() == "AtPost":
-        return "Invite"
-    if rack.visible and model.gate_open and _near(rack.position, model.use_cm * 0.01) and _visible_target(rack.position):
-        if model.get("cartridge") == "AtRack":
-            return "TakeCartridge"
-        if model.get("cartridge") == "Carried":
-            return "ReturnCartridge"
-    for action in ["ConsoleShutdown", "UseAid", "OpenGate", "RestoreRelay"]:
-        if action == "ConsoleShutdown" and model.route != null:
-            continue
-        if action == "UseAid" and model.own_health == model.max_health:
-            continue
-        if action == "OpenGate" and model.gate_open:
-            continue
-        if action == "RestoreRelay" and (not model.gate_open or model.relay_restored):
-            continue
-        var range_target := _position("gate") if action == "OpenGate" else Vector3(targets[action])
-        if _near(range_target, model.use_cm * 0.01) and _visible_target(targets[action]):
-            return action
-    return ""
+    return interactions.discover(self)
 
 func flash_notice(message: String, dialogue := false) -> void:
     notice_text = message
@@ -504,180 +419,18 @@ func _physics_process(delta: float) -> void:
     atmosphere.follow(profile, delta)
     if hud.text != status_text:
         hud.text = status_text
-    var action := _interaction()
-    var can_pulse: bool = _can_pulse() and model.own_health > 0
-    var hint: String = {
-        "ReturnToEntrance": "E  Return to entrance",
-        "SetFreightReleaseA": "E  Set walkway release A",
-        "SetFreightReleaseB": "E  Set walkway release B",
-        "OpenFreight": "E  Reopen freight access",
-        "TakeSpare": "E  Collect spare cartridge",
-        "ReturnSpare": "E  Return spare cartridge",
-        "InstallSpare": "E  Install the spare",
-        "SetSignalA": "E  Prepare standby signal A",
-        "SetSignalB": "E  Prepare standby signal B",
-        "StartStandby": "E  Start standby service",
-        "Invite": "E  Invite Neri to come along",
-        "DeliverTogether": "E  Deliver the parcel together",
-        "ClaimShift": "E  Take paid shift",
-        "PackBatch": "E  Pack clinic supplies",
-        "CompleteShift": "E  Turn in batch and collect pay",
-        "ReadQuarterNotice": "E  Read your assembly notice",
-        "WorkshopLamps": "E  Inspect workshop lamps proposal",
-        "MeetingShelves": "E  Inspect meeting shelves proposal",
-        "LendingOffice": "E  Open lending office",
-        "LendingDeputy": "E  Open delegation terminal",
-        "CooperativeRegistry": "E  Open cooperative registry",
-        "AskClinic": "E  Ask about the shortage",
-        "TakeParcel": "E  Collect clinic supplies",
-        "DeliverParcel": "E  Hand supplies to the clinic",
-        "ConsoleShutdown": "E  Inspect side console",
-        "OpenGate": "E  Open gate" if model.route != null else "Gate locked · stop the automaton",
-        "TakeCartridge": "E  Collect relay cartridge",
-        "ReturnCartridge": "E  Return relay cartridge",
-        "RestoreRelay": "E  Inspect relay controls" if rack.visible else "E  Restore relay",
-        "UseAid": "E  Use first aid",
-    }.get(action, "Click  Pulse automaton" if can_pulse else "")
-    if action == "Inventory":
-        hint = inventory.interaction(self).get("hint", "")
-    if action.is_empty() and not console_focused and model.route == null and _near(targets.PulseAutomaton, pulse_cycle.reach + 1.5):
-        match pulse_cycle.phase:
-            PulseCycle.Phase.WARNING:
-                hint = "Charging · jump over the wave or step outside the ring"
-                if can_pulse:
-                    hint += "\nClick  Interrupt charge"
-            PulseCycle.Phase.RECOVERY:
-                if can_pulse:
-                    hint = "Cooling · Click  Pulse automaton"
-    var can_cancel: bool = model.own_health > 0 and block != null and block.workshop != null and block.workshop.can_cancel(self)
-    if can_cancel:
-        hint = hint + "  ·  G  Cancel shift" if not hint.is_empty() else "G  Cancel shift"
-    var near_partner: bool = model.own_health > 0 and _near_companion()
-    var neighbor = block.courtyard_contact(self) if model.own_health > 0 and block != null and not console_focused else null
-    var party_controls: bool = near_partner and companion.mode() != "AtPost"
-    var can_handoff: bool = party_controls and (companion.model.carrying or district_model.carrying > 0)
-    if party_controls:
-        var inputs := "C  Follow" if companion.mode() == "Waiting" else "C  Wait"
-        inputs += "  ·  H  Take parcel" if companion.model.carrying else ("  ·  H  Hand over parcel" if can_handoff else "")
-        if not companion.model.carrying:
-            inputs += "  ·  R  Part ways"
-        hint = inputs if hint.is_empty() else hint + "\n" + inputs
-    if near_partner and neighbor == null:
-        hint += "  ·  F  Talk to Neri"
-    var at_plaza: bool = model.own_health > 0 and block != null and block.plaza != null
-    if at_plaza:
-        var civic_prompt: String = block.plaza.hint(self)
-        if not civic_prompt.is_empty():
-            hint = civic_prompt
-    if model.own_health > 0 and block != null and block.quay != null and hint.is_empty():
-        hint = block.quay.hint(self)
-    if neighbor != null:
-        if not hint.is_empty():
-            hint += "\n"
-        hint += "F  Talk to " + neighbor.resident_name
-    notice_time = maxf(0.0, notice_time - delta)
-    prompt.text = notice_text if notice_time > 0.0 else hint
-    if not console_focused:
-        var show_dialogue := notice_time > 0.0 and notice_is_dialogue
-        if show_dialogue != (prompt.anchor_top == 1.0):
-            _position_prompt(show_dialogue, -94.0)
-    var terminal := _terminal_for(action)
-    if console_focused and (action != focused_action or terminal == null):
-        close_console()
-    if console_focused:
-        if pending_action == "terminal_page":
-            terminal.navigate()
-        prompt.text = terminal.hint()
-        if pending_action == "confirm" and terminal.can_confirm():
-            var confirmed := focused_action
-            close_console()
-            action_requested.emit(confirmed, pawn.global_position)
-    elif pending_action == "interact" and terminal != null:
-        focused_action = action
-        console_focused = true
-        pawn.velocity = Vector3.ZERO
-        pawn.movement_enabled = false
-        pawn.body_mesh.hide()
-        reticle.hide()
-        note.hide()
-        terminal.focus()
-        _position_prompt(true)
-        prompt.text = terminal.hint()
-        _update_terminals()
-    elif pending_action == "talk":
-        if neighbor != null:
-            courtyard_conversation.emit(int(neighbor.get_meta("person_id")), pawn.global_position, neighbor.global_position)
-        elif near_partner:
-            action_requested.emit("TalkToCompanion", pawn.global_position)
-    elif pending_action == "interact" and action != "":
-        action_requested.emit(action, pawn.global_position)
-    elif pending_action == "cancel_work" and can_cancel:
-        action_requested.emit("CancelShift", pawn.global_position)
-    elif pending_action == "return_stewardship" and at_plaza and block.plaza.model.can_return and block.plaza.at_terminal(self):
-        action_requested.emit("ReturnStewardship", pawn.global_position)
-    elif pending_action == "companion_order" and party_controls:
-        action_requested.emit("Follow" if companion.mode() == "Waiting" else "Wait", pawn.global_position)
-    elif pending_action == "companion_handoff" and can_handoff:
-        action_requested.emit("TakeParcelBack" if companion.model.carrying else "HandParcel", pawn.global_position)
-    elif pending_action == "companion_dismiss" and party_controls and not companion.model.carrying:
-        action_requested.emit("Dismiss", pawn.global_position)
-    elif pending_action == "pulse" and can_pulse:
-        pulse_cooldown = 0.65
-        var integrity_before: int = model.integrity
-        action_requested.emit("PulseAutomaton", pawn.global_position)
-        if model.integrity < integrity_before:
-            pulse_flash = 0.20
-            if model.route == null and pulse_cycle.interrupt():
-                sound.stop()
-                flash_notice("Charge interrupted")
-                notice_time = 0.70
-    elif pending_action == "pulse" and model.route == null and model.own_health > 0 and pulse_cooldown <= 0.0:
-        flash_notice("Pulse missed · face the automaton and move closer")
-        notice_time = 0.75
-    pending_action = ""
-    pulse_cooldown = maxf(0.0, pulse_cooldown - delta)
-    _step_encounter(delta)
-
-func _step_encounter(delta: float) -> void:
-    if model.route != null or model.own_health == 0:
-        hazard_ring.hide()
-        discharge_ring.hide()
-        return
-    var before := pulse_cycle.phase
-    var center: Vector3 = targets.PulseAutomaton
-    var offset := pawn.position - center
-    var distance := Vector2(roundf(offset.x * 100.0), roundf(offset.z * 100.0)).length() * 0.01
-    var took_hit := pulse_cycle.advance(delta, distance, pawn.is_on_floor())
-    var phase := pulse_cycle.phase
-    var progress := pulse_cycle.progress()
-    if phase != before:
-        if phase == PulseCycle.Phase.WARNING:
-            _play_encounter_sound(CHARGE)
-        elif phase == PulseCycle.Phase.DISCHARGE:
-            _play_encounter_sound(DISCHARGE)
-    hazard_ring.visible = phase == PulseCycle.Phase.WARNING
-    discharge_ring.visible = phase == PulseCycle.Phase.DISCHARGE
-    if discharge_ring.visible:
-        var radius := maxf(progress * pulse_cycle.reach, 0.03)
-        discharge_ring.scale = Vector3(radius, 0.12, radius)
-    var charge := progress if hazard_ring.visible else 0.0
-    var cooling := phase in [PulseCycle.Phase.RECOVERY, PulseCycle.Phase.INTERRUPTED]
-    automaton.rotation.y += delta * (0.25 if cooling else 0.65 + charge * 4.0)
-    for index in vanes.size():
-        vanes[index].rotation.z = (-1.0 if index == 0 else 1.0) * (0.15 + charge)
-    var eye_color := Color("#ffc087").lerp(Color("#ff684b"), charge)
-    if cooling:
-        eye_color = Color("#6d99a0")
-    if pulse_flash > 0.0:
-        eye_color = Color("#e6feff")
-        pulse_flash = maxf(0.0, pulse_flash - delta)
-    automaton_eye.material_override.albedo_color = eye_color
-    automaton_eye.material_override.emission = eye_color * 0.8
-    automaton.scale.y = 1.0 + charge * 0.32 - (0.23 * (1.0 - progress) if cooling else 0.0)
-    if took_hit:
+    interactions.step(self, delta)
+    if encounter.step(delta, pawn.global_position, pawn.is_on_floor(), model.route == null and model.own_health > 0):
         action_requested.emit("HazardContact", pawn.global_position)
 
-func _play_encounter_sound(stream: AudioStream) -> void:
-    if AudioServer.get_driver_name() != "Dummy":
-        sound.stream = stream
-        sound.play()
+func _request_pulse(can_pulse: bool) -> void:
+    if can_pulse:
+        encounter.begin_attempt()
+        var integrity_before: int = model.integrity
+        action_requested.emit("PulseAutomaton", pawn.global_position)
+        if model.integrity < integrity_before and encounter.accepted_hit(model.route == null):
+            flash_notice("Charge interrupted")
+            notice_time = 0.70
+    elif model.route == null and model.own_health > 0 and encounter.cooldown <= 0.0:
+        flash_notice("Pulse missed · face the automaton and move closer")
+        notice_time = 0.75

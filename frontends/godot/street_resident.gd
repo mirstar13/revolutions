@@ -2,6 +2,7 @@ extends Node3D
 ## A visual resident follows a local path supplied by Rust. Motion is presentation only.
 
 const COAT_COLORS := ["#637e78", "#716a64", "#807250", "#777d91"]
+const DistrictFigure = preload("res://district_figure.gd")
 const PUBLIC_ACTIVITY := {
     "ClinicShift": "Clinic shift",
     "WorkshopShift": "Workshop shift",
@@ -10,7 +11,7 @@ const PUBLIC_ACTIVITY := {
     "Home": "Home courtyard",
 }
 
-var figure := preload("res://assets/district_figure.tscn").instantiate() as Node3D
+var figure := DistrictFigure.new()
 var label := Label3D.new()
 var start: Vector3
 var finish: Vector3
@@ -25,11 +26,7 @@ func _ready() -> void:
     add_child(figure)
     var id := int(get_meta("person_id"))
     figure.scale = Vector3.ONE * 0.8
-    var torso := figure.get_node("Torso/Shape") as MeshInstance3D
-    var coat := torso.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
-    coat.albedo_color = Color(COAT_COLORS[id % COAT_COLORS.size()])
-    for piece in ["Torso", "ArmL", "ArmR"]:
-        figure.get_node(piece + "/Shape").material_override = coat
+    figure.set_coat(Color(COAT_COLORS[id % COAT_COLORS.size()]))
     label.position = Vector3(0, 1.65, 0)
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.font_size = 30
@@ -63,11 +60,15 @@ func _update_pose() -> void:
     var facing := finish - start if clock < street_length else start - finish
     if facing.length_squared() > 0.001:
         rotation.y = atan2(-facing.x, -facing.z)
-    figure.position.y = absf(sin(clock * 8.0)) * 0.027
+
+func pose_movement(speed: float, grounded := true, carrying := false) -> void:
+    figure.pose(speed, grounded, carrying)
 
 func _process(delta: float) -> void:
-    if route_motion and not paused:
-        clock = fposmod(clock + delta * 0.73, street_length * 2.0)
-        _update_pose()
+    if route_motion:
+        if not paused:
+            clock = fposmod(clock + delta * 0.73, street_length * 2.0)
+            _update_pose()
+        pose_movement(0.0 if paused else 0.73)
     var camera := get_viewport().get_camera_3d()
     label.visible = camera != null and global_position.distance_squared_to(camera.global_position) < 14.0

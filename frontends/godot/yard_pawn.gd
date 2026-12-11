@@ -2,6 +2,7 @@ extends CharacterBody3D
 ## Presentation-owned motion. Only consequential contacts go into the Rust log.
 
 const WALK_SPEED := 4.6
+const DistrictFigure = preload("res://district_figure.gd")
 const ACTION_KEYS := {
     &"yard_forward": KEY_W, &"yard_back": KEY_S,
     &"yard_left": KEY_A, &"yard_right": KEY_D,
@@ -11,13 +12,13 @@ const ACTION_KEYS := {
 var head := Node3D.new()
 var eyes := Camera3D.new()
 var chase := Camera3D.new()
-var body_mesh := preload("res://assets/district_figure.tscn").instantiate() as Node3D
-var gait := 0.0
+var body_mesh := DistrictFigure.new()
 var landing := 0.0
 var third_person := false
 var movement_enabled := true
 var carrying_parcel := false
 var carrying_cartridge := false
+var carrying_case := false
 
 func _ready() -> void:
     for action: StringName in ACTION_KEYS:
@@ -89,13 +90,8 @@ func _physics_process(delta: float) -> void:
         velocity.y = 5.0
     move_and_slide()
     var pace := Vector2(get_real_velocity().x, get_real_velocity().z).length()
-    gait += pace * delta * 2.4
     if not grounded and is_on_floor():
         landing = 0.10
     landing = move_toward(landing, 0.0, delta * 0.55)
-    var swing := sin(gait) * minf(pace / WALK_SPEED, 1.45) * 0.52
-    body_mesh.position.y = absf(swing) * 0.045 - landing
-    body_mesh.get_node("LegL").rotation.x = swing if is_on_floor() else -0.5
-    body_mesh.get_node("LegR").rotation.x = -swing if is_on_floor() else 0.25
-    body_mesh.get_node("ArmL").rotation.x = -swing if is_on_floor() else -0.65
-    body_mesh.get_node("ArmR").rotation.x = swing if is_on_floor() else -0.65
+    body_mesh.position.y = -landing
+    body_mesh.pose(pace, is_on_floor(), carrying_parcel or carrying_cartridge or carrying_case)

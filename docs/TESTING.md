@@ -238,3 +238,13 @@ bash tools/test-godot.sh cooperative_smoke
 ```
 
 Set `REVOLUTION_COOPERATIVE_SMOKE_SAVE` to retain the archived campaign for CLI replay or an inspector export. With `REVOLUTION_COOPERATIVE_LEGACY_SAVE` pointing to an earlier quarter campaign, the smoke verifies that the registry desk and its labels are removed on load.
+
+## Public sentiment and live observer
+
+The quarter test checks that a funded project changes support with a causal record while preserving territorial control. The society test compares an affiliation decision before and after adding an aspiration. The inventory tests cover credit and custody conservation, an unaffordable purchase, repeat attempts and reload. The yard, quarter, inventory and cooperative smoke suites exercise the common terminal, carry and encounter components.
+
+`cargo test --locked -p sim-cli --test cli full_velin_campaign_has_the_same_1000_day_digest` runs the full seed 42 campaign with public sentiment enabled. The fixture records 17,451 events at day 1,000. Linux and Windows CI compare the digest from the same fixture.
+
+The rendered review checked character framing, the counter price, the assembly monitor and the co-op charter at 800 × 600 and 1280 × 800 window sizes. At the populated quarter checkpoint on day 1, the Godot 4.7.2 Compatibility renderer averaged 19.02 ms and 25.90 ms per frame respectively over 120 frames with Linux Mesa llvmpipe. These measurements describe the cloud software renderer.
+
+To check the live inspector, launch `cargo run --locked -p sim-cli -- developer-observe --save <path>`. Open the printed address, step one day, run and pause, advance 30 days, and start again with another seed. Check event totals, journal buffer memory, timing and the active Legends route after stepping. Replay the source save to verify its digest after the session.

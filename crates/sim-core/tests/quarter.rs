@@ -304,7 +304,11 @@ fn shared_tools_enforce_local_custody_and_survive_replay() {
             .iter()
             .map(|item| item.place)
             .collect::<Vec<_>>(),
-        [ItemPlace::Stored(lending.id); 2]
+        [
+            ItemPlace::Stored(lending.id),
+            ItemPlace::Stored(lending.id),
+            ItemPlace::Stored(ContainerId(5))
+        ]
     );
     assert_eq!(restored.replay().unwrap(), restored);
 }
@@ -720,4 +724,154 @@ fn qualified_npc_founds_the_cooperative_without_a_player() {
             .contains(&charter.organization.id)
     );
     assert_eq!(world.replay().unwrap(), world);
+}
+
+#[test]
+fn funded_assembly_project_changes_public_support_with_recorded_evidence() {
+    let rules = PublicSentiment::parse(include_str!(
+        "../../../scenarios/velin_public_sentiment.toml"
+    ))
+    .unwrap();
+    let fixture = quarter();
+    let district = fixture.layout.location;
+    let days = fixture.layout.closes_day;
+    let source = scenario()
+        .with_quarter(fixture)
+        .unwrap()
+        .with_public_sentiment(rules.clone())
+        .unwrap();
+    let mut world = World::new(source, 42).unwrap();
+    let initial = world.locations()[&district].clone();
+    world.advance(days).unwrap();
+    let current = &world.locations()[&district];
+    let beneficiary = OrgId(3);
+    assert_eq!(current.controller, initial.controller);
+    assert_eq!(
+        current.support.factions[&beneficiary],
+        initial.support.factions[&beneficiary] + rules.assembly_funded as u16
+    );
+    assert_eq!(
+        current.support.neutral,
+        initial.support.neutral - rules.assembly_funded as u16
+    );
+    let record = world
+        .events()
+        .iter()
+        .find(|event| {
+            event.location == district && matches!(event.kind, EventKind::SupportShifted { .. })
+        })
+        .unwrap();
+    assert!(matches!(
+        world.events()[record.causes[0].0 as usize - 1].kind,
+        EventKind::QuarterClosed {
+            resolution: QuarterResolution::Built(_),
+            ..
+        }
+    ));
+    assert_eq!(world.replay().unwrap(), world);
+    let mut tampered = serde_json::to_value(&world).unwrap();
+    let support = tampered["locations"]["6"]["support"]
+        .as_array_mut()
+        .unwrap();
+    support[2] = (u64::from(current.support.factions[&beneficiary]) + 1).into();
+    support[3] = (u64::from(current.support.neutral) - 1).into();
+    assert!(World::from_snapshot(&serde_json::to_vec(&tampered).unwrap()).is_err());
+}
+
+#[test]
+fn repair_counter_sells_finite_stock_and_moves_real_credits() {
+    let layout = InventoryLayout::parse(include_str!(
+        "../../../scenarios/workers_quarter_inventory.toml"
+    ))
+    .unwrap();
+    let counter = layout
+        .containers
+        .iter()
+        .find(|container| container.sale.is_some())
+        .unwrap();
+    let sale = counter.sale.unwrap();
+    let buyer = PersonId(1);
+    let request = |action| Command::Inventory {
+        transfer: InventoryTransfer {
+            action,
+            item: ItemId(3),
+            container: counter.id,
+        },
+        at: counter.at,
+    };
+    let source = scenario()
+        .with_quarter(quarter())
+        .unwrap()
+        .with_inventory(layout.clone())
+        .unwrap();
+    let mut poor_source = source.clone();
+    poor_source
+        .people
+        .iter_mut()
+        .find(|person| person.id == buyer)
+        .unwrap()
+        .balance = sale.price - 1;
+    let mut poor = World::new(poor_source, 42).unwrap();
+    let before = poor.clone();
+    assert!(command(&mut poor, buyer, request(InventoryAction::Buy)).is_err());
+    assert_eq!(poor, before);
+
+    let mut world = World::new(source, 42).unwrap();
+    let buyer_before = world.people()[&buyer].balance;
+    let seller_before = world.people()[&sale.merchant].balance;
+    assert!(command(&mut world, buyer, request(InventoryAction::Take)).is_err());
+    assert!(command(&mut world, sale.merchant, request(InventoryAction::Buy)).is_err());
+    command(&mut world, buyer, request(InventoryAction::Buy)).unwrap();
+    assert_eq!(world.people()[&buyer].balance, buyer_before - sale.price);
+    assert_eq!(
+        world.people()[&sale.merchant].balance,
+        seller_before + sale.price
+    );
+    assert!(command(&mut world, buyer, request(InventoryAction::Store)).is_err());
+    assert!(command(&mut world, PersonId(3), request(InventoryAction::Buy)).is_err());
+    let mut restored = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    let buyer_view = restored.snapshot(ViewContext::Actor(buyer)).unwrap();
+    assert!(
+        buyer_view
+            .inventory
+            .unwrap()
+            .carried
+            .is_some_and(|item| item.id == ItemId(3))
+    );
+    assert!(
+        buyer_view.memories.iter().any(
+            |memory| memory.kind == MemoryKind::BoughtAtCounter && memory.peer == sale.merchant
+        )
+    );
+    assert!(
+        restored
+            .snapshot(ViewContext::Actor(sale.merchant))
+            .unwrap()
+            .memories
+            .iter()
+            .any(|memory| memory.kind == MemoryKind::SoldAtCounter && memory.peer == buyer)
+    );
+    assert_eq!(restored.replay().unwrap(), world);
+    let public = world
+        .history(
+            ViewContext::Actor(PersonId(3)),
+            Entity::Location(LocationId(6)),
+        )
+        .unwrap();
+    assert!(public.is_empty());
+    restored.advance(1).unwrap();
+    let seller_at = restored
+        .snapshot(ViewContext::Actor(buyer))
+        .unwrap()
+        .neighborhood
+        .unwrap()
+        .street
+        .iter()
+        .find(|resident| resident.id == sale.merchant && resident.talk_cm.is_some())
+        .unwrap()
+        .start;
+    let reply = restored
+        .courtyard_dialogue(buyer, sale.merchant, seller_at, seller_at)
+        .unwrap();
+    assert!(reply.text.contains("bought the bench tools"));
 }

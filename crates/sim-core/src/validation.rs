@@ -135,6 +135,9 @@ impl Scenario {
         if let Some(charter) = &self.cooperative_charter {
             charter.validate(self)?;
         }
+        if let Some(sentiment) = &self.public_sentiment {
+            sentiment.validate()?;
+        }
         checked_sum(
             self.people
                 .iter()
@@ -411,7 +414,10 @@ impl World {
             {
                 return Err("duplicate history participant".into());
             }
-            if matches!(e.kind, EventKind::InventoryMoved { .. }) {
+            if matches!(
+                e.kind,
+                EventKind::InventoryMoved { .. } | EventKind::StockPurchased { .. }
+            ) {
                 self.validate_item_event(
                     &mut inventory_history,
                     inventory_commands.as_mut().and_then(Iterator::next),
@@ -422,6 +428,9 @@ impl World {
                 )?;
             }
             match e.kind {
+                EventKind::SupportShifted { .. } if self.scenario.public_sentiment.is_none() => {
+                    return Err("support change without public sentiment rules".into());
+                }
                 EventKind::CooperativeChanged { .. }
                     if cooperative_id.is_none_or(|id| e.organizations != [id]) =>
                 {
@@ -444,6 +453,7 @@ impl World {
             return Err("history index mismatch".into());
         }
         self.validate_cooperative_history()?;
+        self.validate_public_sentiment()?;
         if inventory_history != self.inventory
             || inventory_commands
                 .as_mut()

@@ -1,0 +1,13 @@
+# Counter terminal housing. Origin at the bottom of the case.
+units("mm")
+
+case = box(1370, 180, 670, z0=0)
+  | bevel(vertical, 26)
+  | mat("Terminal enamel", color=(0.16, 0.22, 0.20), metallic=0.3, roughness=0.8)
+bezel = box(1280, 18, 599, z0=36)
+  | bevel(vertical, 8)
+  | move(0, -89, 0)
+  | mat("Monitor charcoal", color=(0.09, 0.12, 0.11), metallic=0.14, roughness=0.77)
+glass = box(1228, 8, 550, z0=61)
+  | move(0, -100, 0)
+  | mat("Dark phosphor glass", color=(0.045, 0.087, 0.067), metallic=0.16, roughness=0.8)

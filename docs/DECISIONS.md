@@ -93,6 +93,7 @@ When a proposed choice conflicts with approved design, preserve approved design 
 
 - The first local control assignment is a recorded `BindPlayer` command. It starts at tick zero in a new Godot campaign and at the loaded tick for an older campaign. Replay runs the original autonomous rules until the recorded assignment. Observer campaigns continue to run every active resident autonomously. Opening an existing campaign binds its protagonist in memory, and saving commits the binding along with later commands.
 - The controlled character is excluded from daily affiliation decisions. The trusted core command can reassign local control to another active character. The former character then resumes the daily affiliation routine. Godot uses the saved binding for commands and actor views.
+- Reassignment changes the local binding. Funds, item custody, affiliations and offices stay with the character IDs recorded in the simulation. The playable succession flow and authenticated remote sessions remain future work.
 
 ## M2.6 faction profiles and relay bay
 
@@ -162,3 +163,10 @@ When a proposed choice conflicts with approved design, preserve approved design 
 
 - The offline inspector exports event IDs from the core's existing person and organization history indexes. Each event body appears once in the report. Legends pages combine the current developer snapshot with a newest-first view of those recorded events. Key events are a display filter, and the full timeline remains available.
 - Direct links use stable person, organization and event IDs. Expanding an event exposes only the causal links recorded by the simulation. The read-only developer report includes spoilers and works for earlier campaigns through their existing history indexes.
+
+## Review batch simulation and presentation
+
+- Optional public sentiment rules transfer basis points between neutral support and the organization responsible for visible clinic care, market water service or a funded assembly project. The source share caps each shift. Each recorded shift points to its actual outcome. Restore reconstructs support from those outcomes, and territorial authority continues to follow the campaign's control rules.
+- Authored caution affects the threshold for joining a faction. Aspirations and recent shared experience with current members contribute to joining utility. Profiles without optional traits and aspirations preserve their original utility. Player control still reserves affiliation choices to the player.
+- A sale fixture uses the same item placements and contact validation as lending. Payment transfers existing credits to the recorded merchant in the same transaction that moves the item. Buyer and seller can view the sale. Public stock and prices remain readable as the counter sells out.
+- The live observer binds a loopback port and loads a separate in-memory world. Step and reseed use Rust's campaign APIs. The original SQLite save remains the source for each session. The memory reading covers the primary event and accepted-input vector buffers. The network-facing authorization model remains a future multiplayer dependency.

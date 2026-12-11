@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revolutions live observer</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.45 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); background: #151a1a; color: #e7ebe5; }
+    header { background: #1c2322; border-bottom: 1px solid #37433f; padding: .8rem clamp(.8rem, 3vw, 2rem); }
+    h1 { margin: 0 0 .55rem; font-size: 1.15rem; }
+    .controls, form, dl { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .7rem; }
+    button, input { font: inherit; color: inherit; background: #151a1a; border: 1px solid #475b52; border-radius: .3rem; padding: .28rem .6rem; }
+    button:enabled { cursor: pointer; }
+    button:disabled { opacity: .55; }
+    input { width: min(12rem, 100%); }
+    :focus-visible { outline: 2px solid #a4d5ba; outline-offset: 3px; }
+    dl { margin: .55rem 0 0; color: #a7b5af; font-size: .86rem; font-variant-numeric: tabular-nums; }
+    dl div { display: flex; gap: .3rem; }
+    dd { color: #e7ebe5; margin: 0; }
+    #error { color: #ffd2a5; margin: .35rem 0 0; }
+    iframe { height: 100%; width: 100%; min-height: 48vh; border: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Live observer</h1>
+    <div class="controls">
+      <button id="run" type="button">Run</button>
+      <button id="step" type="button">Advance one day</button>
+      <button id="advance" type="button">Advance 30 days</button>
+      <form id="reset">
+        <label for="seed">Seed</label>
+        <input id="seed" inputmode="numeric" pattern="[0-9]+" required>
+        <button id="reseed" type="submit">Start from seed</button>
+      </form>
+    </div>
+    <dl aria-label="Simulation performance">
+      <div><dt>Day</dt><dd id="day">—</dd></div>
+      <div><dt>Events</dt><dd id="events">—</dd></div>
+      <div><dt>Accepted commands</dt><dd id="commands">—</dd></div>
+      <div><dt>Journal buffer memory</dt><dd id="memory">—</dd></div>
+      <div><dt>Last advance</dt><dd id="timing">—</dd></div>
+    </dl>
+    <p id="error" role="alert" hidden></p>
+  </header>
+  <iframe id="report" title="Simulation inspector" src="/report"></iframe>
+  <script>
+    "use strict";
+    const byId = (id) => document.getElementById(id);
+    const run = byId("run");
+    const seed = byId("seed");
+    const report = byId("report");
+    let running = false;
+    let busy = false;
+    let timer;
+    let revision = 0;
+
+    function showStatus(state) {
+      byId("day").textContent = state.day.toLocaleString();
+      byId("events").textContent = state.events.toLocaleString();
+      byId("commands").textContent = state.commands.toLocaleString();
+      byId("memory").textContent = `${(state.journal_buffer_bytes / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 })} KiB`;
+      byId("timing").textContent = state.step_ms === null ? "—" : `${state.step_ms.toFixed(2)} ms`;
+    }
+
+    function showError(message) {
+      const notice = byId("error");
+      notice.hidden = !message;
+      notice.textContent = message;
+    }
+
+    function controls() {
+      run.textContent = running ? "Pause" : "Run";
+      run.disabled = busy && !running;
+      for (const id of ["step", "advance", "reseed", "seed"]) byId(id).disabled = running || busy;
+    }
+
+    function pause() {
+      running = false;
+      clearTimeout(timer);
+      controls();
+    }
+
+    async function read(response) {
+      const state = await response.json();
+      if (!response.ok) throw new Error(state.error);
+      return state;
+    }
+
+    async function apply(action) {
+      if (busy) return;
+      busy = true;
+      showError("");
+      controls();
+      try {
+        const state = await read(await fetch("/control", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(action),
+        }));
+        showStatus(state);
+        const view = report.contentWindow.location.hash;
+        revision += 1;
+        report.src = `/report?revision=${revision}${view}`;
+      } catch (error) {
+        pause();
+        showError(error.message);
+      } finally {
+        busy = false;
+        controls();
+        if (running) timer = setTimeout(() => apply({ action: "advance", days: 1 }), 1000);
+      }
+    }
+
+    run.addEventListener("click", () => {
+      if (running) pause();
+      else {
+        running = true;
+        apply({ action: "advance", days: 1 });
+      }
+    });
+    byId("step").addEventListener("click", () => apply({ action: "advance", days: 1 }));
+    byId("advance").addEventListener("click", () => apply({ action: "advance", days: 30 }));
+    byId("reset").addEventListener("submit", (event) => {
+      event.preventDefault();
+      apply({ action: "reseed", seed: seed.value });
+    });
+
+    fetch("/status").then(read).then((state) => {
+      seed.value = state.seed;
+      showStatus(state);
+    }).catch((error) => showError(error.message));
+  </script>
+</body>
+</html>

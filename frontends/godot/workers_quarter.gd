@@ -5,6 +5,9 @@ const Doorframe := preload("res://assets/industrial/models/rowhouse_doorframe.gl
 const Workbench := preload("res://assets/industrial/models/workbench.glb")
 const Worklight := preload("res://assets/industrial/models/relay_worklight.glb")
 const LampHum := preload("res://assets/industrial/relay_hum.wav")
+const Bed := preload("res://assets/industrial/models/rowhouse_bed.glb")
+const Bench := preload("res://assets/industrial/models/courtyard_bench.glb")
+const Monitor := preload("res://assets/industrial/models/terminal_monitor.glb")
 const LocalAmbience = preload("res://local_ambience.gd")
 const YardTerminal = preload("res://yard_terminal.gd")
 
@@ -29,6 +32,11 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
         yard._box(self, Vector3(-26.2, 1.55, edge), Vector3(17.8, 3.1, 0.38), "#62625a", true)
     yard._box(self, Vector3(-17.2, 1.55, 41.45), Vector3(0.38, 3.1, 4.7), "#63685d", true)
     yard._box(self, Vector3(-17.2, 1.55, 53.1), Vector3(0.38, 3.1, 5.8), "#63685d", true)
+    var bench := Bench.instantiate() as Node3D
+    bench.position = Vector3(-34.35, 0, 47.4)
+    bench.rotation.y = PI / 2.0
+    add_child(bench)
+    yard._collision_box(self, bench.position + Vector3.UP * 0.25, Vector3(0.46, 0.5, 1.76))
 
     for home in snapshot.homes:
         var at := _point(home.at)
@@ -50,9 +58,10 @@ func _build_home(yard: Node3D, at: Vector3) -> void:
     var frame := Doorframe.instantiate() as Node3D
     frame.position = at + Vector3(0, 0, 2.71)
     add_child(frame)
-    yard._box(self, at + Vector3(-1.28, 0.29, -1.17), Vector3(1.12, 0.47, 1.85), "#514e40", true)
-    yard._box(self, at + Vector3(-1.28, 0.56, -1.17), Vector3(1.05, 0.16, 1.83), "#9d9681")
-    yard._box(self, at + Vector3(-1.28, 0.67, -1.77), Vector3(0.76, 0.10, 0.42), "#c2bb9d")
+    var bed := Bed.instantiate() as Node3D
+    bed.position = at + Vector3(-1.28, 0.016, -1.17)
+    add_child(bed)
+    yard._collision_box(self, bed.position + Vector3.UP * 0.29, Vector3(1.12, 0.58, 1.85))
     yard._box(self, at + Vector3(1.57, 0.42, -1.67), Vector3(0.72, 0.72, 0.94), "#52675e", true)
     yard._box(self, at + Vector3(0, 1.58, -2.39), Vector3(0.83, 0.64, 0.05), "#b3a789")
 
@@ -102,12 +111,17 @@ func _sign(yard: Node3D, parent: Node3D, text: String, at: Vector3) -> Label3D:
     return sign
 
 func _build_terminal(yard: Node3D, parent: Node3D, action: String, at: Vector3) -> void:
-    yard._box(parent, at + Vector3(0, 1.34, 0.56), Vector3(1.37, 0.67, 0.18), "#293e38")
+    var housing := Monitor.instantiate() as Node3D
+    housing.position = at + Vector3(0, 1.005, 0.56)
+    parent.add_child(housing)
     var terminal := YardTerminal.new()
     terminal.position = at + Vector3(0, 1.53, -1.02)
-    terminal.screen = _sign(yard, parent, "", at + Vector3(0, 1.34, 0.45))
+    terminal.screen = _sign(yard, parent, "", at + Vector3(0, 1.34, 0.43))
+    terminal.screen.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+    terminal.screen.rotation.y = PI
     terminal.screen.font_size = 27
-    terminal.screen.pixel_size = 0.0035
+    terminal.screen.pixel_size = 0.0028
+    terminal.screen.outline_size = 4
     terminal.screen.modulate = Color("#d0edcd")
     parent.add_child(terminal)
     terminal.look_at(terminal.screen.global_position)
@@ -185,7 +199,8 @@ func update_cooperative(yard: Node3D, view: Dictionary) -> void:
         "Leave": "Close the co-op" if view.members == 1 else "Leave the co-op",
     }
     var readout: String = view.name.to_upper() + "\n" + cooperative_status()
-    terminals.CooperativeRegistry.configure(readout, labels.get(view.action, ""), view.action != null)
+    terminals.CooperativeRegistry.configure(readout, labels.get(view.action, ""), view.action != null,
+        "CHARTER\nLocal workshop work\nqualifies residents.\nLast member closes it.")
 
 func cooperative_status() -> String:
     match cooperative.phase:

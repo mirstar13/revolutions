@@ -36,6 +36,16 @@ contact = { radius_cm = 128 }
 capacity = 1
 access = { Personal = { resident = 4 } }
 
+[[containers]]
+id = 5
+name = "Oren's Repair Counter"
+location = 6
+at = { x = -2950, z = 4680 }
+contact = { radius_cm = 135 }
+capacity = 1
+access = "Public"
+sale = { merchant = 2, price = 18 }
+
 [[items]]
 id = 1
 name = "Repair tools"
@@ -45,3 +55,8 @@ initial_container = 1
 id = 2
 name = "Spare tool kit"
 initial_container = 1
+
+[[items]]
+id = 3
+name = "Bench tool case"
+initial_container = 5

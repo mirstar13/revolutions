@@ -29,6 +29,13 @@ function showPositions(positions) {
   return positions ? `Autonomy ${positions.local_autonomy} · Worker representation ${positions.worker_representation} · Services ${positions.public_services}` : "—";
 }
 
+function showProfile(profile) {
+  const facts = [`Civic engagement ${profile.civic_engagement}/100`, showPositions(profile.beliefs)];
+  if (profile.temperament) facts.push(`Caution ${profile.temperament.caution}/100 · Sociability ${profile.temperament.sociability}/100`);
+  if (profile.aspiration) facts.push(`Aspiration · ${label(profile.aspiration)}`);
+  return facts.join("\n");
+}
+
 function supportShares(support) {
   const shares = Object.entries(support.factions).map(([id, value]) => [factionNames.get(Number(id)), value]);
   shares.push(["Unaffiliated", support.neutral]);
@@ -52,6 +59,10 @@ function eventTitle(event) {
     if (fields.action.SetPublic) return fields.action.SetPublic.open ? "Opened visitor lending" : "Restored resident lending";
   }
   if (kind === "ControlChanged") return `Control passed to ${factionNames.get(fields.after)}`;
+  if (kind === "SupportShifted") {
+    const change = fields.points > 0 ? "rose" : "fell";
+    return `Public support ${change} for ${factionNames.get(fields.organization)}`;
+  }
   return {
     WorkshopCompleted: "Completed a paid workshop shift",
     ParcelDelivered: "Delivered clinic supplies",
@@ -136,7 +147,7 @@ const views = {
       affiliations(person.memberships, factionNames),
       person.profile ? {
         title: `Fabrication ${person.profile.fabrication}/100`,
-        detail: `Civic engagement ${person.profile.civic_engagement}/100\n${showPositions(person.profile.beliefs)}`,
+        detail: showProfile(person.profile),
       } : "—",
     ]),
   },

@@ -2,6 +2,7 @@ extends Node3D
 ## Physical desks and a civic terminal for the registry, stewardship and clinic reserve.
 
 const FactionAppearance = preload("res://faction_appearance.gd")
+const Bench := preload("res://assets/industrial/models/courtyard_bench.glb")
 const STATUS := {
     "JoinCircle": "Join the Civic Circle at its desk.",
     "Contribute": "Complete a workshop shift or help deliver the clinic parcel.",
@@ -59,6 +60,10 @@ func build(yard: Node3D, snapshot: Dictionary, orgs: Array, member_ids: Array) -
     for x in [-11.4, 11.4]:
         yard._box(self, Vector3(x, 0.52, 46.0), Vector3(3.4, 1.04, 1.55), "#717366", true)
         yard._box(self, Vector3(x, 1.1, 46.0), Vector3(3.48, 0.2, 1.64), "#5b7a60")
+    var bench := Bench.instantiate() as Node3D
+    bench.position = Vector3(-11.4, 0.0, 44.65)
+    add_child(bench)
+    yard._collision_box(self, bench.position + Vector3.UP * 0.25, Vector3(1.76, 0.5, 0.46))
     for desk in snapshot.layout.desks:
         var id := int(desk.organization)
         var at := _point(desk.at)

@@ -18,6 +18,46 @@ fn good(args: &[&str]) -> Output {
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     o
 }
+
+#[test]
+fn full_velin_campaign_has_the_same_1000_day_digest() {
+    let scenario = fixture();
+    let content = scenario.parent().unwrap();
+    let mut args = vec![
+        "run",
+        "--scenario",
+        scenario.to_str().unwrap(),
+        "--seed",
+        "42",
+        "--days",
+        "1000",
+    ];
+    let fixtures = [
+        ("--yard-layout", "service_yard.toml"),
+        ("--district-layout", "clinic_district.toml"),
+        ("--neighborhood", "velin_residents.toml"),
+        ("--workshop-layout", "workshop_shift.toml"),
+        ("--companion-layout", "clinic_companion.toml"),
+        ("--civic-plaza", "civic_plaza.toml"),
+        ("--waterfront", "east_quay.toml"),
+        ("--social-profiles", "velin_social_profiles.toml"),
+        ("--quarter", "workers_quarter.toml"),
+        ("--inventory", "workers_quarter_inventory.toml"),
+        ("--lending-charter", "workers_quarter_lending.toml"),
+        ("--cooperative-charter", "courtyard_cooperative.toml"),
+        ("--public-sentiment", "velin_public_sentiment.toml"),
+    ]
+    .map(|(flag, file)| (flag, content.join(file)));
+    for (flag, path) in &fixtures {
+        args.extend([*flag, path.to_str().unwrap()]);
+    }
+    let output: serde_json::Value = serde_json::from_slice(&good(&args).stdout).unwrap();
+    assert_eq!(output["events"].as_array().unwrap().len(), 17_451);
+    assert_eq!(
+        output["digest"],
+        "3ce3a52b3f1f47dd0e8796fda4a7f7ad2953bdb78617989a915a086c3626b3ab"
+    );
+}
 #[test]
 fn t17_cli_generation_actor_views_resume_replay_and_errors() {
     let root = std::env::temp_dir().join(format!(

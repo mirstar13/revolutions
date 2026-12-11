@@ -1,0 +1,179 @@
+"""Build the original Velin workwear figure, rig and clips for Godot."""
+
+from collections import defaultdict
+from math import cos, sin, tau
+from pathlib import Path
+
+import bpy
+
+
+def material(name, color):
+    result = bpy.data.materials.new(name)
+    result.use_nodes = True
+    shader = result.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (*color, 1.0)
+    shader.inputs["Roughness"].default_value = 0.88
+    return result
+
+
+class FigureMesh:
+    def __init__(self):
+        self.vertices = []
+        self.faces = []
+        self.face_materials = []
+        self.groups = defaultdict(list)
+
+    def section(self, bone, surface, rings, sides=8):
+        # A tapered polygon section is skinned to the bone at its joint.
+        first = len(self.vertices)
+        for x, y, z, width, depth in rings:
+            for side in range(sides):
+                angle = tau * (side + 0.5) / sides
+                self.vertices.append((x + width * cos(angle), y + depth * sin(angle), z))
+                self.groups[bone].append(len(self.vertices) - 1)
+        self.faces.append(tuple(reversed(range(first, first + sides))))
+        for lower_ring in range(len(rings) - 1):
+            low = first + lower_ring * sides
+            high = low + sides
+            for side in range(sides):
+                following = (side + 1) % sides
+                self.faces.append((low + side, low + following, high + following, high + side))
+        self.faces.append(tuple(range(len(self.vertices) - sides, len(self.vertices))))
+        self.face_materials.extend([surface] * (2 + (len(rings) - 1) * sides))
+
+    def object(self, rig, materials):
+        mesh = bpy.data.meshes.new("Velin workwear")
+        mesh.from_pydata(self.vertices, [], self.faces)
+        mesh.update()
+        actor = bpy.data.objects.new("Workwear mesh", mesh)
+        bpy.context.collection.objects.link(actor)
+        for surface in materials:
+            mesh.materials.append(surface)
+        for polygon, surface in zip(mesh.polygons, self.face_materials):
+            polygon.material_index = surface
+        for bone, vertices in self.groups.items():
+            actor.vertex_groups.new(name=bone).add(vertices, 1.0, "REPLACE")
+        skin = actor.modifiers.new("Workwear skin", "ARMATURE")
+        skin.object = rig
+        actor.parent = rig
+
+
+def armature():
+    bones = bpy.data.armatures.new("Workwear rig")
+    rig = bpy.data.objects.new("Resident", bones)
+    bpy.context.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    rig.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+
+    def bone(name, start, end, parent=None):
+        joint = bones.edit_bones.new(name)
+        joint.head = start
+        joint.tail = end
+        if parent:
+            joint.parent = bones.edit_bones[parent]
+
+    bone("Hips", (0, 0, 0.92), (0, 0, 1.02))
+    bone("Chest", (0, 0, 1.02), (0, 0, 1.39), "Hips")
+    bone("Head", (0, 0, 1.42), (0, 0, 1.69), "Chest")
+    for sign, side in [(-1, "L"), (1, "R")]:
+        shoulder = (sign * 0.225, 0, 1.38)
+        elbow = (sign * 0.258, 0, 1.135)
+        wrist = (sign * 0.262, 0, 0.925)
+        hip = (sign * 0.111, 0, 0.94)
+        knee = (sign * 0.111, 0.012, 0.52)
+        ankle = (sign * 0.111, 0, 0.115)
+        bone("UpperArm." + side, shoulder, elbow, "Chest")
+        bone("Forearm." + side, elbow, wrist, "UpperArm." + side)
+        bone("Thigh." + side, hip, knee, "Hips")
+        bone("Shin." + side, knee, ankle, "Thigh." + side)
+        bone("Foot." + side, ankle, (ankle[0], 0.14, 0.07), "Shin." + side)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for joint in rig.pose.bones:
+        joint.rotation_mode = "XYZ"
+    return rig
+
+
+def workwear(rig):
+    mesh = FigureMesh()
+    coat, fabric, leather, skin, hair, pin = range(6)
+    materials = [
+        material("Workwear", (0.18, 0.26, 0.24)),
+        material("Trousers", (0.084, 0.107, 0.111)),
+        material("Boots", (0.069, 0.055, 0.041)),
+        material("Skin", (0.51, 0.32, 0.20)),
+        material("Hair and trim", (0.052, 0.039, 0.032)),
+        material("Safety brass", (0.50, 0.34, 0.15)),
+    ]
+    mesh.section("Hips", fabric, [(0, 0, 0.87, 0.195, 0.104), (0, 0, 1.00, 0.19, 0.108)])
+    mesh.section("Chest", coat, [(0, 0, 0.965, 0.192, 0.106), (0, 0, 1.29, 0.218, 0.128), (0, 0, 1.38, 0.218, 0.105), (0, 0, 1.42, 0.107, 0.079)])
+    mesh.section("Chest", hair, [(0, 0.02, 1.375, 0.106, 0.081), (0, 0.015, 1.435, 0.088, 0.066)])
+    mesh.section("Chest", hair, [(0, 0.107, 1.03, 0.009, 0.011), (0, 0.121, 1.31, 0.009, 0.01), (0, 0.097, 1.381, 0.008, 0.01)], 4)
+    mesh.section("Chest", pin, [(-0.10, 0.114, 1.255, 0.03, 0.013), (-0.10, 0.118, 1.278, 0.03, 0.012)], 4)
+    mesh.section("Head", skin, [(0, 0.014, 1.39, 0.066, 0.057), (0, 0.025, 1.47, 0.118, 0.085), (0, 0.009, 1.60, 0.139, 0.113), (0, -0.003, 1.686, 0.111, 0.092)])
+    mesh.section("Head", hair, [(0, -0.025, 1.607, 0.139, 0.099), (0, -0.015, 1.697, 0.139, 0.112), (0, -0.014, 1.729, 0.106, 0.088)])
+    mesh.section("Head", skin, [(0, 0.106, 1.515, 0.019, 0.022), (0, 0.104, 1.565, 0.021, 0.016)], 4)
+    for sign, side in [(-1, "L"), (1, "R")]:
+        mesh.section("Head", hair, [(sign * 0.056, 0.105, 1.565, 0.017, 0.012), (sign * 0.056, 0.107, 1.576, 0.016, 0.012)], 4)
+        mesh.section("UpperArm." + side, coat, [(sign * 0.257, 0, 1.12, 0.065, 0.081), (sign * 0.226, 0, 1.37, 0.084, 0.091), (sign * 0.215, 0, 1.40, 0.071, 0.073)])
+        mesh.section("Forearm." + side, coat, [(sign * 0.262, 0, 0.938, 0.050, 0.058), (sign * 0.258, 0, 1.152, 0.064, 0.081)])
+        mesh.section("Forearm." + side, skin, [(sign * 0.262, 0.014, 0.859, 0.039, 0.043), (sign * 0.262, 0, 0.952, 0.046, 0.050)])
+        mesh.section("Thigh." + side, fabric, [(sign * 0.111, 0.009, 0.505, 0.074, 0.075), (sign * 0.108, 0, 0.965, 0.093, 0.097)])
+        mesh.section("Shin." + side, fabric, [(sign * 0.111, 0, 0.128, 0.061, 0.067), (sign * 0.111, 0.015, 0.541, 0.072, 0.077)])
+        mesh.section("Foot." + side, leather, [(sign * 0.111, 0.048, 0.0, 0.078, 0.137), (sign * 0.111, 0.042, 0.067, 0.077, 0.125), (sign * 0.111, -0.005, 0.173, 0.065, 0.073)])
+    mesh.object(rig, materials)
+
+
+def clips(rig):
+    rig.animation_data_create()
+    for name in ("Idle", "Walk", "CarryIdle", "Carry", "Jump"):
+        action = bpy.data.actions.new(name)
+        rig.animation_data.action = action
+        for frame in range(0, 25, 4):
+            phase = tau * frame / 24
+            for joint in rig.pose.bones:
+                joint.rotation_euler = (0, 0, 0)
+                joint.location = (0, 0, 0)
+            rig.pose.bones["Chest"].rotation_euler.z = sin(phase) * 0.026
+            for sign, side in [(-1, "L"), (1, "R")]:
+                stride = sign * sin(phase)
+                joints = rig.pose.bones
+                if name in {"Walk", "Carry"}:
+                    joints["Thigh." + side].rotation_euler.x = stride * 0.40
+                    joints["Shin." + side].rotation_euler.x = max(0, stride) * -0.55
+                    joints["UpperArm." + side].rotation_euler.x = -stride * 0.35
+                    joints["Forearm." + side].rotation_euler.x = 0.15
+                if name in {"Carry", "CarryIdle"}:
+                    joints["UpperArm." + side].rotation_euler.x = 0.42
+                    joints["Forearm." + side].rotation_euler.x = 0.82
+                if name == "Jump":
+                    joints["Thigh." + side].rotation_euler.x = sign * 0.28
+                    joints["Shin." + side].rotation_euler.x = -0.45
+                    joints["UpperArm." + side].rotation_euler.x = 0.55
+            for joint in rig.pose.bones:
+                joint.keyframe_insert("rotation_euler", frame=frame)
+                joint.keyframe_insert("location", frame=frame)
+        rig.animation_data.action = None
+        track = rig.animation_data.nla_tracks.new()
+        track.name = name
+        track.strips.new(name, 0, action)
+
+
+def main():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    bpy.context.scene.render.fps = 24
+    rig = armature()
+    workwear(rig)
+    clips(rig)
+    root = Path(__file__).resolve().parents[2]
+    output = root / "frontends/godot/assets/characters/workwear.glb"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=str(output), export_format="GLB", export_animation_mode="NLA_TRACKS",
+        export_force_sampling=True, export_animations=True,
+    )
+
+
+if __name__ == "__main__":
+    main()

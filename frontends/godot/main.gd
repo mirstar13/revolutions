@@ -138,6 +138,13 @@ func _receive(encoded: String) -> bool:
     if state.has("inventory") and state.inventory.carried != null:
         lines.append("Carrying %s" % state.inventory.carried.name)
         lines.append("")
+    if actor.has("profile") and actor.profile.has("aspiration"):
+        var aspiration: String = {
+            "LocalAutonomy": "Local autonomy",
+            "WorkerRepresentation": "Worker representation",
+            "PublicService": "Public service",
+        }.get(actor.profile.aspiration, "")
+        lines.append("Fabrication %d/100 · Aspiration: %s\n" % [actor.profile.fabrication, aspiration])
     if state.yard.get("cartridge") == "Carried":
         lines.append("You have the relay cartridge. Install it at the relay controls.")
         lines.append("")
@@ -171,6 +178,10 @@ func _receive(encoded: String) -> bool:
             lines.append("Lending office · " + yard.block.quarter.lending_status())
         if state.has("cooperative"):
             lines.append("%s · %s" % [state.cooperative.name, yard.block.quarter.cooperative_status()])
+        if state.has("inventory"):
+            for container in state.inventory.containers:
+                if container.has("sale") and not container.items.is_empty():
+                    lines.append("%s has %s for sale · %d credits" % [container.sale.merchant, container.items[0].name, container.sale.price])
         lines.append("")
     if state.has("companion"):
         var partner: Dictionary = state.companion
@@ -213,6 +224,8 @@ func _receive(encoded: String) -> bool:
                 "DeliveredClinicSupplies": "Delivered clinic supplies together",
                 "AppointedDeputy": "Asked them to help run lending",
                 "AskedToDeputize": "They asked you to help run lending",
+                "BoughtAtCounter": "Bought tools from their counter",
+                "SoldAtCounter": "Sold them tools at your counter",
             }.get(memory.kind, "")
             lines.append("Day %d · %s\n%s" % [memory.day, memory.name, detail])
         lines.append("")
@@ -295,7 +308,7 @@ func _yard_action(action: String, at: Vector3) -> void:
         return
     if action == "Inventory":
         var use: Dictionary = yard.inventory.interaction(yard)
-        if not use.is_empty():
+        if use.has("transfer"):
             _receive(bridge.inventory_action(JSON.stringify(use.transfer), x_cm, z_cm))
         return
     if action in ["LendingOffice", "LendingDeputy"]:
@@ -370,13 +383,7 @@ func _input(event: InputEvent) -> void:
     if yard == null:
         return
     if yard.console_focused:
-        if event is InputEventKey and event.pressed and not event.echo:
-            if event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
-                yard.pending_action = "confirm"
-            elif event.physical_keycode == KEY_ESCAPE:
-                yard.close_console()
-            elif event.physical_keycode in [KEY_UP, KEY_DOWN]:
-                yard.pending_action = "terminal_page"
+        yard.terminal_session.handle_input(yard, event)
         get_viewport().set_input_as_handled()
         return
     if event is InputEventKey and event.pressed and not event.echo:

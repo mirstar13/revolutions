@@ -32,6 +32,15 @@ pub struct ContainerLayout {
     pub contact: StationContact,
     pub capacity: u8,
     pub access: ContainerAccess,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sale: Option<SaleTerms>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaleTerms {
+    pub merchant: PersonId,
+    pub price: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,6 +69,7 @@ pub enum ItemPlace {
 pub enum InventoryAction {
     Take,
     Store,
+    Buy,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,6 +102,15 @@ pub struct ContainerView {
     pub accessible: bool,
     pub can_store: bool,
     pub items: Vec<ItemView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sale: Option<SaleView>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SaleView {
+    pub merchant: String,
+    pub price: u64,
+    pub can_buy: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -131,6 +150,14 @@ impl InventoryLayout {
                     .iter()
                     .any(|location| location.id == container.location)
                 || !access_valid
+                || container.sale.is_some_and(|sale| {
+                    container.access != ContainerAccess::Public
+                        || sale.price == 0
+                        || !scenario
+                            .people
+                            .iter()
+                            .any(|person| person.id == sale.merchant && person.active)
+                })
                 || !container.contact.valid()
                 || !(1..=2).contains(&container.capacity)
                 || self.containers[..index].iter().any(|other| {
@@ -210,13 +237,13 @@ impl InventoryState {
         transfer: InventoryTransfer,
     ) -> Result<()> {
         let current = self.places.get(&transfer.item).ok_or("item unavailable")?;
-        let destination = match transfer.action {
-            InventoryAction::Take
+        let destination = match (transfer.action, container.sale) {
+            (InventoryAction::Take, None) | (InventoryAction::Buy, Some(_))
                 if *current == ItemPlace::Stored(container.id) && self.carried(actor).is_none() =>
             {
                 ItemPlace::Carried(actor)
             }
-            InventoryAction::Store
+            (InventoryAction::Store, None)
                 if *current == ItemPlace::Carried(actor) && self.has_room(container) =>
             {
                 ItemPlace::Stored(container.id)
@@ -293,7 +320,7 @@ impl World {
         actor: PersonId,
         transfer: InventoryTransfer,
         at: YardPoint,
-    ) -> Result<LocationId> {
+    ) -> Result<(LocationId, Option<SaleTerms>)> {
         if self
             .yard
             .as_ref()
@@ -315,7 +342,10 @@ impl World {
             .as_mut()
             .ok_or("inventory unavailable")?
             .apply(actor, &container, transfer)?;
-        Ok(container.location)
+        if let Some(sale) = container.sale {
+            self.move_credits(actor, sale.merchant, sale.price)?;
+        }
+        Ok((container.location, container.sale))
     }
 
     pub(crate) fn validate_item_event(
@@ -325,30 +355,34 @@ impl World {
         event: &Event,
         public_lending: bool,
     ) -> Result<()> {
-        let [actor] = event.participants.as_slice() else {
-            return Err("invalid inventory actor".into());
-        };
         let Some(input) = input else {
             return Err("inventory event has no accepted command".into());
         };
-        let (Command::Inventory { transfer, at }, EventKind::InventoryMoved { transfer: recorded }) =
-            (&input.envelope.command, &event.kind)
-        else {
+        let Command::Inventory { transfer, at } = input.envelope.command else {
             return Err("invalid inventory event".into());
         };
-        let container = self.inventory_contact(*actor, *transfer, *at, public_lending)?;
-        if transfer != recorded
-            || input.envelope.actor != *actor
+        let actor = input.envelope.actor;
+        let container = self.inventory_contact(actor, transfer, at, public_lending)?;
+        let (kind, people) = match container.sale {
+            Some(sale) if transfer.action == InventoryAction::Buy && sale.merchant != actor => (
+                EventKind::StockPurchased { transfer, sale },
+                vec![actor, sale.merchant],
+            ),
+            None => (EventKind::InventoryMoved { transfer }, vec![actor]),
+            _ => return Err("invalid purchase history".into()),
+        };
+        if event.kind != kind
+            || event.participants != people
             || input.tick != event.tick
             || event.location != container.location
-            || event.audience != Audience::Restricted([*actor].into())
+            || event.audience != Audience::Restricted(people.into_iter().collect())
         {
             return Err("inventory event disagrees with its accepted command".into());
         }
         state
             .as_mut()
             .ok_or("inventory history without a layout")?
-            .apply(*actor, container, *transfer)
+            .apply(actor, container, transfer)
     }
 
     pub(crate) fn inventory_view(&self, actor: Option<PersonId>) -> Option<InventoryView> {
@@ -379,7 +413,8 @@ impl World {
                     at: container.at,
                     use_cm: container.contact.radius(),
                     accessible,
-                    can_store: state.has_room(container)
+                    can_store: container.sale.is_none()
+                        && state.has_room(container)
                         && carried.as_ref().is_some_and(|item| {
                             accessible || self.loan_return(container.id, item.id)
                         }),
@@ -391,6 +426,15 @@ impl World {
                         })
                         .map(item_view)
                         .collect(),
+                    sale: container.sale.map(|sale| SaleView {
+                        merchant: self.people[&sale.merchant].name.clone(),
+                        price: sale.price,
+                        can_buy: actor.is_some_and(|id| {
+                            id != sale.merchant
+                                && self.people[&id].balance >= sale.price
+                                && self.people[&sale.merchant].active
+                        }),
+                    }),
                 }
             })
             .collect();

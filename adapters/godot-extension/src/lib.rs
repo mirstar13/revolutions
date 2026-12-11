@@ -1,5 +1,6 @@
 //! Trusted local presentation adapter. Commands are bound to the scenario session character, never a caller-selected actor.
 use godot::prelude::*;
+use sim_core::PublicSentiment;
 use sim_core::{
     CivicContent, Command, CompanionLayout, CooperativeAction, CooperativeCharter, DistrictLayout,
     Envelope, InventoryLayout, LendingCharter, NeighborhoodContent, OfficeId, OrgId, PersonId,
@@ -81,6 +82,9 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
             ))?)?
             .with_cooperative_charter(CooperativeCharter::parse(include_str!(
                 "../../../scenarios/courtyard_cooperative.toml"
+            ))?)?
+            .with_public_sentiment(PublicSentiment::parse(include_str!(
+                "../../../scenarios/velin_public_sentiment.toml"
             ))?)?
     } else {
         scenario

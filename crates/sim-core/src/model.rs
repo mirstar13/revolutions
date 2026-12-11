@@ -215,6 +215,8 @@ pub struct Scenario {
     pub lending_charter: Option<crate::LendingCharter>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cooperative_charter: Option<crate::CooperativeCharter>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public_sentiment: Option<crate::PublicSentiment>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.
@@ -325,6 +327,10 @@ pub enum EventKind {
     InventoryMoved {
         transfer: crate::InventoryTransfer,
     },
+    StockPurchased {
+        transfer: crate::InventoryTransfer,
+        sale: crate::SaleTerms,
+    },
     LendingOfficeChanged {
         office: OfficeId,
         action: crate::LendingAction,
@@ -336,6 +342,10 @@ pub enum EventKind {
     CooperativeChanged {
         action: crate::CooperativeAction,
         phase: crate::CooperativePhase,
+    },
+    SupportShifted {
+        organization: OrgId,
+        points: i16,
     },
     QuarterBallot {
         project: crate::QuarterProject,

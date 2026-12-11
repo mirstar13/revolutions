@@ -2,7 +2,7 @@ use serde_json::Value;
 use sim_core::{Result, ViewContext, World};
 use std::{fs::OpenOptions, io::Write, path::Path};
 
-pub fn write(world: &World, out: &Path) -> Result<()> {
+pub(crate) fn render(world: &World) -> Result<String> {
     let mut data = serde_json::json!({
         "snapshot": world.snapshot(ViewContext::Developer)?,
         "events": world.events(),
@@ -11,7 +11,7 @@ pub fn write(world: &World, out: &Path) -> Result<()> {
     });
     preserve_large_integers(&mut data);
     // JSON in a script data node must not be able to close the node from campaign text.
-    let page = include_str!("inspector/page.html")
+    Ok(include_str!("inspector/page.html")
         .replace(
             "/* INSPECTOR_STYLES */",
             include_str!("inspector/style.css"),
@@ -20,8 +20,11 @@ pub fn write(world: &World, out: &Path) -> Result<()> {
         .replace(
             "<!-- CAMPAIGN_DATA -->",
             &data.to_string().replace('<', "\\u003c"),
-        );
+        ))
+}
 
+pub fn write(world: &World, out: &Path) -> Result<()> {
+    let page = render(world)?;
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)

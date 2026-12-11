@@ -25,7 +25,7 @@ func _run() -> void:
         check(false, "Borrowed the first tool case · %s" % scene.status.text)
         quit(1)
         return
-    var first_case: Node3D = inventory.cases[1]
+    var first_case: Node3D = inventory.placement.items[1]
     check(first_case.get_parent() == pawn.head and scene.state.inventory.containers[0].items.size() == 1, "The borrowed case moves into hand")
     await _capture("carried")
     pawn.rotation.y = 0
@@ -58,8 +58,17 @@ func _run() -> void:
     await move_axis(pawn, 2, 49.80)
     await key(KEY_E)
     check(scene.state.inventory.carried == null and scene.state.inventory.containers[0].items.size() == 2, "Returned both original tools to the communal cabinet")
+    await move_axis(pawn, 2, 47.85)
+    await move_axis(pawn, 0, -29.5)
+    check(inventory.interaction(scene.yard).get("hint", "").contains("18 credits"), "The counter offers actual stock at its posted price")
+    await _capture("repair-counter")
+    var before_buy: int = scene.state.own_balance
+    await key(KEY_E)
+    check(scene.state.inventory.carried != null and int(scene.state.inventory.carried.id) == 3, "The purchased case moves into hand")
+    check(scene.state.own_balance == before_buy - 18 and scene.state.inventory.containers.back().items.is_empty(), "Payment and stock transfer happen together")
     saved = JSON.parse_string(scene.bridge.save_campaign(path))
-    check(saved.ok, "Final lending state saves for replay")
+    check(saved.ok and scene._receive(scene.bridge.load_campaign(path)), "The purchase saves for replay")
+    check(scene.state.inventory.carried != null and int(scene.state.inventory.carried.id) == 3 and scene.state.own_balance == before_buy - 18, "Reload keeps the paid-for tool and balance")
     var legacy := OS.get_environment("REVOLUTION_INVENTORY_LEGACY_SAVE")
     if not legacy.is_empty():
         check(scene._receive(scene.bridge.load_campaign(legacy)), "Earlier quarter campaign loads")

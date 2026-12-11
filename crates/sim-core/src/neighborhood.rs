@@ -263,6 +263,12 @@ impl World {
             Some((_, _, MemoryKind::WorkshopCrew)) => {
                 "We've worked on the same workshop crew. I'm off duty today."
             }
+            Some((_, _, MemoryKind::SoldAtCounter)) => {
+                "You bought the bench tools from my counter. I hope they're serving you well."
+            }
+            Some((_, _, MemoryKind::BoughtAtCounter)) => {
+                "I remember buying the bench tools from your counter."
+            }
             None => "I'm spending my day off at home. See you around the quarter.",
         };
         Ok(DialogueLine {

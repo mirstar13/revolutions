@@ -1,4 +1,5 @@
 mod inspector;
+mod observer;
 
 use clap::{Args, Parser, Subcommand};
 use sim_core::{
@@ -44,6 +45,13 @@ enum Action {
         save: PathBuf,
         #[arg(long)]
         out: PathBuf,
+    },
+    /// Open a local developer observer from an existing campaign without modifying the save.
+    DeveloperObserve {
+        #[arg(long)]
+        save: PathBuf,
+        #[arg(long, default_value_t = 0)]
+        port: u16,
     },
     History {
         #[arg(long)]
@@ -115,6 +123,9 @@ struct NewWorld {
     /// Add a cooperative registry with autonomous founding and recruitment.
     #[arg(long, requires = "quarter")]
     cooperative_charter: Option<PathBuf>,
+    /// Let visible service outcomes change public support.
+    #[arg(long)]
+    public_sentiment: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -195,6 +206,11 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
         scenario =
             scenario.with_cooperative_charter(sim_core::CooperativeCharter::parse(&content)?)?;
     }
+    if let Some(path) = &options.public_sentiment {
+        let content = std::fs::read_to_string(path)
+            .map_err(|error| format!("read public sentiment: {error}"))?;
+        scenario = scenario.with_public_sentiment(sim_core::PublicSentiment::parse(&content)?)?;
+    }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;
     if let Some(path) = &options.save {
@@ -251,6 +267,7 @@ fn execute(cli: Cli) -> sim_core::Result<()> {
             inspector::write(&world, &out)?;
             println!("Created developer report at {}", out.display());
         }
+        Action::DeveloperObserve { save, port } => observer::serve(sim_store::load(&save)?, port)?,
         Action::History {
             save,
             entity: target,

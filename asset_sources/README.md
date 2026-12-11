@@ -11,6 +11,9 @@ Source files in this directory are the editable originals. Godot loads the expor
 | Rowhouse doorframe | [Sculta source](industrial/rowhouse_doorframe.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/rowhouse_doorframe.glb) | 2.036 × 2.6 × 0.28 m | 96 |
 | Repair tool case | [Sculta source](industrial/repair_tool_case.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/repair_tool_case.glb) | 0.43 × 0.231 × 0.262 m | 172 |
 | Steel locker | [Sculta source](industrial/steel_locker.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/steel_locker.glb) | 1.01 × 0.82 × 0.647 m | 132 |
+| Counter terminal | [Sculta source](industrial/terminal_monitor.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/terminal_monitor.glb) | 1.37 × 0.67 × 0.194 m | 68 |
+| Courtyard bench | [Sculta source](industrial/courtyard_bench.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/courtyard_bench.glb) | 1.76 × 0.501 × 0.46 m | 108 |
+| Rowhouse bed | [Sculta source](industrial/rowhouse_bed.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/rowhouse_bed.glb) | 1.12 × 0.643 × 1.85 m | 136 |
 
 ## Rebuild a model
 
@@ -37,3 +40,13 @@ The geometry and materials are original project assets authored in Sculta. The e
 ## East Quay pump sound
 
 The original two-second mono pump loop is synthesized from periodic components with a pulsing pressure rhythm. Regenerate the WAV from the repository root with `python3 asset_sources/waterfront/pump_loop.py`. The Godot emitter applies the pitch and level for the pump's current mode. [Audio source](waterfront/pump_loop.py)
+
+## Workwear character
+
+The original Blender source builds a 1.73 m figure with a skinned armature and named idle, walk, carry and jump clips. The playable pawn, companion and pedestrians share the same GLB and apply coat variants in Godot. Rebuild the model from the repository root with Blender 4.3.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python asset_sources/characters/workwear.py
+```
+
+The model's origin is at the feet. Its face points toward −Z in Godot, and the gameplay capsule remains part of the owning character scene. [Blender source](characters/workwear.py)

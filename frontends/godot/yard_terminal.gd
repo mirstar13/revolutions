@@ -1,37 +1,55 @@
 extends Camera3D
-## A focused station has an action page and a read-only status page.
+## A physical monitor renders the pages of the application mounted on it.
 
 var screen: Label3D
-var status_page := false
-var readout := ""
-var action_label := ""
-var action_ready := false
+var idle_readout := ""
+var pages: Array[Dictionary] = []
+var page := 0
 
 func focus() -> void:
-    status_page = false
+    page = 0
     make_current()
     refresh()
 
-func configure(status: String, action: String, allowed: bool) -> void:
-    readout = status
-    action_label = action
-    action_ready = allowed
+func configure(status: String, action: String, allowed: bool, reference := "") -> void:
+    var entries: Array[Dictionary] = [
+        {"tab": "Action", "text": status, "action": action if allowed else ""},
+        {"tab": "Status", "text": status},
+    ]
+    if not reference.is_empty():
+        entries.append({"tab": "Rules", "text": reference})
+    configure_pages(status, entries)
+
+func configure_pages(readout: String, entries: Array[Dictionary]) -> void:
+    idle_readout = readout
+    pages = entries
+    page = mini(page, maxi(pages.size() - 1, 0))
     refresh()
 
-func navigate() -> void:
-    status_page = not status_page
-    refresh()
+func navigate(direction: int) -> void:
+    if pages.size() > 1:
+        page = posmod(page + direction, pages.size())
+        refresh()
+
+func _entry() -> Dictionary:
+    return {} if pages.is_empty() else pages[page]
 
 func can_confirm() -> bool:
-    return action_ready and not status_page
+    return not str(_entry().get("action", "")).is_empty()
+
+func command(station: String) -> String:
+    return str(_entry().get("dispatch", station)) if can_confirm() else ""
 
 func hint() -> String:
     if can_confirm():
-        return "Enter  %s   ·   ↑/↓  Status   ·   Esc  Back" % action_label
-    return "↑/↓  Switch page   ·   Esc  Back"
+        var navigation := "   ·   ↑/↓  Switch page" if pages.size() > 1 else ""
+        return "Enter  %s%s   ·   Esc  Back" % [_entry().action, navigation]
+    return "↑/↓  Switch page   ·   Esc  Back" if pages.size() > 1 else "Esc  Back"
 
 func refresh() -> void:
-    if is_current() and can_confirm():
-        screen.text = action_label.to_upper() + "?"
+    if not is_current():
+        screen.text = idle_readout
+    elif can_confirm():
+        screen.text = str(_entry().action).to_upper() + "?"
     else:
-        screen.text = readout
+        screen.text = str(_entry().get("text", idle_readout))

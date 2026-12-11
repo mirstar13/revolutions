@@ -103,3 +103,41 @@ fn profile_content_rejects_bad_references_bounds_and_duplicates() {
     invalid.platforms.push(invalid.platforms[0].clone());
     assert!(scenario().with_social_profiles(invalid).is_err());
 }
+
+#[test]
+fn aspiration_changes_a_borderline_affiliation_decision() {
+    let mut baseline = profiles();
+    baseline
+        .platforms
+        .retain(|platform| platform.organization == OrgId(3));
+    let rin = baseline
+        .residents
+        .iter_mut()
+        .find(|profile| profile.person == PersonId(9))
+        .unwrap();
+    rin.civic_engagement = 42;
+    rin.temperament = None;
+    rin.aspiration = None;
+    let mut ambitious = baseline.clone();
+    ambitious
+        .residents
+        .iter_mut()
+        .find(|profile| profile.person == PersonId(9))
+        .unwrap()
+        .aspiration = Some(Aspiration::PublicService);
+    let mut ordinary = world(baseline);
+    let mut ambitious = world(ambitious);
+    ordinary.advance(7).unwrap();
+    ambitious.advance(7).unwrap();
+    assert!(
+        !ordinary.people()[&PersonId(9)]
+            .memberships
+            .contains(&OrgId(3))
+    );
+    assert!(
+        ambitious.people()[&PersonId(9)]
+            .memberships
+            .contains(&OrgId(3))
+    );
+    assert_eq!(ambitious.replay().unwrap(), ambitious);
+}

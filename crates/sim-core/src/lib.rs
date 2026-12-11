@@ -11,6 +11,7 @@ mod neighborhood;
 mod quarter;
 mod query;
 mod relationships;
+mod sentiment;
 mod society;
 mod transaction;
 mod validation;
@@ -28,7 +29,7 @@ pub use district::{DistrictAction, DistrictLayout, DistrictView, Relief};
 use inventory::InventoryState;
 pub use inventory::{
     ContainerAccess, ContainerLayout, ContainerView, InventoryAction, InventoryLayout,
-    InventoryTransfer, InventoryView, ItemLayout, ItemPlace, ItemView,
+    InventoryTransfer, InventoryView, ItemLayout, ItemPlace, ItemView, SaleTerms, SaleView,
 };
 use lending::LendingState;
 pub use lending::{LendingAction, LendingCharter, LendingView};
@@ -41,10 +42,12 @@ pub use quarter::{
 };
 pub use query::*;
 pub use relationships::{MemoryKind, SharedMemory};
+pub use sentiment::PublicSentiment;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 pub use society::{
-    FabricationBonus, FactionPlatform, PoliticalPositions, ResidentProfile, SocialProfiles,
+    Aspiration, FabricationBonus, FactionPlatform, PoliticalPositions, ResidentProfile,
+    SocialProfiles, Temperament,
 };
 use std::collections::BTreeMap;
 use waterfront::WaterfrontState;
@@ -494,9 +497,16 @@ impl World {
                 outcome.kind
             }
             Command::Inventory { transfer, at } => {
-                location = self.transfer_item(actor.id, transfer, at)?;
-                audience = Audience::Restricted([actor.id].into());
-                EventKind::InventoryMoved { transfer }
+                let (site, sale) = self.transfer_item(actor.id, transfer, at)?;
+                location = site;
+                let event = if let Some(sale) = sale {
+                    people.push(sale.merchant);
+                    EventKind::StockPurchased { transfer, sale }
+                } else {
+                    EventKind::InventoryMoved { transfer }
+                };
+                audience = Audience::Restricted(people.iter().copied().collect());
+                event
             }
             Command::LendingOffice { office, action, at } => {
                 let charter = self.lending_plan(office)?.clone();
@@ -578,26 +588,10 @@ impl World {
             }
             Command::Transfer { recipient, amount } => {
                 let other = self.people.get(&recipient).ok_or("recipient unavailable")?;
-                if recipient == actor.id
-                    || !other.active
-                    || amount == 0
-                    || actor.balance < amount
-                    || other.location != actor.location
-                {
+                if other.location != actor.location {
                     return Err("transfer unavailable (requires active co-located actors and sufficient funds)".into());
                 }
-                let balance = other
-                    .balance
-                    .checked_add(amount)
-                    .ok_or("balance overflow")?;
-                self.people
-                    .get_mut(&recipient)
-                    .ok_or("recipient unavailable")?
-                    .balance = balance;
-                self.people
-                    .get_mut(&actor.id)
-                    .ok_or("actor unavailable")?
-                    .balance -= amount;
+                self.move_credits(actor.id, recipient, amount)?;
                 people.push(recipient);
                 EventKind::MoneyTransferred { amount }
             }
@@ -695,6 +689,39 @@ impl World {
         });
         Ok(Receipt { command: id, event })
     }
+    pub(crate) fn move_credits(
+        &mut self,
+        payer: PersonId,
+        payee: PersonId,
+        amount: u64,
+    ) -> Result<()> {
+        let sender = self.people.get(&payer).ok_or("payer unavailable")?;
+        let receiver = self.people.get(&payee).ok_or("recipient unavailable")?;
+        if payer == payee
+            || !sender.active
+            || !receiver.active
+            || amount == 0
+            || sender.balance < amount
+        {
+            return Err(
+                "payment unavailable (requires distinct active actors and sufficient funds)".into(),
+            );
+        }
+        let balance = receiver
+            .balance
+            .checked_add(amount)
+            .ok_or("balance overflow")?;
+        self.people
+            .get_mut(&payee)
+            .ok_or("recipient unavailable")?
+            .balance = balance;
+        self.people
+            .get_mut(&payer)
+            .ok_or("payer unavailable")?
+            .balance -= amount;
+        Ok(())
+    }
+
     pub fn advance(&mut self, days: u64) -> Result<()> {
         if days > MAX_DAYS || self.tick.checked_add(days).is_none_or(|t| t > MAX_DAYS) {
             return Err(format!("campaign limit is {MAX_DAYS} days"));
@@ -708,6 +735,7 @@ impl World {
         })
     }
     fn day(&mut self) -> Result<()> {
+        let day_events_start = self.events.len();
         self.tick = self.tick.checked_add(1).ok_or("clock overflow")?;
         // Phase 1: scheduled transport, including the authored fictional delay.
         // An actual in-transit delivery is delayed before arrivals. Only witnesses know its cause.
@@ -841,6 +869,7 @@ impl World {
         }
         self.waterfront_day()?;
         self.quarter_day()?;
+        self.update_public_sentiment(day_events_start)?;
         self.lending_day()?;
         self.cooperative_day()?;
         // Phase 3: deterministic NPC decisions, stable ID order, using the command gateway.

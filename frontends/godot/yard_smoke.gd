@@ -46,7 +46,7 @@ func capture(label: String) -> void:
 func collect_cartridge(scene: Node3D) -> void:
     await walk(&"yard_left", 56)
     await key(KEY_E)
-    check(scene.state.yard.cartridge == "Carried" and scene.yard.held_cartridge.visible, "Pickup moves the cartridge from rack to pawn")
+    check(scene.state.yard.cartridge == "Carried" and scene.yard.relay_placement.items["cartridge"].get_parent() == scene.yard.pawn.head, "Pickup moves the cartridge from rack to pawn")
     await walk(&"yard_right", 56)
 
 func wait_for_phase(cycle: PulseCycle, phase: int) -> void:
@@ -73,6 +73,7 @@ func _run() -> void:
     await key(KEY_V)
     await capture("online")
     check(scene.yard.pawn.chase.is_current() and scene.yard.pawn.body_mesh.visible, "V switches to third person")
+    check(scene.yard.pawn.body_mesh.animator.has_animation("Walk") and scene.yard.pawn.body_mesh.animator.has_animation("CarryIdle"), "The shared rig supplies locomotion and carry poses")
     await walk(&"yard_left", 90)
     await walk(&"yard_forward", 28)
     check(scene.yard.pawn.position.x < start.x - 6.0 and scene.yard.pawn.is_on_floor(), "Third-person movement uses grounded collision")
@@ -103,17 +104,18 @@ func _run() -> void:
     await key(KEY_ENTER)
     check(scene.yard.console_focused and not scene.state.yard.relay_restored, "Empty relay terminal shows instructions")
     await key(KEY_ESCAPE)
+    var cartridge: Node3D = scene.yard.relay_placement.items["cartridge"]
     await collect_cartridge(scene)
     var carry_path := ProjectSettings.globalize_path("user://yard-cartridge-%d.db" % OS.get_process_id())
     var carried: Dictionary = JSON.parse_string(scene.bridge.save_campaign(carry_path))
     check(carried.ok and scene._receive(scene.bridge.load_campaign(carry_path)), "Cartridge can be saved and loaded in transit")
-    check(scene.state.yard.cartridge == "Carried" and not scene.yard.rack_cartridge.visible, "Reload keeps the unique cartridge with the player")
+    check(scene.state.yard.cartridge == "Carried" and scene.yard.relay_placement.items["cartridge"].get_parent() == scene.yard.pawn.head, "Reload keeps the unique cartridge with the player")
     DirAccess.remove_absolute(carry_path)
     await key(KEY_E)
     check(not scene.state.yard.relay_restored and scene.yard.console_focused, "Relay waits for an explicit confirmation")
     await capture("relay-terminal")
     await key(KEY_ENTER)
-    check(scene.state.yard.relay_restored and scene.yard.installed_cartridge.visible and not scene.yard.held_cartridge.visible, "Physical console route installs the cartridge once")
+    check(scene.state.yard.relay_restored and scene.yard.relay_placement.items["cartridge"] == cartridge and cartridge.get_parent() == scene.yard, "Physical console route installs the cartridge once")
     check(scene.yard.industrial.relay_status.text == "RELAY IN SERVICE" and scene.yard.industrial.relay_lights[0].light_color != unpowered_color, "The relay bay takes its presentation from saved service state")
     await capture("bay-operating")
 
@@ -140,9 +142,9 @@ func _run() -> void:
     check(scene.state.yard.integrity == 3 and scene.yard.notice_text.contains("missed"), "An out-of-range pulse leaves the encounter available")
     await walk(&"yard_forward", 39)
     check(scene.yard.pawn.position.z < 4.1, "First-person movement moves the grounded pawn")
-    var cycle: PulseCycle = scene.yard.pulse_cycle
+    var cycle: PulseCycle = scene.yard.encounter.cycle
     await wait_for_phase(cycle, PulseCycle.Phase.WARNING)
-    check(scene.yard.hazard_ring.visible, "Warning shows the full wave reach")
+    check(scene.yard.encounter.warning.visible, "Warning shows the full wave reach")
     await capture("charging")
     while cycle.phase == PulseCycle.Phase.WARNING and cycle.progress() < 0.80:
         await physics_frame
@@ -150,7 +152,7 @@ func _run() -> void:
     await frames(3)
     Input.action_release(&"yard_jump")
     await wait_for_phase(cycle, PulseCycle.Phase.DISCHARGE)
-    check(scene.yard.discharge_ring.visible and not scene.yard.hazard_ring.visible, "Discharge displays the expanding wave")
+    check(scene.yard.encounter.wave.visible and not scene.yard.encounter.warning.visible, "Discharge displays the expanding wave")
     await wait_for_phase(cycle, PulseCycle.Phase.RECOVERY)
     check(scene.state.yard.own_health == 3, "Jumping over the wave avoids injury")
 
@@ -161,15 +163,15 @@ func _run() -> void:
 
     await wait_for_phase(cycle, PulseCycle.Phase.WARNING)
     await pulse()
-    check(cycle.phase == PulseCycle.Phase.INTERRUPTED and not scene.yard.hazard_ring.visible, "An accepted pulse cancels the warning phase")
-    check(scene.state.yard.integrity == 2 and scene.yard.pulse_flash > 0.0, "Interrupt still counts as a validated hit")
+    check(cycle.phase == PulseCycle.Phase.INTERRUPTED and not scene.yard.encounter.warning.visible, "An accepted pulse cancels the warning phase")
+    check(scene.state.yard.integrity == 2 and scene.yard.encounter.flash > 0.0, "Interrupt still counts as a validated hit")
     await frames(41)
     check(scene.state.yard.own_health == 2, "An interrupted charge does not fire")
     for remaining in [1, 0]:
         await pulse()
         check(scene.state.yard.integrity == remaining, "Click sends one in-range pulse to Rust")
         await frames(41)
-    check(scene.state.yard.route == "Pulse" and not scene.yard.automaton.visible, "Action route stops and hides the automaton")
+    check(scene.state.yard.route == "Pulse" and not scene.yard.encounter.source.visible, "Action route stops and hides the automaton")
     await walk(&"yard_forward", 85)
     await key(KEY_E)
     await walk(&"yard_forward", 40)

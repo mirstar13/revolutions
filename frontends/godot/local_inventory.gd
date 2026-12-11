@@ -2,32 +2,39 @@ extends Node3D
 ## Draws the containers and known items from the actor's Rust inventory view.
 
 const Locker := preload("res://assets/industrial/models/steel_locker.glb")
+const Counter := preload("res://assets/industrial/models/workbench.glb")
 const Case := preload("res://assets/industrial/models/repair_tool_case.glb")
+const CarryPresentation = preload("res://carry_presentation.gd")
 
 var model: Dictionary
 var layout: Array
 var cabinets: Dictionary[int, Node3D]
 var signs: Dictionary[int, Label3D]
-var cases: Dictionary[int, Node3D]
+var placement := CarryPresentation.new()
 
 func build(yard: Node3D, view: Dictionary) -> void:
     layout = _plan(view)
     for container in view.containers:
         var id := int(container.id)
         var at := _point(container.at)
-        var cabinet := Locker.instantiate() as Node3D
+        var fixture: PackedScene = Counter if container.has("sale") else Locker
+        var cabinet := fixture.instantiate() as Node3D
         cabinet.position = at
         add_child(cabinet)
         cabinets[id] = cabinet
-        yard._collision_box(self, at + Vector3.UP * 0.41, Vector3(1.0, 0.82, 0.64))
+        var bounds := Vector3(1.8, 0.94, 0.70) if container.has("sale") else Vector3(1.0, 0.82, 0.64)
+        yard._collision_box(self, at + Vector3.UP * bounds.y * 0.5, bounds)
         var sign: Label3D = yard._sign("", at + Vector3.UP * 1.56)
         sign.reparent(self)
         sign.font_size = 24
+        if container.has("sale"):
+            sign.position.y = 1.86
+            sign.pixel_size = 0.0035
         signs[id] = sign
     update_model(yard, view)
 
 func _plan(view: Dictionary) -> Array:
-    return view.containers.map(func(container: Dictionary) -> Array: return [container.id, container.at])
+    return view.containers.map(func(container: Dictionary) -> Array: return [container.id, container.at, container.has("sale")])
 
 func same_layout(view: Dictionary) -> bool:
     return layout == _plan(view)
@@ -41,32 +48,20 @@ func update_model(yard: Node3D, view: Dictionary) -> void:
         var summary := "Locked"
         if container.accessible:
             summary = "Empty" if contents.is_empty() else "%d stored" % contents.size()
+        if container.has("sale"):
+            summary = "Sold out" if contents.is_empty() else "%d credits" % container.sale.price
         signs[id].text = "%s\n%s" % [container.name, summary]
         for index in range(contents.size()):
             var item := int(contents[index].id)
             shown[item] = true
             var offset := (float(index) - float(contents.size() - 1) * 0.5) * 0.49
-            _place(item, cabinets[id], Vector3(offset, 0.82, 0), 1.0)
+            var surface_height := 1.0 if container.has("sale") else 0.82
+            placement.place(item, Case, cabinets[id], Vector3(offset, surface_height, 0))
     if view.carried != null:
         var id := int(view.carried.id)
         shown[id] = true
-        _place(id, yard.pawn.head, Vector3(-0.42, -0.46, -0.62), 0.85)
-    for id in cases.keys():
-        if not shown.has(id):
-            cases[id].hide()
-            cases[id].queue_free()
-            cases.erase(id)
-
-func _place(id: int, parent: Node3D, at: Vector3, display_scale: float) -> void:
-    var item := cases.get(id) as Node3D
-    if item == null:
-        item = Case.instantiate() as Node3D
-        parent.add_child(item)
-        cases[id] = item
-    elif item.get_parent() != parent:
-        item.reparent(parent, false)
-    item.position = at
-    item.scale = Vector3.ONE * display_scale
+        placement.place(id, Case, yard.pawn.head, Vector3(-0.42, -0.46, -0.62), 0.85)
+    placement.keep(shown)
 
 func _point(point: Dictionary) -> Vector3:
     return Vector3(point.x * 0.01, 0, point.z * 0.01)
@@ -81,12 +76,12 @@ func interaction(yard: Node3D) -> Dictionary:
             return {"transfer": {"action": "Store", "item": int(model.carried.id), "container": int(container.id)}, "hint": "E  %s %s" % [verb, model.carried.name]}
         if container.accessible and model.carried == null and not container.items.is_empty():
             var item: Dictionary = container.items[0]
+            if container.has("sale"):
+                if not container.sale.can_buy:
+                    return {"hint": "Purchase unavailable"}
+                return {"transfer": {"action": "Buy", "item": int(item.id), "container": int(container.id)}, "hint": "E  Buy %s · %d credits" % [item.name, container.sale.price]}
             return {"transfer": {"action": "Take", "item": int(item.id), "container": int(container.id)}, "hint": "E  Pick up %s" % item.name}
     return {}
 
 func _exit_tree() -> void:
-    for item in cases.values():
-        if is_instance_valid(item):
-            item.hide()
-            item.queue_free()
-    cases.clear()
+    placement.keep({})
