@@ -2,8 +2,8 @@ mod inspector;
 
 use clap::{Args, Parser, Subcommand};
 use sim_core::{
-    Controller, Entity, Envelope, InstitutionId, LocationId, OrgId, PersonId, Scenario,
-    SocialProfiles, ViewContext, World,
+    Controller, Entity, Envelope, InstitutionId, LendingCharter, LocationId, OrgId, PersonId,
+    Scenario, SocialProfiles, ViewContext, World,
 };
 use std::{path::PathBuf, time::Instant};
 
@@ -109,6 +109,9 @@ struct NewWorld {
     /// Add individual items and local containers.
     #[arg(long)]
     inventory: Option<PathBuf>,
+    /// Add the quarter's chartered lending office.
+    #[arg(long, requires_all = ["quarter", "inventory"])]
+    lending_charter: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -177,6 +180,11 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
         let content = std::fs::read_to_string(path)
             .map_err(|error| format!("read inventory layout: {error}"))?;
         scenario = scenario.with_inventory(sim_core::InventoryLayout::parse(&content)?)?;
+    }
+    if let Some(path) = &options.lending_charter {
+        let content = std::fs::read_to_string(path)
+            .map_err(|error| format!("read lending charter: {error}"))?;
+        scenario = scenario.with_lending_charter(LendingCharter::parse(&content)?)?;
     }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;

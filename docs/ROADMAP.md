@@ -110,3 +110,7 @@ The quarter's lending cabinet and private lockers use the same inventory command
 ### Residence schedules
 
 Oren and Ivo have authored rest days. Their workshop participation, inspector activity and courtyard routes follow the same weekly schedule. The courtyard paths reuse the existing street actors within the district's 16-resident presentation budget. [Schedule checks](TESTING.md#quarter-residence-schedules)
+
+### Quarter lending office
+
+The Civic Circle charter gives a qualified resident a four-day appointment with authority over visitor access to the shared lending cabinet. An officeholder can delegate that authority to one qualified resident. The office and delegation terminals reuse the assembly's physical interaction. Term expiry resets cabinet access, and an eligible NPC can fill the vacancy on a later day. [Lending checks](TESTING.md#quarter-lending-office)

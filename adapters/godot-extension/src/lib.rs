@@ -2,8 +2,8 @@
 use godot::prelude::*;
 use sim_core::{
     CivicContent, Command, CompanionLayout, DistrictLayout, Envelope, InventoryLayout,
-    NeighborhoodContent, OrgId, QuarterContent, Scenario, SocialProfiles, ViewContext,
-    WaterfrontContent, WorkshopLayout, World, YardLayout, YardPoint,
+    LendingCharter, NeighborhoodContent, OfficeId, OrgId, QuarterContent, Scenario, SocialProfiles,
+    ViewContext, WaterfrontContent, WorkshopLayout, World, YardLayout, YardPoint,
 };
 
 struct RevolutionExtension;
@@ -74,6 +74,9 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
             ))?)?
             .with_inventory(InventoryLayout::parse(include_str!(
                 "../../../scenarios/workers_quarter_inventory.toml"
+            ))?)?
+            .with_lending_charter(LendingCharter::parse(include_str!(
+                "../../../scenarios/workers_quarter_lending.toml"
             ))?)?
     } else {
         scenario
@@ -247,6 +250,20 @@ impl SimBridge {
                 .map_err(|error| format!("invalid inventory transfer: {error}"))?;
             self.submit(Command::Inventory {
                 transfer,
+                at: YardPoint { x: x_cm, z: z_cm },
+            })
+        })())
+    }
+
+    #[func]
+    fn lending_action(&mut self, office: i64, action: GString, x_cm: i32, z_cm: i32) -> GString {
+        response((|| {
+            let office = OfficeId(u32::try_from(office).map_err(|_| "invalid office ID")?);
+            let action = serde_json::from_str(&action.to_string())
+                .map_err(|error| format!("invalid lending action: {error}"))?;
+            self.submit(Command::LendingOffice {
+                office,
+                action,
                 at: YardPoint { x: x_cm, z: z_cm },
             })
         })())

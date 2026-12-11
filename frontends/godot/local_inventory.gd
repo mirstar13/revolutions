@@ -74,11 +74,12 @@ func _point(point: Dictionary) -> Vector3:
 func interaction(yard: Node3D) -> Dictionary:
     for container in model.containers:
         var at := _point(container.at)
-        if not container.accessible or not yard._near(at, container.use_cm * 0.01) or not yard._visible_target(at):
+        if not yard._near(at, container.use_cm * 0.01) or not yard._visible_target(at):
             continue
         if model.carried != null and container.can_store:
-            return {"transfer": {"action": "Store", "item": int(model.carried.id), "container": int(container.id)}, "hint": "E  Store %s" % model.carried.name}
-        if model.carried == null and not container.items.is_empty():
+            var verb := "Store" if container.accessible else "Return"
+            return {"transfer": {"action": "Store", "item": int(model.carried.id), "container": int(container.id)}, "hint": "E  %s %s" % [verb, model.carried.name]}
+        if container.accessible and model.carried == null and not container.items.is_empty():
             var item: Dictionary = container.items[0]
             return {"transfer": {"action": "Take", "item": int(item.id), "container": int(container.id)}, "hint": "E  Pick up %s" % item.name}
     return {}

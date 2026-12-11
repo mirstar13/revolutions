@@ -233,11 +233,40 @@ impl InventoryState {
 }
 
 impl World {
+    fn inventory_access(
+        &self,
+        container: &ContainerLayout,
+        actor: PersonId,
+        public_lending: bool,
+    ) -> bool {
+        container.access.allows(&self.scenario, actor)
+            || (public_lending
+                && self
+                    .scenario
+                    .lending_charter
+                    .as_ref()
+                    .is_some_and(|charter| charter.cabinet == container.id))
+    }
+
+    fn loan_return(&self, container: ContainerId, item: ItemId) -> bool {
+        self.scenario
+            .lending_charter
+            .as_ref()
+            .is_some_and(|charter| charter.cabinet == container)
+            && self.scenario.inventory.as_ref().is_some_and(|layout| {
+                layout
+                    .items
+                    .iter()
+                    .any(|entry| entry.id == item && entry.initial_container == container)
+            })
+    }
+
     fn inventory_contact(
         &self,
         actor: PersonId,
-        container: ContainerId,
+        transfer: InventoryTransfer,
         at: YardPoint,
+        public_lending: bool,
     ) -> Result<&ContainerLayout> {
         let container = self
             .scenario
@@ -247,10 +276,12 @@ impl World {
                 inventory
                     .containers
                     .iter()
-                    .find(|candidate| candidate.id == container)
+                    .find(|candidate| candidate.id == transfer.container)
             })
             .ok_or("inventory container unavailable")?;
-        if !container.access.allows(&self.scenario, actor) {
+        let returning = transfer.action == InventoryAction::Store
+            && self.loan_return(container.id, transfer.item);
+        if !self.inventory_access(container, actor, public_lending) && !returning {
             return Err("inventory container unavailable to this actor".into());
         }
         at.require_contact(container.at, container.contact.radius())?;
@@ -271,7 +302,14 @@ impl World {
             return Err("return to the entrance before acting".into());
         }
         let container = self
-            .inventory_contact(actor, transfer.container, at)?
+            .inventory_contact(
+                actor,
+                transfer,
+                at,
+                self.lending_office
+                    .as_ref()
+                    .is_some_and(|state| state.opens_at(self.tick)),
+            )?
             .clone();
         self.inventory
             .as_mut()
@@ -285,6 +323,7 @@ impl World {
         state: &mut Option<InventoryState>,
         input: Option<&Accepted>,
         event: &Event,
+        public_lending: bool,
     ) -> Result<()> {
         let [actor] = event.participants.as_slice() else {
             return Err("invalid inventory actor".into());
@@ -297,7 +336,7 @@ impl World {
         else {
             return Err("invalid inventory event".into());
         };
-        let container = self.inventory_contact(*actor, transfer.container, *at)?;
+        let container = self.inventory_contact(*actor, *transfer, *at, public_lending)?;
         if transfer != recorded
             || input.envelope.actor != *actor
             || input.tick != event.tick
@@ -315,6 +354,10 @@ impl World {
     pub(crate) fn inventory_view(&self, actor: Option<PersonId>) -> Option<InventoryView> {
         let layout = self.scenario.inventory.as_ref()?;
         let state = self.inventory.as_ref()?;
+        let public_lending = self
+            .lending_office
+            .as_ref()
+            .is_some_and(|state| state.opens_at(self.tick));
         let item_view = |item: &ItemLayout| ItemView {
             id: item.id,
             name: item.name.clone(),
@@ -328,14 +371,18 @@ impl World {
             .containers
             .iter()
             .map(|container| {
-                let accessible = actor.is_none_or(|id| container.access.allows(&self.scenario, id));
+                let accessible =
+                    actor.is_none_or(|id| self.inventory_access(container, id, public_lending));
                 ContainerView {
                     id: container.id,
                     name: container.name.clone(),
                     at: container.at,
                     use_cm: container.contact.radius(),
                     accessible,
-                    can_store: accessible && carried.is_some() && state.has_room(container),
+                    can_store: state.has_room(container)
+                        && carried.as_ref().is_some_and(|item| {
+                            accessible || self.loan_return(container.id, item.id)
+                        }),
                     items: layout
                         .items
                         .iter()

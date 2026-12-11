@@ -191,3 +191,15 @@ The quarter Rust test checks that Oren and Ivo appear on their respective courty
 cargo test --locked -p sim-core --test quarter quarter_rest_days_move_residents_between_home_and_work
 bash tools/test-godot.sh quarter_smoke
 ```
+
+## Quarter lending office
+
+The Rust tests check eligibility, delegation limits, borrowing during visitor access and returning a loan after expiry. They reject a tampered term and replay the access history. The Godot smoke walks to both terminals, appoints Mira after a paid shift, delegates to Ivo, opens visitor lending, reloads the active term and verifies expiry followed by an NPC appointment.
+
+```sh
+cargo test --locked -p sim-core --test quarter
+cargo build --locked -p godot-extension
+bash tools/test-godot.sh lending_smoke
+```
+
+Set `REVOLUTION_LENDING_SMOKE_SAVE` to retain the resulting SQLite campaign for replay. Set `REVOLUTION_LENDING_LEGACY_SAVE` to an inventory campaign without a charter to check that loading it removes the desks and preserves the cabinet. For a rendered check, set `REVOLUTION_QUARTER_CAPTURE_PREFIX` and run `godot --path frontends/godot --fixed-fps 60 --script lending_smoke.gd`.

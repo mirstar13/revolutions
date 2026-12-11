@@ -359,3 +359,163 @@ fn quarter_rest_days_move_residents_between_home_and_work() {
     let loaded = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
     assert_eq!(loaded.replay().unwrap(), world);
 }
+
+fn charter() -> LendingCharter {
+    LendingCharter::parse(include_str!(
+        "../../../scenarios/workers_quarter_lending.toml"
+    ))
+    .unwrap()
+}
+
+fn governance_world() -> World {
+    let inventory = InventoryLayout::parse(include_str!(
+        "../../../scenarios/workers_quarter_inventory.toml"
+    ))
+    .unwrap();
+    let content = scenario()
+        .with_quarter(quarter())
+        .unwrap()
+        .with_inventory(inventory)
+        .unwrap()
+        .with_lending_charter(charter())
+        .unwrap();
+    World::new(content, 42).unwrap()
+}
+
+fn office_command(world: &mut World, resident: PersonId, action: LendingAction) -> Result<Receipt> {
+    let charter = charter();
+    let at = match action {
+        LendingAction::Delegate { .. } | LendingAction::RevokeDelegate => charter.deputy_station,
+        _ => charter.station,
+    };
+    command(
+        world,
+        resident,
+        Command::LendingOffice {
+            office: charter.office,
+            action,
+            at,
+        },
+    )
+}
+
+#[test]
+fn scoped_lending_delegate_can_open_loans_until_the_term_expires() {
+    let mut world = governance_world();
+    let mira = PersonId(1);
+    let ivo = PersonId(4);
+    let visitor = PersonId(3);
+    world.bind_local_player().unwrap();
+    let before = world.clone();
+    assert!(office_command(&mut world, mira, LendingAction::Volunteer).is_err());
+    assert_eq!(world, before);
+    world.advance(1).unwrap();
+    let workshop = world
+        .snapshot(ViewContext::Actor(mira))
+        .unwrap()
+        .workshop
+        .unwrap()
+        .layout;
+    for (action, at) in [
+        (WorkshopAction::ClaimShift, workshop.desk),
+        (WorkshopAction::PackBatch, workshop.bench),
+        (WorkshopAction::CompleteShift, workshop.desk),
+    ] {
+        command(&mut world, mira, Command::Workshop { action, at }).unwrap();
+    }
+    let charter = charter();
+    assert!(
+        command(
+            &mut world,
+            mira,
+            Command::LendingOffice {
+                office: charter.office,
+                action: LendingAction::Volunteer,
+                at: charter.deputy_station
+            }
+        )
+        .is_err()
+    );
+    office_command(&mut world, mira, LendingAction::Volunteer).unwrap();
+    assert!(office_command(&mut world, ivo, LendingAction::Volunteer).is_err());
+    assert!(office_command(&mut world, visitor, LendingAction::SetPublic { open: true }).is_err());
+    assert!(office_command(&mut world, mira, LendingAction::Delegate { to: visitor }).is_err());
+    office_command(&mut world, mira, LendingAction::Delegate { to: ivo }).unwrap();
+    assert!(office_command(&mut world, ivo, LendingAction::RevokeDelegate).is_err());
+    assert!(office_command(&mut world, ivo, LendingAction::Delegate { to: PersonId(2) }).is_err());
+    office_command(&mut world, mira, LendingAction::RevokeDelegate).unwrap();
+    assert!(office_command(&mut world, ivo, LendingAction::SetPublic { open: true }).is_err());
+    office_command(&mut world, mira, LendingAction::Delegate { to: ivo }).unwrap();
+    office_command(&mut world, ivo, LendingAction::SetPublic { open: true }).unwrap();
+
+    let cabinet = ContainerId(1);
+    let transfer = |action| Command::Inventory {
+        transfer: InventoryTransfer {
+            action,
+            item: ItemId(1),
+            container: cabinet,
+        },
+        at: YardPoint { x: -2680, z: 5100 },
+    };
+    let visitor_view = world
+        .snapshot(ViewContext::Actor(visitor))
+        .unwrap()
+        .inventory
+        .unwrap();
+    assert!(visitor_view.containers[0].accessible);
+    assert!(!visitor_view.containers[1].accessible);
+    command(&mut world, visitor, transfer(InventoryAction::Take)).unwrap();
+
+    let mut restored = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    assert!(
+        restored
+            .snapshot(ViewContext::Actor(ivo))
+            .unwrap()
+            .lending_office
+            .unwrap()
+            .public_lending
+    );
+    restored.advance(charter.term_days).unwrap();
+    let closed = restored.snapshot(ViewContext::Actor(visitor)).unwrap();
+    let office = closed.lending_office.unwrap();
+    assert!(office.holder_name.is_none() && office.deputy_name.is_none() && !office.public_lending);
+    let lending = &closed.inventory.unwrap().containers[0];
+    assert!(!lending.accessible && lending.can_store && lending.items.is_empty());
+    assert!(office_command(&mut restored, ivo, LendingAction::SetPublic { open: true }).is_err());
+    command(&mut restored, visitor, transfer(InventoryAction::Store)).unwrap();
+    assert!(command(&mut restored, visitor, transfer(InventoryAction::Take)).is_err());
+    assert_eq!(restored.people()[&mira].employment, None);
+    assert_eq!(restored.people()[&ivo].employment, Some(InstitutionId(2)));
+    assert_eq!(restored.replay().unwrap(), restored);
+
+    let mut corrupted = serde_json::to_value(&restored).unwrap();
+    let opening = corrupted["events"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|event| event["kind"]["LendingOfficeChanged"]["action"]["SetPublic"].is_object())
+        .unwrap();
+    opening["kind"]["LendingOfficeChanged"]["action"]["SetPublic"]["open"] = false.into();
+    assert!(World::from_snapshot(&serde_json::to_vec(&corrupted).unwrap()).is_err());
+}
+
+#[test]
+fn vacant_lending_office_rotates_among_available_npcs() {
+    let mut world = governance_world();
+    let charter = charter();
+    world.advance(charter.first_auto_day).unwrap();
+    let office = |world: &World| {
+        world
+            .snapshot(ViewContext::Developer)
+            .unwrap()
+            .lending_office
+            .unwrap()
+    };
+    assert_eq!(office(&world).holder_name.as_deref(), Some("Oren Hale"));
+    world.advance(charter.term_days).unwrap();
+    assert!(office(&world).holder_name.is_none());
+    world.advance(1).unwrap();
+    assert_eq!(office(&world).holder_name.as_deref(), Some("Ivo Renn"));
+    assert!(!office(&world).public_lending);
+    assert_eq!(world.replay().unwrap(), world);
+}

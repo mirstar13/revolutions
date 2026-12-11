@@ -130,6 +130,9 @@ impl Scenario {
         if let Some(inventory) = &self.inventory {
             inventory.validate(self)?;
         }
+        if let Some(charter) = &self.lending_charter {
+            charter.validate(self)?;
+        }
         checked_sum(
             self.people
                 .iter()
@@ -350,6 +353,16 @@ impl World {
                 .iter()
                 .filter(|input| matches!(input.envelope.command, Command::Inventory { .. }))
         });
+        let mut lending_history = self
+            .scenario
+            .lending_charter
+            .as_ref()
+            .map(|_| LendingState::default());
+        let mut lending_commands = self.scenario.lending_charter.as_ref().map(|_| {
+            self.accepted
+                .iter()
+                .filter(|input| matches!(input.envelope.command, Command::LendingOffice { .. }))
+        });
         let mut last_tick = 0;
         for (index, e) in self.events.iter().enumerate() {
             if e.id.0 as usize != index + 1
@@ -394,7 +407,21 @@ impl World {
                     &mut inventory_history,
                     inventory_commands.as_mut().and_then(Iterator::next),
                     e,
+                    lending_history
+                        .as_ref()
+                        .is_some_and(|state| state.opens_at(e.tick)),
                 )?;
+            }
+            match e.kind {
+                EventKind::LendingOfficeChanged { .. } => self.validate_lending_event(
+                    &mut lending_history,
+                    lending_commands.as_mut().and_then(Iterator::next),
+                    e,
+                )?,
+                EventKind::LendingTermExpired { .. } => {
+                    self.validate_lending_event(&mut lending_history, None, e)?
+                }
+                _ => {}
             }
             history.add(e);
             last_tick = e.tick;
@@ -408,6 +435,16 @@ impl World {
                 .is_some_and(|commands| commands.next().is_some())
         {
             return Err("inventory custody disagrees with transfer history".into());
+        }
+        if lending_history != self.lending_office
+            || lending_history
+                .as_ref()
+                .is_some_and(|state| !state.term_is_current(self.tick))
+            || lending_commands
+                .as_mut()
+                .is_some_and(|commands| commands.next().is_some())
+        {
+            return Err("lending office disagrees with its term history".into());
         }
         let mut previous_tick = 0;
         let mut bound_character = None;
@@ -424,6 +461,7 @@ impl World {
                 return Err("invalid accepted input stream".into());
             }
             match a.envelope.command {
+                Command::LendingOffice { .. } => self.validate_lending_input(a, bound_character)?,
                 Command::Inventory { .. } if self.scenario.inventory.is_none() => {
                     return Err("inventory command without an inventory layout".into());
                 }

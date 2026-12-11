@@ -53,7 +53,7 @@ cargo run --locked -p sim-cli -- inspect --save /tmp/velin-society.db --actor 1
 cargo run --locked -p sim-cli -- replay --save /tmp/velin-society.db
 ```
 
-Create an offline developer inspector for any save, then open the resulting HTML in a browser. The report includes privileged history and character profiles. Use a new output filename for each export.
+Create an offline developer inspector for any save, then open the resulting HTML in a browser. The report includes privileged history and character profiles. Campaigns with the lending charter show its holder, deputy, term and current access in the Offices view. Use a new output filename for each export.
 
 ```sh
 cargo run --locked -p sim-cli -- developer-report --save /tmp/velin-society.db --out velin-report.html
@@ -117,6 +117,8 @@ In a fresh campaign, take the west exit from Civic Plaza to the **Industrial Wor
 
 Quarter residents can press E at the **Tool lending cabinet** outside the assembly to borrow a case. In **Your Home**, press E at the locker to store or retrieve it. E at the lending cabinet returns the case. Carry one case at a time and store one in your locker. Saves preserve which case is in each container or in hand.
 
+A workshop shift also qualifies Mira to volunteer at the **Lending Office** near the quarter entrance. Press E at the desk and Enter to confirm. Volunteer before day 3 or during a later vacancy. During your four-day term, use the same terminal to open lending to visitors or restore residents-only access. The **Lending Delegation** desk across the courtyard lets you share that power with a qualified resident. Both the delegation and visitor access end with the term. Visitors can still return cases they borrowed. The journal's **Wait a day** control lets you see an eligible NPC take office after a vacancy.
+
 Use **Wait a day** to see Oren on the quarter path on day 1 and Ivo on day 2. They spend those days off duty. The same weekly schedule drives the workshop's production roster and the developer inspector's activity view.
 
 The **Market Cistern** displays how much of its three-unit daily demand was met, the stored water and local welfare. Standby meets two units a day. Full repair can meet all three and improve welfare. Let a day pass, or use **Wait a day**, to see service on the market display.
@@ -129,10 +131,10 @@ Mira’s affiliations change when you choose to join or leave a faction. The NPC
 
 Use **Save** and **Load** in the civic journal. The district slot is `user://clinic-district.db`. Loading places the character at the yard entrance and restores condition, carried stock, the encounter route, and the clinic's state and history. The exact camera pose and momentary encounter timers reset. Earlier clinic district saves keep their original roster and rules. Start a fresh campaign to open East Quay and use the newest district features. Older saves retain the map and institutions they began with. To play M1 and use the original `user://service-yard.db` slot, run `godot --path frontends/godot -- --yard-only`.
 
-To observe the courier delivery, quay standby recovery and the quarter's autonomous assembly vote from the CLI, run a six-day campaign.
+To observe the courier delivery, quay standby recovery, assembly vote and lending appointments from the CLI, run a six-day campaign.
 
 ```sh
-cargo run --locked -p sim-cli -- run --yard-layout scenarios/service_yard.toml --district-layout scenarios/clinic_district.toml --neighborhood scenarios/velin_residents.toml --workshop-layout scenarios/workshop_shift.toml --companion-layout scenarios/clinic_companion.toml --civic-plaza scenarios/civic_plaza.toml --waterfront scenarios/east_quay.toml --social-profiles scenarios/velin_social_profiles.toml --quarter scenarios/workers_quarter.toml --inventory scenarios/workers_quarter_inventory.toml --days 6 --save /tmp/velin-clinic.db
+cargo run --locked -p sim-cli -- run --yard-layout scenarios/service_yard.toml --district-layout scenarios/clinic_district.toml --neighborhood scenarios/velin_residents.toml --workshop-layout scenarios/workshop_shift.toml --companion-layout scenarios/clinic_companion.toml --civic-plaza scenarios/civic_plaza.toml --waterfront scenarios/east_quay.toml --social-profiles scenarios/velin_social_profiles.toml --quarter scenarios/workers_quarter.toml --inventory scenarios/workers_quarter_inventory.toml --lending-charter scenarios/workers_quarter_lending.toml --days 6 --save /tmp/velin-clinic.db
 cargo run --locked -p sim-cli -- inspect --save /tmp/velin-clinic.db --actor 1
 cargo run --locked -p sim-cli -- replay --save /tmp/velin-clinic.db
 ```
@@ -150,6 +152,7 @@ godot --headless --fixed-fps 60 --path frontends/godot --script civic_smoke.gd
 godot --headless --fixed-fps 60 --path frontends/godot --script quay_smoke.gd
 godot --headless --fixed-fps 60 --path frontends/godot --script quarter_smoke.gd
 godot --headless --fixed-fps 60 --path frontends/godot --script inventory_smoke.gd
+godot --headless --fixed-fps 60 --path frontends/godot --script lending_smoke.gd
 ```
 
 The prepare script registers the extension before running Godot's headless import. Startup registration avoids an abort when Godot 4.7.2 and godot-rust 0.5.6 discover the extension during the import scan. The Linux smoke tests drive movement, input, and clinic deliveries through the real scene. The project owner verified the yard, clinic supply loop, population expansion, workshop shift, companion and civic plaza on Windows. East Quay was verified through the Linux headless playthrough.
@@ -162,7 +165,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-For core-only development, run `cargo test -p sim-core -p sim-store -p sim-cli`. The Rust workspace uses pinned pre-generated Godot 4.7 bindings. The Foundation workflow builds both native adapters and runs the pinned import, all nine Godot smoke suites, and yard, quay, quarter and inventory SQLite replay on Linux and Windows. After building the extension, run the Linux engine checks with `bash tools/test-godot.sh yard_smoke quay_smoke quarter_smoke inventory_smoke`.
+For core-only development, run `cargo test -p sim-core -p sim-store -p sim-cli`. The Rust workspace uses pinned pre-generated Godot 4.7 bindings. The Foundation workflow builds both native adapters and runs the pinned import, all ten Godot smoke suites, and SQLite replay for the yard, quay, quarter, inventory and lending office on Linux and Windows. After building the extension, run the Linux engine checks with `bash tools/test-godot.sh yard_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke`.
 
 Tests cover [T01–T17](docs/TESTING.md): actual transitions, same-seed state and event equality, changed affiliations under different seeds, external command replay, pending-delivery save/load continuation, permission/lifecycle checks, rollback on rejection, conservation, controller/support/owner independence, contradictory/scoped reports, read-only views, valid history links, corrupt/versioned saves and atomic rollback on an injected SQL failure. No tests are ignored. [M0 status](docs/M0_STATUS.md) records current results and a measured smoke workload.
 

@@ -5,6 +5,17 @@ func _to_quarter(pawn: CharacterBody3D, x: float) -> void:
     await move_axis(pawn, 2, 47.85)
     await move_axis(pawn, 0, x)
 
+func _workshop_shift(pawn: CharacterBody3D) -> void:
+    await move_axis(pawn, 2, 10.1)
+    await move_axis(pawn, 0, 6.6)
+    await key(KEY_E)
+    await move_axis(pawn, 0, 8.9)
+    await move_axis(pawn, 2, 17.45)
+    await key(KEY_E)
+    await move_axis(pawn, 2, 10.1)
+    await move_axis(pawn, 0, 6.6)
+    await key(KEY_E)
+
 func _capture(suffix: String) -> void:
     var prefix := OS.get_environment("REVOLUTION_QUARTER_CAPTURE_PREFIX")
     if prefix.is_empty() or DisplayServer.get_name() == "headless":
@@ -40,15 +51,7 @@ func _run() -> void:
 
     await move_axis(pawn, 2, 47.85)
     await move_axis(pawn, 0, 5.25)
-    await move_axis(pawn, 2, 10.1)
-    await move_axis(pawn, 0, 6.6)
-    await key(KEY_E)
-    await move_axis(pawn, 0, 8.9)
-    await move_axis(pawn, 2, 17.45)
-    await key(KEY_E)
-    await move_axis(pawn, 2, 10.1)
-    await move_axis(pawn, 0, 6.6)
-    await key(KEY_E)
+    await _workshop_shift(pawn)
     check(scene.state.workshop.status == "ClosedToday" and scene.state.quarter.can_vote, "Existing workshop shift grants a quarter vote")
 
     await _to_quarter(pawn, -23.0)
@@ -97,8 +100,10 @@ func _run() -> void:
 
     var legacy := OS.get_environment("REVOLUTION_QUARTER_LEGACY_SAVE")
     if not legacy.is_empty():
+        var old_sign: Label3D = quarter.home_signs[0]
         check(scene._receive(scene.bridge.load_campaign(legacy)), "Earlier district campaign loads")
         check(scene.yard.block.quarter == null and scene.yard.block.plaza.west_gate.visible, "Earlier campaigns keep the original west wall")
+        check(not old_sign.is_inside_tree(), "Earlier campaigns remove quarter labels with their rooms")
     scene.queue_free()
     await process_frame
     if remove_save:

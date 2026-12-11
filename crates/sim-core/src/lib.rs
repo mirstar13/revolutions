@@ -4,6 +4,7 @@ mod civic;
 mod companion;
 mod district;
 mod inventory;
+mod lending;
 mod model;
 mod neighborhood;
 mod quarter;
@@ -26,6 +27,8 @@ pub use inventory::{
     ContainerAccess, ContainerLayout, ContainerView, InventoryAction, InventoryLayout,
     InventoryTransfer, InventoryView, ItemLayout, ItemPlace, ItemView,
 };
+use lending::LendingState;
+pub use lending::{LendingAction, LendingCharter, LendingView};
 pub use model::*;
 pub use neighborhood::{
     Activity, NeighborhoodContent, NeighborhoodLayout, NeighborhoodView, StreetResident,
@@ -96,6 +99,8 @@ pub struct World {
     player_character: Option<PersonId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     inventory: Option<InventoryState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    lending_office: Option<LendingState>,
 }
 
 struct LocalOutcome {
@@ -218,6 +223,10 @@ impl World {
             schema: SCHEMA,
             player_character: None,
             inventory: scenario.inventory.as_ref().map(InventoryState::new),
+            lending_office: scenario
+                .lending_charter
+                .as_ref()
+                .map(|_| LendingState::default()),
             rules: RULES.into(),
             scenario: scenario.clone(),
             seed,
@@ -484,6 +493,16 @@ impl World {
                 location = self.transfer_item(actor.id, transfer, at)?;
                 audience = Audience::Restricted([actor.id].into());
                 EventKind::InventoryMoved { transfer }
+            }
+            Command::LendingOffice { office, action, at } => {
+                let charter = self.lending_plan(office)?.clone();
+                causes = self.lending_action(&charter, actor.id, action, at, origin)?;
+                location = charter.location;
+                organizations.push(charter.organization);
+                if let LendingAction::Delegate { to } = action {
+                    people.push(to);
+                }
+                EventKind::LendingOfficeChanged { office, action }
             }
             Command::Companion { action, at, peer } => {
                 let outcome = self.apply_companion(&actor, action, at, peer)?;
@@ -806,6 +825,7 @@ impl World {
         }
         self.waterfront_day()?;
         self.quarter_day()?;
+        self.lending_day()?;
         // Phase 3: deterministic NPC decisions, stable ID order, using the command gateway.
         if self.tick.is_multiple_of(self.scenario.membership_period) {
             let people: Vec<_> = self

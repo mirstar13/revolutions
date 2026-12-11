@@ -128,6 +128,8 @@ func _receive(encoded: String) -> bool:
         yard.block.update_civic(yard, state.get("civic", {}), state.organizations, actor.memberships)
         yard.block.update_waterfront(yard, state.get("waterfront", {}))
         yard.block.update_quarter(yard, state.get("quarter", {}))
+        if yard.block.quarter != null:
+            yard.block.quarter.update_lending(yard, state.get("lending_office", {}))
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
     var lines := PackedStringArray()
@@ -163,6 +165,8 @@ func _receive(encoded: String) -> bool:
         lines.append("WORKERS' QUARTER")
         lines.append("Enter from the west side of Civic Plaza. A workshop contribution qualifies residents to vote.")
         lines.append(yard.block.quarter.status())
+        if state.has("lending_office"):
+            lines.append("Lending office · " + yard.block.quarter.lending_status())
         lines.append("")
     if state.has("companion"):
         var partner: Dictionary = state.companion
@@ -272,6 +276,11 @@ func _yard_action(action: String, at: Vector3) -> void:
         var use: Dictionary = yard.inventory.interaction(yard)
         if not use.is_empty():
             _receive(bridge.inventory_action(JSON.stringify(use.transfer), x_cm, z_cm))
+        return
+    if action in ["LendingOffice", "LendingDeputy"]:
+        var request: Variant = yard.block.quarter.lending_action(action)
+        if request != null:
+            _receive(bridge.lending_action(int(state.lending_office.office), JSON.stringify(request), x_cm, z_cm))
         return
     if action in ["WorkshopLamps", "MeetingShelves"]:
         if _receive(bridge.quarter_ballot(action, x_cm, z_cm)):

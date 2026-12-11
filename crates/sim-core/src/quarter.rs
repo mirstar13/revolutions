@@ -307,7 +307,7 @@ impl World {
             .map(|id| &self.events[id.0 as usize - 1])
     }
 
-    fn quarter_work_event(&self, event: &Event, person: PersonId) -> bool {
+    pub(crate) fn quarter_work_event(&self, event: &Event, person: PersonId) -> bool {
         matches!(
             event.kind,
             EventKind::WorkshopCompleted { .. } | EventKind::Produced { .. }
@@ -315,7 +315,7 @@ impl World {
             && event.participants.contains(&person)
     }
 
-    fn quarter_work(&self, person: PersonId) -> Option<EventId> {
+    pub(crate) fn quarter_work(&self, person: PersonId) -> Option<EventId> {
         self.history
             .get(&Entity::Person(person))
             .iter()

@@ -1,0 +1,10 @@
+version = 1
+office = 1
+organization = 3
+location = 6
+cabinet = 1
+station = { x = -1920, z = 4890 }
+deputy_station = { x = -3210, z = 4860 }
+contact = { radius_cm = 145 }
+term_days = 4
+first_auto_day = 3

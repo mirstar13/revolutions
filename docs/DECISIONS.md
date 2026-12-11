@@ -135,3 +135,9 @@ When a proposed choice conflicts with approved design, preserve approved design 
 
 - Residences can author rest days on the existing seven-day calendar. The same schedule excludes residents from routine workshop production and places them on their courtyard path. The path is public local activity. Residence assignments are still scoped to the resident and the developer view. Earlier layouts omit the weekly rest days and replay under their original attendance rules.
 - Courtyard walkers count toward the existing street presentation budget. The frontend updates their stable person IDs using the shared pedestrian scene. A controlled character has no duplicate pedestrian representation.
+
+## Quarter lending office
+
+- An optional charter binds the public office to an organization, two contact stations and one residents-only cabinet. Qualification requires a registered residence and a recorded workshop contribution. Employment and faction membership follow their existing rules. The player can volunteer in person while the office is vacant. From the first scheduled appointment day, qualified NPCs fill vacancies in stable person-ID order starting after the previous holder. Term expiry provides a vacancy day for in-person volunteers.
+- The holder can appoint or revoke one deputy who meets the same qualifications. Both can change visitor access to the cabinet during the term. Expiry removes the deputy and restores residents-only borrowing. An item in a visitor's hands can always be returned to the cabinet that issued it, subject to range and capacity checks.
+- Appointment, delegation, access changes and expiry enter the ordinary history. Restore validates the qualifying events, term and inventory together in event order, so a transfer is checked under the access rule that existed when it happened. Earlier campaigns omit the charter and preserve their original cabinet rules.

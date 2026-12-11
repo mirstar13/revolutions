@@ -12,6 +12,8 @@ var terminals: Dictionary[String, YardTerminal]
 var lamps := Node3D.new()
 var shelves := StaticBody3D.new()
 var geometry: Array
+var lending: Dictionary
+var lending_root: Node3D
 
 func build(yard: Node3D, snapshot: Dictionary) -> void:
     geometry = _plan(snapshot)
@@ -26,9 +28,9 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     for home in snapshot.homes:
         var at := _point(home.at)
         _build_home(yard, at)
-        home_signs.push_back(yard._sign("", at + Vector3(0, 2.78, 2.72)))
+        home_signs.push_back(_sign(yard, self, "", at + Vector3(0, 2.78, 2.72)))
     _build_assembly(yard, _point(snapshot.lamps_station), _point(snapshot.shelves_station))
-    yard._sign("CIVIC PLAZA  →", Vector3(-18.75, 2.83, 47.0))
+    _sign(yard, self, "CIVIC PLAZA  →", Vector3(-18.75, 2.83, 47.0))
     update_model(snapshot)
 
 func _build_home(yard: Node3D, at: Vector3) -> void:
@@ -54,14 +56,14 @@ func _build_assembly(yard: Node3D, lamps_at: Vector3, shelves_at: Vector3) -> vo
     yard._box(self, Vector3(-26.6, 3.31, 52.75), Vector3(14.4, 0.26, 5.8), "#536760", true)
     for x in [-33.7, -19.5]:
         yard._box(self, Vector3(x, 1.63, 50.1), Vector3(0.36, 3.27, 0.38), "#455751", true)
-    yard._sign("WORKERS' ASSEMBLY", Vector3(-26.6, 2.95, 50.0))
+    _sign(yard, self, "WORKERS' ASSEMBLY", Vector3(-26.6, 2.95, 50.0))
     for point in [lamps_at, shelves_at]:
         var table := Workbench.instantiate() as Node3D
         table.position = point + Vector3(0, 0, 0.34)
         add_child(table)
         yard._collision_box(self, point + Vector3(0, 0.47, 0.34), Vector3(1.8, 0.94, 0.70))
-    _build_terminal(yard, "WorkshopLamps", lamps_at)
-    _build_terminal(yard, "MeetingShelves", shelves_at)
+    _build_terminal(yard, self, "WorkshopLamps", lamps_at)
+    _build_terminal(yard, self, "MeetingShelves", shelves_at)
 
     add_child(lamps)
     for x in [-29.4, -23.8]:
@@ -86,17 +88,71 @@ func _build_assembly(yard: Node3D, lamps_at: Vector3, shelves_at: Vector3) -> vo
         yard._box(shelves, Vector3(x, 0.85, 55.05), Vector3(0.10, 1.7, 0.81), "#4f6056")
     yard._collision_box(shelves, Vector3(-26.8, 0.85, 55.05), Vector3(2.50, 1.70, 0.81))
 
-func _build_terminal(yard: Node3D, action: String, at: Vector3) -> void:
-    yard._box(self, at + Vector3(0, 1.34, 0.56), Vector3(1.37, 0.67, 0.18), "#293e38")
+func _sign(yard: Node3D, parent: Node3D, text: String, at: Vector3) -> Label3D:
+    var sign: Label3D = yard._sign(text, at)
+    sign.reparent(parent)
+    return sign
+
+func _build_terminal(yard: Node3D, parent: Node3D, action: String, at: Vector3) -> void:
+    yard._box(parent, at + Vector3(0, 1.34, 0.56), Vector3(1.37, 0.67, 0.18), "#293e38")
     var terminal := YardTerminal.new()
     terminal.position = at + Vector3(0, 1.53, -1.02)
-    terminal.screen = yard._sign("", at + Vector3(0, 1.34, 0.45))
+    terminal.screen = _sign(yard, parent, "", at + Vector3(0, 1.34, 0.45))
     terminal.screen.font_size = 27
     terminal.screen.pixel_size = 0.0035
     terminal.screen.modulate = Color("#d0edcd")
-    add_child(terminal)
+    parent.add_child(terminal)
     terminal.look_at(terminal.screen.global_position)
     terminals[action] = terminal
+
+func update_lending(yard: Node3D, view: Dictionary) -> void:
+    if lending_root != null and (view.is_empty() or view.station != lending.station or view.deputy_station != lending.deputy_station):
+        if yard.focused_action in ["LendingOffice", "LendingDeputy"]:
+            yard.close_console()
+        terminals.erase("LendingOffice")
+        terminals.erase("LendingDeputy")
+        remove_child(lending_root)
+        lending_root.queue_free()
+        lending_root = null
+    lending = view
+    if view.is_empty():
+        return
+    if lending_root == null:
+        lending_root = Node3D.new()
+        add_child(lending_root)
+        for action in ["LendingOffice", "LendingDeputy"]:
+            var at := _point(view.station if action == "LendingOffice" else view.deputy_station)
+            yard._box(lending_root, at + Vector3(0, 0.51, 0.52), Vector3(1.18, 1.02, 0.50), "#52675e", true)
+            _build_terminal(yard, lending_root, action, at)
+    terminals.LendingOffice.configure("LENDING OFFICE\n" + lending_status(), _lending_label(view.office_action), view.office_action != null)
+    var deputy: String = "No lending deputy" if view.deputy_name == null else "Deputy · " + str(view.deputy_name)
+    terminals.LendingDeputy.configure("LENDING DELEGATION\n" + deputy, _lending_label(view.deputy_action), view.deputy_action != null)
+
+func _lending_label(action: Variant) -> String:
+    if action is String:
+        match action:
+            "Volunteer":
+                return "Volunteer for office"
+            "RevokeDelegate":
+                return "Revoke delegation"
+    if action is Dictionary:
+        if action.has("Delegate"):
+            return "Delegate to %s" % lending.candidate_name
+        if action.has("SetPublic"):
+            return "Open visitor lending" if action.SetPublic.open else "Close visitor lending"
+    return ""
+
+func lending_status() -> String:
+    if lending.holder_name == null:
+        return "Vacant\nWorkshop contribution required"
+    var access := "Visitors welcome" if lending.public_lending else "Residents only"
+    return "%s · until day %d\n%s" % [lending.holder_name, lending.ends, access]
+
+func lending_action(station: String) -> Variant:
+    var action: Variant = lending.office_action if station == "LendingOffice" else lending.deputy_action
+    if action is Dictionary and action.has("Delegate"):
+        return {"Delegate": {"to": int(action.Delegate.to)}}
+    return action
 
 func _point(point: Dictionary) -> Vector3:
     return Vector3(point.x * 0.01, 0.0, point.z * 0.01)
@@ -134,17 +190,22 @@ func update_model(snapshot: Dictionary) -> void:
 func contains(at: Vector3) -> bool:
     return at.x < -17.2 and at.z >= 39.0 and at.z <= 56.0
 
-func _at(yard: Node3D, point: Dictionary) -> bool:
+func _at(yard: Node3D, point: Dictionary, radius_cm: float) -> bool:
     var target := _point(point)
-    return yard._near(target, model.use_cm * 0.01) and yard._visible_target(target)
+    return yard._near(target, radius_cm * 0.01) and yard._visible_target(target)
 
 func contact(yard: Node3D) -> String:
-    if _at(yard, model.lamps_station):
+    if _at(yard, model.lamps_station, model.use_cm):
         return "WorkshopLamps"
-    if _at(yard, model.shelves_station):
+    if _at(yard, model.shelves_station, model.use_cm):
         return "MeetingShelves"
+    if not lending.is_empty():
+        if _at(yard, lending.station, lending.use_cm):
+            return "LendingOffice"
+        if _at(yard, lending.deputy_station, lending.use_cm):
+            return "LendingDeputy"
     for home in model.homes:
-        if home.has("resident") and _at(yard, home.at):
+        if home.has("resident") and _at(yard, home.at, model.use_cm):
             return "ReadQuarterNotice"
     return ""
 

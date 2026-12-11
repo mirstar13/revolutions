@@ -265,14 +265,11 @@ func _build_hud() -> void:
     hud.add_theme_constant_override("outline_size", 6)
     canvas.add_child(hud)
     prompt = Label.new()
-    prompt.set_anchors_preset(Control.PRESET_CENTER)
-    prompt.offset_left = -240
-    prompt.offset_right = 240
-    prompt.offset_top = 34
     prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     prompt.add_theme_font_size_override("font_size", 21)
     prompt.add_theme_constant_override("outline_size", 5)
     canvas.add_child(prompt)
+    _position_prompt(false)
     reticle = Label.new()
     reticle.set_anchors_preset(Control.PRESET_CENTER)
     reticle.offset_left = -8
@@ -287,6 +284,13 @@ func _build_hud() -> void:
     note.add_theme_constant_override("outline_size", 5)
     note.text = "WASD Move  ·  Mouse Look  ·  V View  ·  E Use  ·  Click Pulse  ·  Tab Journal"
     canvas.add_child(note)
+
+func _position_prompt(terminal_focused: bool) -> void:
+    prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM if terminal_focused else Control.PRESET_CENTER, false)
+    prompt.offset_left = -320
+    prompt.offset_right = 320
+    prompt.offset_top = -54 if terminal_focused else 34
+    prompt.offset_bottom = prompt.offset_top
 
 func update_model(snapshot: Dictionary) -> void:
     model = snapshot
@@ -375,6 +379,7 @@ func close_console() -> void:
         pawn.set_third_person(pawn.third_person)
         reticle.show()
         note.show()
+        _position_prompt(false)
         if terminal != null:
             terminal.refresh()
     console_focused = false
@@ -520,6 +525,8 @@ func _physics_process(delta: float) -> void:
         "ReadQuarterNotice": "E  Read your assembly notice",
         "WorkshopLamps": "E  Inspect workshop lamps proposal",
         "MeetingShelves": "E  Inspect meeting shelves proposal",
+        "LendingOffice": "E  Open lending office",
+        "LendingDeputy": "E  Open delegation terminal",
         "AskClinic": "E  Ask about the shortage",
         "TakeParcel": "E  Collect clinic supplies",
         "DeliverParcel": "E  Hand supplies to the clinic",
@@ -584,6 +591,8 @@ func _physics_process(delta: float) -> void:
         reticle.hide()
         note.hide()
         terminal.focus()
+        _position_prompt(true)
+        prompt.text = terminal.hint()
         _update_terminals()
     elif pending_action == "talk" and near_partner:
         action_requested.emit("TalkToCompanion", pawn.global_position)

@@ -80,6 +80,23 @@ const views = {
   },
 };
 
+if (snapshot.lending_office) {
+  const office = snapshot.lending_office;
+  views.offices = {
+    title: "Offices",
+    columns: ["Office", "Organization", "Holder", "Deputy", "Term ends", "Lending access"],
+    rows: [[
+      "Quarter lending office",
+      factionNames.get(office.organization),
+      office.holder_name ?? "Vacant",
+      office.deputy_name ?? "—",
+      office.ends == null ? "—" : `Day ${office.ends}`,
+      office.public_lending ? "Visitors welcome" : "Residents only",
+    ]],
+  };
+  byId("views").querySelector('[href="#offices"]').hidden = false;
+}
+
 if (snapshot.inventory) {
   const containerNames = names(snapshot.inventory.containers);
   views.inventory = {
