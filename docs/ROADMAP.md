@@ -122,3 +122,7 @@ Residents recall shared clinic deliveries, workshop crews and lending appointmen
 ### District atmosphere
 
 Authored lighting and haze profiles blend across the quarter, quay, freight basin and adjoining district. The funded assembly lamps and active quay pump have local audio that follows their actual service state. The pump reuses the work light housing, and all three service sites use the same positional loop component. [Atmosphere checks](TESTING.md#district-atmosphere)
+
+### Cooperative lifecycle
+
+Qualified quarter residents can found, join or leave the Courtyard Co-op. The charter's public platform and the residents' existing beliefs determine autonomous enrollment. The co-op can continue after its founder leaves, and the final departure archives the organization under its original ID. The inspector shows its membership, platform, status and recorded transitions. [Cooperative checks](TESTING.md#cooperative-lifecycle)

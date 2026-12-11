@@ -1,9 +1,10 @@
 //! Trusted local presentation adapter. Commands are bound to the scenario session character, never a caller-selected actor.
 use godot::prelude::*;
 use sim_core::{
-    CivicContent, Command, CompanionLayout, DistrictLayout, Envelope, InventoryLayout,
-    LendingCharter, NeighborhoodContent, OfficeId, OrgId, PersonId, QuarterContent, Scenario,
-    SocialProfiles, ViewContext, WaterfrontContent, WorkshopLayout, World, YardLayout, YardPoint,
+    CivicContent, Command, CompanionLayout, CooperativeAction, CooperativeCharter, DistrictLayout,
+    Envelope, InventoryLayout, LendingCharter, NeighborhoodContent, OfficeId, OrgId, PersonId,
+    QuarterContent, Scenario, SocialProfiles, ViewContext, WaterfrontContent, WorkshopLayout,
+    World, YardLayout, YardPoint,
 };
 
 struct RevolutionExtension;
@@ -77,6 +78,9 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
             ))?)?
             .with_lending_charter(LendingCharter::parse(include_str!(
                 "../../../scenarios/workers_quarter_lending.toml"
+            ))?)?
+            .with_cooperative_charter(CooperativeCharter::parse(include_str!(
+                "../../../scenarios/courtyard_cooperative.toml"
             ))?)?
     } else {
         scenario
@@ -287,6 +291,19 @@ impl SimBridge {
                 .map_err(|error| format!("invalid lending action: {error}"))?;
             self.submit(Command::LendingOffice {
                 office,
+                action,
+                at: YardPoint { x: x_cm, z: z_cm },
+            })
+        })())
+    }
+
+    #[func]
+    fn cooperative_action(&mut self, action: GString, x_cm: i32, z_cm: i32) -> GString {
+        response((|| {
+            let action: CooperativeAction =
+                serde_json::from_value(serde_json::Value::String(action.to_string()))
+                    .map_err(|error| format!("invalid cooperative action: {error}"))?;
+            self.submit(Command::Cooperative {
                 action,
                 at: YardPoint { x: x_cm, z: z_cm },
             })

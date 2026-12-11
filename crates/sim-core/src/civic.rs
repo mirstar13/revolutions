@@ -271,6 +271,14 @@ impl World {
         organization: OrgId,
         join: bool,
     ) -> Result<EventKind> {
+        if self
+            .scenario
+            .cooperative_charter
+            .as_ref()
+            .is_some_and(|charter| charter.organization.id == organization)
+        {
+            return Err("use the cooperative registry for this membership".into());
+        }
         if join {
             if !self.organizations.contains_key(&organization)
                 || actor.memberships.contains(&organization)

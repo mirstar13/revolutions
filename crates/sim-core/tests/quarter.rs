@@ -573,3 +573,151 @@ fn vacant_lending_office_rotates_among_available_npcs() {
     assert!(!office(&world).public_lending);
     assert_eq!(world.replay().unwrap(), world);
 }
+
+fn cooperative_charter() -> CooperativeCharter {
+    CooperativeCharter::parse(include_str!(
+        "../../../scenarios/courtyard_cooperative.toml"
+    ))
+    .unwrap()
+}
+
+fn cooperative_scenario() -> Scenario {
+    scenario().with_quarter(quarter()).unwrap()
+}
+
+#[test]
+fn cooperative_persists_after_founder_leaves_and_archives_after_last_member() {
+    let charter = cooperative_charter();
+    let id = charter.organization.id;
+    let mira = PersonId(1);
+    let ivo = PersonId(4);
+    let request = |action| Command::Cooperative {
+        action,
+        at: charter.station,
+    };
+    let source = cooperative_scenario()
+        .with_cooperative_charter(charter.clone())
+        .unwrap();
+    let workshop = source.workshop.clone().unwrap();
+    let mut world = World::new(source, 42).unwrap();
+    world.bind_local_player().unwrap();
+    let before = world.clone();
+    assert!(command(&mut world, mira, request(CooperativeAction::Found)).is_err());
+    assert_eq!(world, before);
+    for (action, at) in [
+        (WorkshopAction::ClaimShift, workshop.desk),
+        (WorkshopAction::PackBatch, workshop.bench),
+        (WorkshopAction::CompleteShift, workshop.desk),
+    ] {
+        command(&mut world, mira, Command::Workshop { action, at }).unwrap();
+    }
+    assert!(
+        command(
+            &mut world,
+            mira,
+            Command::Cooperative {
+                action: CooperativeAction::Found,
+                at: workshop.desk
+            }
+        )
+        .is_err()
+    );
+    command(&mut world, mira, request(CooperativeAction::Found)).unwrap();
+    let active = world.snapshot(ViewContext::Developer).unwrap();
+    assert_eq!(active.organizations.len(), 4);
+    assert!(
+        active
+            .faction_platforms
+            .iter()
+            .any(|platform| platform.organization == id)
+    );
+    assert!(
+        active
+            .locations
+            .iter()
+            .all(|location| location.controller != id && location.support.factions[&id] == 0)
+    );
+    assert!(command(&mut world, ivo, Command::Join { organization: id }).is_err());
+    world.advance(1).unwrap();
+    assert!(world.people()[&ivo].memberships.contains(&id));
+    let mut world = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    command(&mut world, mira, request(CooperativeAction::Leave)).unwrap();
+    let successor = world
+        .snapshot(ViewContext::Actor(mira))
+        .unwrap()
+        .cooperative
+        .unwrap();
+    assert_eq!(
+        (successor.phase, successor.members, successor.action),
+        (CooperativePhase::Active, 1, Some(CooperativeAction::Join))
+    );
+    command(&mut world, ivo, request(CooperativeAction::Leave)).unwrap();
+    assert!(command(&mut world, mira, request(CooperativeAction::Join)).is_err());
+    assert!(command(&mut world, mira, request(CooperativeAction::Found)).is_err());
+    world.advance(charter.auto_found_day).unwrap();
+    let archived = world.snapshot(ViewContext::Developer).unwrap();
+    assert_eq!(
+        archived.cooperative.unwrap().phase,
+        CooperativePhase::Dissolved
+    );
+    assert!(archived.organizations.iter().any(|org| org.id == id));
+    let history = world
+        .history(ViewContext::Actor(mira), Entity::Organization(id))
+        .unwrap();
+    assert_eq!(history.len(), 4);
+    assert!(matches!(
+        history.last().unwrap().kind,
+        EventKind::CooperativeChanged {
+            phase: CooperativePhase::Dissolved,
+            ..
+        }
+    ));
+    assert_eq!(world.replay().unwrap(), world);
+    let mut tampered = serde_json::to_value(&world).unwrap();
+    let archived = tampered["events"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|event| event["kind"]["CooperativeChanged"]["phase"] == "Dissolved")
+        .unwrap();
+    archived["kind"]["CooperativeChanged"]["phase"] = "Active".into();
+    assert!(World::from_snapshot(&serde_json::to_vec(&tampered).unwrap()).is_err());
+}
+
+#[test]
+fn qualified_npc_founds_the_cooperative_without_a_player() {
+    let charter = cooperative_charter();
+    let mut invalid = charter.clone();
+    invalid.organization.id = OrgId(2);
+    assert!(
+        cooperative_scenario()
+            .with_cooperative_charter(invalid)
+            .is_err()
+    );
+    let source = cooperative_scenario()
+        .with_cooperative_charter(charter.clone())
+        .unwrap();
+    let mut world = World::new(source, 42).unwrap();
+    world.advance(charter.auto_found_day - 1).unwrap();
+    assert_eq!(
+        world
+            .snapshot(ViewContext::Developer)
+            .unwrap()
+            .cooperative
+            .unwrap()
+            .phase,
+        CooperativePhase::Proposed
+    );
+    world.advance(1).unwrap();
+    assert!(
+        world.people()[&PersonId(4)]
+            .memberships
+            .contains(&charter.organization.id)
+    );
+    assert!(
+        !world.people()[&PersonId(2)]
+            .memberships
+            .contains(&charter.organization.id)
+    );
+    assert_eq!(world.replay().unwrap(), world);
+}

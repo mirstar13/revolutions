@@ -2,6 +2,7 @@
 //! All persisted ordering is explicit. No I/O, wall clock, engine or database lives here.
 mod civic;
 mod companion;
+mod cooperative;
 mod district;
 mod inventory;
 mod lending;
@@ -21,6 +22,7 @@ use companion::CompanionState;
 pub use companion::{
     CompanionAction, CompanionLayout, CompanionOrder, CompanionView, DialogueLine,
 };
+pub use cooperative::{CooperativeAction, CooperativeCharter, CooperativePhase, CooperativeView};
 use district::DistrictState;
 pub use district::{DistrictAction, DistrictLayout, DistrictView, Relief};
 use inventory::InventoryState;
@@ -506,6 +508,18 @@ impl World {
                 }
                 EventKind::LendingOfficeChanged { office, action }
             }
+            Command::Cooperative { action, at } => {
+                let charter = self
+                    .scenario
+                    .cooperative_charter
+                    .clone()
+                    .ok_or("cooperative registry unavailable")?;
+                let outcome = self.apply_cooperative(&charter, &actor, action, at, origin)?;
+                location = outcome.location;
+                organizations.push(charter.organization.id);
+                causes = outcome.causes;
+                outcome.kind
+            }
             Command::Companion { action, at, peer } => {
                 let outcome = self.apply_companion(&actor, action, at, peer)?;
                 people.push(
@@ -828,6 +842,7 @@ impl World {
         self.waterfront_day()?;
         self.quarter_day()?;
         self.lending_day()?;
+        self.cooperative_day()?;
         // Phase 3: deterministic NPC decisions, stable ID order, using the command gateway.
         if self.tick.is_multiple_of(self.scenario.membership_period) {
             let people: Vec<_> = self

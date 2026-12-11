@@ -1,0 +1,12 @@
+version = 1
+location = 6
+station = { x = -2480, z = 4850 }
+contact = { radius_cm = 145 }
+auto_found_day = 8
+npc_alignment = 69
+positions = { local_autonomy = 62, worker_representation = 55, public_services = 70 }
+
+[organization]
+id = 4
+name = "Courtyard Co-op"
+appearance = { color_rgb = [148, 166, 119], emblem = "CC" }

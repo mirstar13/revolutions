@@ -16,6 +16,8 @@ var shelves := StaticBody3D.new()
 var geometry: Array
 var lending: Dictionary
 var lending_root: Node3D
+var cooperative: Dictionary
+var cooperative_root: Node3D
 var assembly_hum := LocalAmbience.new()
 
 func build(yard: Node3D, snapshot: Dictionary) -> void:
@@ -160,6 +162,41 @@ func lending_action(station: String) -> Variant:
         return {"Delegate": {"to": int(action.Delegate.to)}}
     return action
 
+func update_cooperative(yard: Node3D, view: Dictionary) -> void:
+    if cooperative_root != null and (view.is_empty() or view.station != cooperative.station):
+        if yard.focused_action == "CooperativeRegistry":
+            yard.close_console()
+        terminals.erase("CooperativeRegistry")
+        remove_child(cooperative_root)
+        cooperative_root.queue_free()
+        cooperative_root = null
+    cooperative = view
+    if view.is_empty():
+        return
+    if cooperative_root == null:
+        cooperative_root = Node3D.new()
+        add_child(cooperative_root)
+        var at := _point(view.station)
+        yard._box(cooperative_root, at + Vector3(0, 0.51, 0.52), Vector3(1.18, 1.02, 0.50), "#697052", true)
+        _build_terminal(yard, cooperative_root, "CooperativeRegistry", at)
+    var labels := {
+        "Found": "Register the co-op",
+        "Join": "Join the co-op",
+        "Leave": "Close the co-op" if view.members == 1 else "Leave the co-op",
+    }
+    var readout: String = view.name.to_upper() + "\n" + cooperative_status()
+    terminals.CooperativeRegistry.configure(readout, labels.get(view.action, ""), view.action != null)
+
+func cooperative_status() -> String:
+    match cooperative.phase:
+        "Proposed":
+            return "Ready to register" if cooperative.action == "Found" else "Workshop contribution required"
+        "Active":
+            return "1 member" if cooperative.members == 1 else "%d members" % cooperative.members
+        "Dissolved":
+            return "Closed · record retained"
+    return ""
+
 func _point(point: Dictionary) -> Vector3:
     return Vector3(point.x * 0.01, 0.0, point.z * 0.01)
 
@@ -211,6 +248,8 @@ func contact(yard: Node3D) -> String:
             return "LendingOffice"
         if _at(yard, lending.deputy_station, lending.use_cm):
             return "LendingDeputy"
+    if not cooperative.is_empty() and _at(yard, cooperative.station, cooperative.use_cm):
+        return "CooperativeRegistry"
     for home in model.homes:
         if home.has("resident") and _at(yard, home.at, model.use_cm):
             return "ReadQuarterNotice"

@@ -151,3 +151,9 @@ When a proposed choice conflicts with approved design, preserve approved design 
 
 - Godot selects an authored sky color, daylight, ambient light and haze profile from the loaded area at the pawn's position. The original district light is the base profile. The blend completes over 0.65 seconds and can resume from its current values when crossing another boundary.
 - The assembly's lamp project and the quay pump mode drive local fixtures and positional audio through the existing Rust views. The relay, assembly and pump share loop and fade handling. Removing an area releases its loop. Saved campaigns retain their existing formats. A load restores the lights and sound from the recorded project and service state.
+
+## Cooperative lifecycle
+
+- The optional charter reserves the co-op's identity, public platform and registry contact. A resident with a recorded workshop contribution can found it or join an active one. Founding inserts a real organization and zero support shares while retaining the current distribution of support. The registry governs the co-op's membership. Employment, institutional authority and territorial control follow their existing rules.
+- After daily production, the eligible NPC with the lowest stable ID can enroll if their beliefs meet the charter's alignment threshold. They can found a vacant co-op from the charter's founding day. Player-controlled residents make their own decisions. The last member's departure records dissolution. The retained identity keeps earlier history references valid and prevents reuse.
+- Restore reconstructs the co-op's lifecycle and membership from the accepted registry commands, their location and their recorded work evidence. Campaigns that predate the optional charter keep their original organization roster and replay rules.

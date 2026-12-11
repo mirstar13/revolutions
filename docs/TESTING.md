@@ -224,3 +224,15 @@ bash tools/test-godot.sh quay_smoke quarter_smoke yard_smoke
 ```
 
 For a rendered comparison, use the same camera and resolution for both states. Set `REVOLUTION_QUAY_CAPTURE_PREFIX` and run `godot --path frontends/godot --fixed-fps 60 --script quay_smoke.gd`. It captures the offline, standby and full-service pump from the control station. The quarter smoke captures the assembly before and after the vote with `REVOLUTION_QUARTER_CAPTURE_PREFIX`. A run with a non-Dummy audio driver checks that the full-service pump loop starts playing.
+
+## Cooperative lifecycle
+
+The quarter Rust tests verify work qualification, contact range, independent NPC founding and recruitment, founder departure and permanent dissolution. They reject direct membership changes outside the registry and a tampered lifecycle event. The Godot smoke completes an ordinary paid shift, founds the co-op at the physical registry, saves and reloads, and exercises both outcomes when Mira leaves.
+
+```sh
+cargo test --locked -p sim-core --test quarter
+cargo build --locked -p godot-extension
+bash tools/test-godot.sh cooperative_smoke
+```
+
+Set `REVOLUTION_COOPERATIVE_SMOKE_SAVE` to retain the archived campaign for CLI replay or an inspector export. With `REVOLUTION_COOPERATIVE_LEGACY_SAVE` pointing to an earlier quarter campaign, the smoke verifies that the registry desk and its labels are removed on load.

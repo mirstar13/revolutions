@@ -32,6 +32,13 @@ pub struct FactionAppearance {
     pub color_rgb: [u8; 3],
     pub emblem: String,
 }
+impl FactionAppearance {
+    pub(crate) fn valid(&self) -> bool {
+        !self.emblem.trim().is_empty()
+            && self.emblem.chars().count() <= 3
+            && !self.emblem.chars().any(char::is_control)
+    }
+}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Person {
@@ -206,6 +213,8 @@ pub struct Scenario {
     pub inventory: Option<crate::InventoryLayout>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lending_charter: Option<crate::LendingCharter>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cooperative_charter: Option<crate::CooperativeCharter>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.
@@ -238,6 +247,10 @@ pub enum Command {
     LendingOffice {
         office: OfficeId,
         action: crate::LendingAction,
+        at: YardPoint,
+    },
+    Cooperative {
+        action: crate::CooperativeAction,
         at: YardPoint,
     },
     Companion {
@@ -319,6 +332,10 @@ pub enum EventKind {
     LendingTermExpired {
         office: OfficeId,
         holder: PersonId,
+    },
+    CooperativeChanged {
+        action: crate::CooperativeAction,
+        phase: crate::CooperativePhase,
     },
     QuarterBallot {
         project: crate::QuarterProject,

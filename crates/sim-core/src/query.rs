@@ -85,6 +85,8 @@ pub struct SnapshotView {
     pub inventory: Option<InventoryView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lending_office: Option<LendingView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cooperative: Option<CooperativeView>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub memories: Vec<SharedMemory>,
 }
@@ -104,6 +106,15 @@ impl World {
     pub fn snapshot(&self, ctx: ViewContext) -> Result<SnapshotView> {
         let actor = self.authorize(ctx)?;
         let profiles = self.scenario.social_profiles.as_ref();
+        let mut platforms = profiles.map_or_else(Vec::new, |profiles| profiles.platforms.clone());
+        if let Some(charter) = &self.scenario.cooperative_charter
+            && self.organizations.contains_key(&charter.organization.id)
+        {
+            platforms.push(FactionPlatform {
+                organization: charter.organization.id,
+                positions: charter.positions,
+            });
+        }
         Ok(SnapshotView {
             tick: self.tick,
             actor,
@@ -129,8 +140,7 @@ impl World {
                 })
                 .collect(),
             organizations: self.organizations.values().cloned().collect(),
-            faction_platforms: profiles
-                .map_or_else(Vec::new, |profiles| profiles.platforms.clone()),
+            faction_platforms: platforms,
             locations: self
                 .locations
                 .values()
@@ -174,6 +184,7 @@ impl World {
             quarter: self.quarter_view(actor)?,
             inventory: self.inventory_view(actor),
             lending_office: self.lending_view(actor),
+            cooperative: self.cooperative_view(actor),
             memories: actor.map_or_else(Vec::new, |id| self.shared_memories(id)),
             own_balance: actor.map(|a| self.people[&a].balance),
             opportunity: self.opportunity.as_ref().map(|o| {

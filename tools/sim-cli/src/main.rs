@@ -112,6 +112,9 @@ struct NewWorld {
     /// Add the quarter's chartered lending office.
     #[arg(long, requires_all = ["quarter", "inventory"])]
     lending_charter: Option<PathBuf>,
+    /// Add a cooperative registry with autonomous founding and recruitment.
+    #[arg(long, requires = "quarter")]
+    cooperative_charter: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -185,6 +188,12 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
         let content = std::fs::read_to_string(path)
             .map_err(|error| format!("read lending charter: {error}"))?;
         scenario = scenario.with_lending_charter(LendingCharter::parse(&content)?)?;
+    }
+    if let Some(path) = &options.cooperative_charter {
+        let content = std::fs::read_to_string(path)
+            .map_err(|error| format!("read cooperative charter: {error}"))?;
+        scenario =
+            scenario.with_cooperative_charter(sim_core::CooperativeCharter::parse(&content)?)?;
     }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;

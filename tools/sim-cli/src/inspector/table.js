@@ -11,6 +11,8 @@ const institutionNames = names(snapshot.institutions);
 const affiliations = (ids, lookup) => ids.map((id) => lookup.get(id) ?? `#${id}`).join(", ") || "—";
 const label = (name) => name.replace(/([a-z])([A-Z])/g, "$1 $2");
 const platforms = new Map((snapshot.faction_platforms ?? []).map(({ organization, positions }) => [organization, positions]));
+const cooperative = snapshot.cooperative;
+const showLifecycle = cooperative && cooperative.phase !== "Proposed";
 
 function showPositions(positions) {
   return positions ? `Autonomy ${positions.local_autonomy} · Worker representation ${positions.worker_representation} · Services ${positions.public_services}` : "—";
@@ -24,9 +26,15 @@ function supportShares(support) {
 
 function historyRow(event) {
   const [kind, fields] = typeof event.kind === "string" ? [event.kind, {}] : Object.entries(event.kind)[0];
+  let title = label(kind);
+  if (kind === "CooperativeChanged") {
+    title = fields.phase === "Dissolved" ? "Cooperative dissolved" : {
+      Found: "Cooperative founded", Join: "Joined cooperative", Leave: "Left cooperative",
+    }[fields.action];
+  }
   return [
     event.tick,
-    { title: label(kind), detail: { id: event.id, ...fields, causes: event.causes, audience: event.audience } },
+    { title, detail: { id: event.id, ...fields, causes: event.causes, audience: event.audience } },
     locationNames.get(event.location),
     affiliations(event.participants, personNames),
     affiliations(event.institutions, institutionNames),
@@ -58,11 +66,12 @@ const views = {
   },
   factions: {
     title: "Factions",
-    columns: ["Faction", "Members", "Public platform"],
+    columns: ["Faction", "Members", "Public platform", ...(showLifecycle ? ["Status"] : [])],
     rows: snapshot.organizations.map((faction) => [
       faction.name,
       snapshot.people.filter((person) => person.memberships.includes(faction.id)).length,
       showPositions(platforms.get(faction.id)),
+      ...(showLifecycle ? [faction.id === cooperative.organization ? cooperative.phase : "Active"] : []),
     ]),
   },
   institutions: {

@@ -527,6 +527,7 @@ func _physics_process(delta: float) -> void:
         "MeetingShelves": "E  Inspect meeting shelves proposal",
         "LendingOffice": "E  Open lending office",
         "LendingDeputy": "E  Open delegation terminal",
+        "CooperativeRegistry": "E  Open cooperative registry",
         "AskClinic": "E  Ask about the shortage",
         "TakeParcel": "E  Collect clinic supplies",
         "DeliverParcel": "E  Hand supplies to the clinic",

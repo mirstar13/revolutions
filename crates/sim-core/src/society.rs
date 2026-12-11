@@ -12,7 +12,7 @@ pub struct PoliticalPositions {
 }
 
 impl PoliticalPositions {
-    fn valid(self) -> bool {
+    pub(crate) fn valid(self) -> bool {
         [
             self.local_autonomy,
             self.worker_representation,
@@ -22,7 +22,7 @@ impl PoliticalPositions {
         .all(|position| (-100..=100).contains(&position))
     }
 
-    fn alignment(self, platform: Self) -> i16 {
+    pub(crate) fn alignment(self, platform: Self) -> i16 {
         let distance = i16::from(self.local_autonomy.abs_diff(platform.local_autonomy))
             + i16::from(
                 self.worker_representation
@@ -150,7 +150,7 @@ impl World {
             return self.civic_intent(&self.people[&id], profile, &profiles.platforms);
         }
 
-        let index = (self.random() % self.organizations.len() as u64) as usize;
+        let index = (self.random() % self.scenario.organizations.len() as u64) as usize;
         let organization = self.scenario.organizations[index].id;
         let actor = &self.people[&id];
         if actor.memberships.contains(&organization) {

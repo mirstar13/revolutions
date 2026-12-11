@@ -20,12 +20,11 @@ impl Scenario {
             return Err("invalid or duplicate organization ID".into());
         }
         for organization in &self.organizations {
-            if organization.appearance.as_ref().is_some_and(|appearance| {
-                let emblem = appearance.emblem.as_str();
-                emblem.trim().is_empty()
-                    || emblem.chars().count() > 3
-                    || emblem.chars().any(char::is_control)
-            }) {
+            if organization
+                .appearance
+                .as_ref()
+                .is_some_and(|appearance| !appearance.valid())
+            {
                 return Err("invalid faction emblem".into());
             }
         }
@@ -131,6 +130,9 @@ impl Scenario {
             inventory.validate(self)?;
         }
         if let Some(charter) = &self.lending_charter {
+            charter.validate(self)?;
+        }
+        if let Some(charter) = &self.cooperative_charter {
             charter.validate(self)?;
         }
         checked_sum(
@@ -268,16 +270,23 @@ impl World {
         {
             return Err("snapshot identity manifest mismatch".into());
         }
+        let mut expected_organizations: BTreeMap<_, _> = self
+            .scenario
+            .organizations
+            .iter()
+            .map(|org| (org.id, org.clone()))
+            .collect();
+        let cooperative_id = self.scenario.cooperative_charter.as_ref().map(|charter| {
+            let org = &charter.organization;
+            if self.organizations.contains_key(&org.id) {
+                expected_organizations.insert(org.id, org.clone());
+            }
+            org.id
+        });
         if self.people.len() != self.scenario.people.len()
             || self.locations.len() != self.scenario.locations.len()
             || self.institutions.len() != self.scenario.institutions.len()
-            || self.organizations
-                != self
-                    .scenario
-                    .organizations
-                    .iter()
-                    .map(|o| (o.id, o.clone()))
-                    .collect()
+            || self.organizations != expected_organizations
         {
             return Err("snapshot identity manifest mismatch".into());
         }
@@ -413,6 +422,11 @@ impl World {
                 )?;
             }
             match e.kind {
+                EventKind::CooperativeChanged { .. }
+                    if cooperative_id.is_none_or(|id| e.organizations != [id]) =>
+                {
+                    return Err("cooperative event without its charter identity".into());
+                }
                 EventKind::LendingOfficeChanged { .. } => self.validate_lending_event(
                     &mut lending_history,
                     lending_commands.as_mut().and_then(Iterator::next),
@@ -429,6 +443,7 @@ impl World {
         if history != self.history {
             return Err("history index mismatch".into());
         }
+        self.validate_cooperative_history()?;
         if inventory_history != self.inventory
             || inventory_commands
                 .as_mut()
@@ -461,6 +476,14 @@ impl World {
                 return Err("invalid accepted input stream".into());
             }
             match a.envelope.command {
+                Command::Cooperative { .. } => {
+                    self.validate_cooperative_input(a, bound_character)?
+                }
+                Command::Join { organization } | Command::Leave { organization }
+                    if Some(organization) == cooperative_id =>
+                {
+                    return Err("cooperative membership bypasses its registry".into());
+                }
                 Command::LendingOffice { .. } => self.validate_lending_input(a, bound_character)?,
                 Command::Inventory { .. } if self.scenario.inventory.is_none() => {
                     return Err("inventory command without an inventory layout".into());
