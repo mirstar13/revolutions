@@ -4,7 +4,7 @@ Source files in this directory are the editable originals. Godot loads the expor
 
 | Model | Source | Engine export | Dimensions (X × Y × Z) | Triangles |
 |---|---|---|---|---:|
-| Relay cartridge | [Sculta source](industrial/relay_cartridge.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/relay_cartridge.glb) | 0.48 × 0.22 × 0.32 m | 176 |
+| Relay cartridge | [Sculta source](industrial/relay_cartridge.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/relay_cartridge.glb) | 0.48 × 0.22 × 0.32 m | 200 |
 
 ## Rebuild the cartridge
 
