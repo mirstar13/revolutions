@@ -18,6 +18,8 @@ var clock := 0.0
 var paused := false
 var route_motion := true
 var street_length := 1.0
+var resident_name := ""
+var talk_radius := 0.0
 
 func _ready() -> void:
     add_child(figure)
@@ -39,7 +41,9 @@ func _point(point: Dictionary) -> Vector3:
     return Vector3(point.x * 0.01, 0, point.z * 0.01)
 
 func assign(resident: Dictionary) -> void:
-    label.text = "%s\n%s" % [resident.name, PUBLIC_ACTIVITY[resident.activity]]
+    resident_name = resident.name
+    talk_radius = float(resident.get("talk_cm", 0)) * 0.01
+    label.text = "%s\n%s" % [resident_name, PUBLIC_ACTIVITY[resident.activity]]
     var new_start := _point(resident.start)
     var new_finish := _point(resident.end)
     var lateral := (new_finish - new_start).normalized().cross(Vector3.UP)

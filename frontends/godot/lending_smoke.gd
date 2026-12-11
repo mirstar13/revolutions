@@ -44,6 +44,15 @@ func _run() -> void:
     var saved: Dictionary = JSON.parse_string(scene.bridge.save_campaign(path))
     check(saved.ok and scene._receive(scene.bridge.load_campaign(path)), "Lending rights survive SQLite reload")
     check(scene.state.lending_office.deputy_name == "Ivo Renn" and scene.state.lending_office.public_lending, "The save restores the deputy and visitor access")
+    check(scene.terminal.text.contains("Asked them to help run lending"), "The journal remembers who Mira appointed")
+
+    check(scene._receive(scene.bridge.advance_days(1)), "Ivo returns to his courtyard on his rest day")
+    await move_axis(pawn, 0, -32.3)
+    await move_axis(pawn, 2, 47.1)
+    await key(KEY_F)
+    check(scene.yard.notice_text.begins_with("Ivo Renn:") and scene.yard.notice_text.contains("asked me to help"), "Talk recalls the appointment after reload")
+    check(scene.yard.prompt.anchor_top == 1.0, "Dialogue stays clear of the resident's nameplate")
+    await _capture("shared-memory")
 
     check(scene._receive(scene.bridge.advance_days(term_end - int(scene.state.tick))), "The lending term reaches its expiry day")
     check(scene.state.lending_office.holder_name == null and scene.state.lending_office.deputy_name == null and not scene.state.lending_office.public_lending, "Term expiry closes public access and clears delegated authority")

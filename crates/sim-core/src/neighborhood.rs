@@ -1,6 +1,8 @@
 //! Public district routines, projected from durable identities and the strategic day.
 use crate::*;
 
+const COURTYARD_TALK_CM: i64 = 210;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Activity {
     ClinicShift,
@@ -80,6 +82,8 @@ pub struct StreetResident {
     pub end: YardPoint,
     pub slot: u8,
     pub slots: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub talk_cm: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -167,6 +171,7 @@ impl World {
                     end: path.end,
                     slot,
                     slots: path.slots,
+                    talk_cm: None,
                 });
             }
         }
@@ -176,20 +181,16 @@ impl World {
             .flatten()
             .filter_map(|person| {
                 let home = self.scheduled_home(person.id)?;
+                let (start, end) = home.courtyard_path();
                 Some(StreetResident {
                     id: person.id,
                     name: person.name.clone(),
                     activity: Activity::Home,
-                    start: YardPoint {
-                        x: home.at.x,
-                        z: home.at.z + 330,
-                    },
-                    end: YardPoint {
-                        x: home.at.x,
-                        z: home.at.z + 470,
-                    },
+                    start,
+                    end,
                     slot: 0,
                     slots: 1,
+                    talk_cm: Some(COURTYARD_TALK_CM),
                 })
             })
             .collect();
@@ -206,6 +207,67 @@ impl World {
                 .map(|(activity, group)| (activity, group.len()))
                 .collect(),
             street,
+        })
+    }
+
+    /// Ask a resident on the same courtyard route that the local adapter displays.
+    pub fn courtyard_dialogue(
+        &self,
+        listener: PersonId,
+        speaker: PersonId,
+        at: YardPoint,
+        peer: YardPoint,
+    ) -> Result<DialogueLine> {
+        if listener == speaker
+            || !self
+                .people
+                .get(&listener)
+                .is_some_and(|person| person.active)
+            || self
+                .yard
+                .as_ref()
+                .is_some_and(|yard| yard.health(listener) == 0)
+            || !crate::quarter::inside_quarter(at)
+            || !at.near(peer, COURTYARD_TALK_CM)
+        {
+            return Err("move closer to talk to a courtyard resident".into());
+        }
+        let resident = self
+            .neighborhood_view(Some(listener))
+            .and_then(|view| {
+                view.street
+                    .into_iter()
+                    .find(|resident| resident.id == speaker && resident.talk_cm.is_some())
+            })
+            .ok_or("resident is away from the courtyard")?;
+        let nearest = YardPoint {
+            x: resident.start.x,
+            z: peer.z.clamp(resident.start.z, resident.end.z),
+        };
+        if !peer.near(nearest, 20) {
+            return Err("resident is away from that spot".into());
+        }
+        let text = match self
+            .shared_experiences(speaker)
+            .find(|(_, id, _)| *id == listener)
+        {
+            Some((_, _, MemoryKind::AskedToDeputize)) => {
+                "You asked me to help run the lending cabinet. I remember."
+            }
+            Some((_, _, MemoryKind::AppointedDeputy)) => {
+                "Thanks for helping me look after the lending cabinet."
+            }
+            Some((_, _, MemoryKind::DeliveredClinicSupplies)) => {
+                "I remember bringing those supplies to the clinic with you."
+            }
+            Some((_, _, MemoryKind::WorkshopCrew)) => {
+                "We've worked on the same workshop crew. I'm off duty today."
+            }
+            None => "I'm spending my day off at home. See you around the quarter.",
+        };
+        Ok(DialogueLine {
+            speaker: resident.name,
+            text,
         })
     }
 }

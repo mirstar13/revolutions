@@ -30,6 +30,21 @@ pub struct Residence {
     pub rest_days: Vec<u8>,
 }
 
+impl Residence {
+    pub(crate) fn courtyard_path(&self) -> (YardPoint, YardPoint) {
+        (
+            YardPoint {
+                x: self.at.x,
+                z: self.at.z + 330,
+            },
+            YardPoint {
+                x: self.at.x,
+                z: self.at.z + 470,
+            },
+        )
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QuarterLayout {

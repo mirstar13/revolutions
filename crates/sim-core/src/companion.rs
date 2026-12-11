@@ -282,17 +282,9 @@ impl World {
             .district_view(Some(listener))
             .is_some_and(|view| view.service_ready)
         {
-            let shared_delivery = self
-                .history
-                .get(&Entity::Person(resident))
-                .iter()
-                .rev()
-                .any(|id| {
-                    let event = &self.events[id.0 as usize - 1];
-                    matches!(event.kind, EventKind::ParcelDelivered { .. })
-                        && event.participants.contains(&listener)
-                        && event.audience.allows(listener)
-                });
+            let shared_delivery = self.shared_experiences(resident).any(|(_, peer, memory)| {
+                peer == listener && memory == MemoryKind::DeliveredClinicSupplies
+            });
             if shared_delivery {
                 "The intake is open. We brought those supplies in together."
             } else {

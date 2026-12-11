@@ -152,6 +152,10 @@ fn delegated_parcel_keeps_one_holder_and_is_delivered_once_after_reload() {
     ));
     assert_eq!(view(&world).district.unwrap().clinic_stock, 8);
     assert!(!view(&world).companion.unwrap().carrying);
+    let memories = view(&world).memories;
+    assert_eq!(memories.len(), 1);
+    assert_eq!(memories[0].kind, MemoryKind::DeliveredClinicSupplies);
+    assert_eq!(memories[0].peer, PersonId(7));
     assert!(order(&mut world, 1, DeliverTogether, intake, intake).is_err());
     assert_eq!(world.replay().unwrap(), world);
 }

@@ -121,6 +121,8 @@ A workshop shift also qualifies Mira to volunteer at the **Lending Office** near
 
 Use **Wait a day** to see Oren on the quarter path on day 1 and Ivo on day 2. They spend those days off duty. The same weekly schedule drives the workshop's production roster and the developer inspector's activity view.
 
+Press F near a resident on their courtyard walk to talk. If you ask Ivo to help run lending, speak to him on his next rest day to hear him recall the appointment. The journal's **Shared memories** section also shows recent workshop crews, shared clinic deliveries, and lending appointments involving the character you control. When you need a new lending deputy, the terminal suggests your most recent eligible former deputy first.
+
 The **Market Cistern** displays how much of its three-unit daily demand was met, the stored water and local welfare. Standby meets two units a day. Full repair can meet all three and improve welfare. Let a day pass, or use **Wait a day**, to see service on the market display.
 
 Past the pump house, enter the **Freight Basin** through the opening in the east wall. Use Space to jump the marked gantry gaps, or press E at releases A and B to lower a continuous walkway. Release A is on the quay near the pump house. Release B is on the near bank of the basin. Press E at the east freight lock to open access and leave the deck down for the return. A fall returns you to the near bank. Once freight is open, the market gains one extra welfare point on days it receives water. The quay crew can open access from day 9 if the player leaves it sealed. The basin is available in fresh campaigns.

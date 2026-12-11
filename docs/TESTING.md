@@ -203,3 +203,13 @@ bash tools/test-godot.sh lending_smoke
 ```
 
 Set `REVOLUTION_LENDING_SMOKE_SAVE` to retain the resulting SQLite campaign for replay. Set `REVOLUTION_LENDING_LEGACY_SAVE` to an inventory campaign without a charter to check that loading it removes the desks and preserves the cabinet. For a rendered check, set `REVOLUTION_QUARTER_CAPTURE_PREFIX` and run `godot --path frontends/godot --fixed-fps 60 --script lending_smoke.gd`.
+
+## Shared memories
+
+The quarter test verifies that participants can recall an appointment, a visitor's journal omits that shared memory, and the scheduled resident can only be reached on the courtyard route. Dialogue leaves campaign state intact. The memory survives expiry and determines which eligible deputy the terminal suggests during a later term. The lending smoke verifies the journal and walks up to Ivo to talk after loading the active term from SQLite. The companion test covers Rust-owned dialogue about a shared delivery.
+
+```sh
+cargo test --locked -p sim-core --test quarter --test companion
+cargo build --locked -p godot-extension
+bash tools/test-godot.sh lending_smoke companion_smoke
+```

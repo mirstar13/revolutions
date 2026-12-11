@@ -39,6 +39,7 @@ func _ready() -> void:
     yard.district_model = response.value.get("district", {})
     add_child(yard)
     yard.action_requested.connect(_yard_action)
+    yard.courtyard_conversation.connect(_courtyard_dialogue)
     _build_terminal()
     _build_district_indicators()
     _receive(JSON.stringify(response))
@@ -201,6 +202,17 @@ func _receive(encoded: String) -> bool:
         if routines.has("Accompanying"):
             lines.append("Accompanying %d" % routines.Accompanying)
         lines.append("")
+    if state.has("memories"):
+        lines.append("SHARED MEMORIES")
+        for memory in state.memories:
+            var detail: String = {
+                "WorkshopCrew": "Worked on the same workshop crew",
+                "DeliveredClinicSupplies": "Delivered clinic supplies together",
+                "AppointedDeputy": "Asked them to help run lending",
+                "AskedToDeputize": "They asked you to help run lending",
+            }.get(memory.kind, "")
+            lines.append("Day %d · %s\n%s" % [memory.day, memory.name, detail])
+        lines.append("")
     lines.append("CHARACTERS / public affiliations")
     for person in state.people:
         lines.append("%d  %s  memberships: %s" % [person.id, person.name, str(person.memberships)])
@@ -261,13 +273,19 @@ func _load() -> void:
         district_elapsed = 0.0
         status.text = "Campaign loaded · entrance checkpoint"
 
+func _show_dialogue(encoded: String) -> void:
+    var answer: Dictionary = JSON.parse_string(encoded)
+    yard.flash_notice("%s: %s" % [answer.value.speaker, answer.value.text] if answer.ok else str(answer.error), true)
+
+func _courtyard_dialogue(resident: int, at: Vector3, peer: Vector3) -> void:
+    _show_dialogue(bridge.courtyard_dialogue(resident, roundi(at.x * 100), roundi(at.z * 100), roundi(peer.x * 100), roundi(peer.z * 100)))
+
 func _yard_action(action: String, at: Vector3) -> void:
     var x_cm := roundi(at.x * 100)
     var z_cm := roundi(at.z * 100)
     if action == "TalkToCompanion":
         var peer: Vector3 = yard.companion.position
-        var answer: Dictionary = JSON.parse_string(bridge.companion_dialogue(x_cm, z_cm, roundi(peer.x * 100), roundi(peer.z * 100)))
-        yard.flash_notice("%s: %s" % [answer.value.speaker, answer.value.text] if answer.ok else str(answer.error))
+        _show_dialogue(bridge.companion_dialogue(x_cm, z_cm, roundi(peer.x * 100), roundi(peer.z * 100)))
         return
     if action == "ReadQuarterNotice":
         yard.flash_notice(yard.block.quarter.notice())

@@ -434,11 +434,15 @@ impl World {
                 if term.deputy.is_some() {
                     Some(LendingAction::RevokeDelegate)
                 } else {
-                    self.lending_residents()
-                        .filter(|id| {
-                            *id != term.holder && self.lending_qualification(*id).is_some()
-                        })
-                        .min()
+                    let eligible =
+                        |id| id != term.holder && self.lending_qualification(id).is_some();
+                    let former_deputy =
+                        self.shared_experiences(term.holder)
+                            .find_map(|(_, id, kind)| {
+                                (kind == MemoryKind::AppointedDeputy && eligible(id)).then_some(id)
+                            });
+                    former_deputy
+                        .or_else(|| self.lending_residents().filter(|id| eligible(*id)).min())
                         .map(|to| LendingAction::Delegate { to })
                 }
             });

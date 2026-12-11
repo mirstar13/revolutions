@@ -114,3 +114,7 @@ Oren and Ivo have authored rest days. Their workshop participation, inspector ac
 ### Quarter lending office
 
 The Civic Circle charter gives a qualified resident a four-day appointment with authority over visitor access to the shared lending cabinet. An officeholder can delegate that authority to one qualified resident. The office and delegation terminals reuse the assembly's physical interaction. Term expiry resets cabinet access, and an eligible NPC can fill the vacancy on a later day. [Lending checks](TESTING.md#quarter-lending-office)
+
+### Shared memories and courtyard conversations
+
+Residents recall shared clinic deliveries, workshop crews and lending appointments from recorded events. Courtyard conversations reuse the district's pedestrian routes and the companion's local dialogue controls. The journal shows the controlled character's recent shared memories, and the lending terminal can suggest an eligible former deputy. [Relationship checks](TESTING.md#shared-memories)

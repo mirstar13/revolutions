@@ -11,6 +11,7 @@ const PulseCycle = preload("res://pulse_cycle.gd")
 const LocalInventory = preload("res://local_inventory.gd")
 
 signal action_requested(action: String, at: Vector3)
+signal courtyard_conversation(resident: int, at: Vector3, peer: Vector3)
 
 var pawn: Pawn
 var model: Dictionary
@@ -50,6 +51,7 @@ var paused := false
 var pending_action := ""
 var notice_text := ""
 var notice_time := 0.0
+var notice_is_dialogue := false
 
 func _position(key: String) -> Vector3:
     var point: Dictionary = model.layout[key]
@@ -285,11 +287,11 @@ func _build_hud() -> void:
     note.text = "WASD Move  ·  Mouse Look  ·  V View  ·  E Use  ·  Click Pulse  ·  Tab Journal"
     canvas.add_child(note)
 
-func _position_prompt(terminal_focused: bool) -> void:
-    prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM if terminal_focused else Control.PRESET_CENTER, false)
+func _position_prompt(at_bottom: bool, bottom_offset := -54.0) -> void:
+    prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM if at_bottom else Control.PRESET_CENTER, false)
     prompt.offset_left = -320
     prompt.offset_right = 320
-    prompt.offset_top = -54 if terminal_focused else 34
+    prompt.offset_top = bottom_offset if at_bottom else 34.0
     prompt.offset_bottom = prompt.offset_top
 
 func update_model(snapshot: Dictionary) -> void:
@@ -487,9 +489,10 @@ func _interaction() -> String:
             return action
     return ""
 
-func flash_notice(message: String) -> void:
+func flash_notice(message: String, dialogue := false) -> void:
     notice_text = message
-    notice_time = 3.0
+    notice_time = 5.0 if dialogue else 3.0
+    notice_is_dialogue = dialogue
 
 func _physics_process(delta: float) -> void:
     if paused:
@@ -552,6 +555,7 @@ func _physics_process(delta: float) -> void:
     if can_cancel:
         hint = hint + "  ·  G  Cancel shift" if not hint.is_empty() else "G  Cancel shift"
     var near_partner: bool = model.own_health > 0 and _near_companion()
+    var neighbor = block.courtyard_contact(self) if model.own_health > 0 and block != null and not console_focused else null
     var party_controls: bool = near_partner and companion.mode() != "AtPost"
     var can_handoff: bool = party_controls and (companion.model.carrying or district_model.carrying > 0)
     if party_controls:
@@ -560,7 +564,7 @@ func _physics_process(delta: float) -> void:
         if not companion.model.carrying:
             inputs += "  ·  R  Part ways"
         hint = inputs if hint.is_empty() else hint + "\n" + inputs
-    if near_partner:
+    if near_partner and neighbor == null:
         hint += "  ·  F  Talk to Neri"
     var at_plaza: bool = model.own_health > 0 and block != null and block.plaza != null
     if at_plaza:
@@ -569,8 +573,16 @@ func _physics_process(delta: float) -> void:
             hint = civic_prompt
     if model.own_health > 0 and block != null and block.quay != null and hint.is_empty():
         hint = block.quay.hint(self)
+    if neighbor != null:
+        if not hint.is_empty():
+            hint += "\n"
+        hint += "F  Talk to " + neighbor.resident_name
     notice_time = maxf(0.0, notice_time - delta)
     prompt.text = notice_text if notice_time > 0.0 else hint
+    if not console_focused:
+        var show_dialogue := notice_time > 0.0 and notice_is_dialogue
+        if show_dialogue != (prompt.anchor_top == 1.0):
+            _position_prompt(show_dialogue, -94.0)
     var terminal := _terminal_for(action)
     if console_focused and (action != focused_action or terminal == null):
         close_console()
@@ -594,8 +606,11 @@ func _physics_process(delta: float) -> void:
         _position_prompt(true)
         prompt.text = terminal.hint()
         _update_terminals()
-    elif pending_action == "talk" and near_partner:
-        action_requested.emit("TalkToCompanion", pawn.global_position)
+    elif pending_action == "talk":
+        if neighbor != null:
+            courtyard_conversation.emit(int(neighbor.get_meta("person_id")), pawn.global_position, neighbor.global_position)
+        elif near_partner:
+            action_requested.emit("TalkToCompanion", pawn.global_position)
     elif pending_action == "interact" and action != "":
         action_requested.emit(action, pawn.global_position)
     elif pending_action == "cancel_work" and can_cancel:

@@ -327,6 +327,17 @@ fn quarter_rest_days_move_residents_between_home_and_work() {
             .unwrap();
         assert!(!produced.participants.contains(&at_home));
         assert!(produced.participants.contains(&at_work));
+        let memories = world
+            .snapshot(ViewContext::Actor(at_work))
+            .unwrap()
+            .memories;
+        assert_eq!(memories.len(), 6);
+        assert!(memories.iter().all(|memory| {
+            memory.day == day
+                && memory.kind == MemoryKind::WorkshopCrew
+                && memory.peer != at_work
+                && produced.participants.contains(&memory.peer)
+        }));
         let observed = world.snapshot(context).unwrap().neighborhood.unwrap();
         let residents: Vec<_> = observed
             .street
@@ -457,16 +468,18 @@ fn scoped_lending_delegate_can_open_loans_until_the_term_expires() {
         },
         at: YardPoint { x: -2680, z: 5100 },
     };
-    let visitor_view = world
-        .snapshot(ViewContext::Actor(visitor))
-        .unwrap()
-        .inventory
-        .unwrap();
-    assert!(visitor_view.containers[0].accessible);
-    assert!(!visitor_view.containers[1].accessible);
+    let visitor_view = world.snapshot(ViewContext::Actor(visitor)).unwrap();
+    assert!(visitor_view.memories.is_empty());
+    let visitor_inventory = visitor_view.inventory.unwrap();
+    assert!(visitor_inventory.containers[0].accessible);
+    assert!(!visitor_inventory.containers[1].accessible);
     command(&mut world, visitor, transfer(InventoryAction::Take)).unwrap();
 
     let mut restored = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    let mira_view = restored.snapshot(ViewContext::Actor(mira)).unwrap();
+    assert_eq!(mira_view.memories.len(), 1);
+    assert_eq!(mira_view.memories[0].peer, ivo);
+    assert_eq!(mira_view.memories[0].kind, MemoryKind::AppointedDeputy);
     assert!(
         restored
             .snapshot(ViewContext::Actor(ivo))
@@ -475,7 +488,31 @@ fn scoped_lending_delegate_can_open_loans_until_the_term_expires() {
             .unwrap()
             .public_lending
     );
-    restored.advance(charter.term_days).unwrap();
+    let courtyard = YardPoint { x: -3230, z: 4520 };
+    assert!(
+        restored
+            .courtyard_dialogue(mira, ivo, courtyard, courtyard)
+            .is_err()
+    );
+    restored.advance(1).unwrap();
+    let before_talk = restored.clone();
+    let line = restored
+        .courtyard_dialogue(mira, ivo, courtyard, courtyard)
+        .unwrap();
+    assert_eq!(line.speaker, "Ivo Renn");
+    assert!(line.text.contains("asked me to help"));
+    let away = YardPoint {
+        x: courtyard.x,
+        z: courtyard.z + 300,
+    };
+    assert!(
+        restored
+            .courtyard_dialogue(mira, ivo, away, courtyard)
+            .is_err()
+    );
+    assert!(restored.courtyard_dialogue(mira, ivo, away, away).is_err());
+    assert_eq!(restored, before_talk);
+    restored.advance(charter.term_days - 1).unwrap();
     let closed = restored.snapshot(ViewContext::Actor(visitor)).unwrap();
     let office = closed.lending_office.unwrap();
     assert!(office.holder_name.is_none() && office.deputy_name.is_none() && !office.public_lending);
@@ -484,6 +521,23 @@ fn scoped_lending_delegate_can_open_loans_until_the_term_expires() {
     assert!(office_command(&mut restored, ivo, LendingAction::SetPublic { open: true }).is_err());
     command(&mut restored, visitor, transfer(InventoryAction::Store)).unwrap();
     assert!(command(&mut restored, visitor, transfer(InventoryAction::Take)).is_err());
+    assert!(
+        restored
+            .courtyard_dialogue(mira, ivo, courtyard, courtyard)
+            .unwrap()
+            .text
+            .contains("asked me to help")
+    );
+    office_command(&mut restored, mira, LendingAction::Volunteer).unwrap();
+    assert_eq!(
+        restored
+            .snapshot(ViewContext::Actor(mira))
+            .unwrap()
+            .lending_office
+            .unwrap()
+            .deputy_action,
+        Some(LendingAction::Delegate { to: ivo })
+    );
     assert_eq!(restored.people()[&mira].employment, None);
     assert_eq!(restored.people()[&ivo].employment, Some(InstitutionId(2)));
     assert_eq!(restored.replay().unwrap(), restored);

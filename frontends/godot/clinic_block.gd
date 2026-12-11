@@ -90,6 +90,20 @@ func set_street_paused(value: bool) -> void:
     for node in street_residents.values():
         node.paused = value
 
+func courtyard_contact(yard: Node3D) -> StreetResident:
+    if quarter == null or not quarter.contains(yard.pawn.position):
+        return null
+    var closest: StreetResident
+    var best := INF
+    for candidate in street_residents.values():
+        if candidate.talk_radius <= 0.0 or not yard._near(candidate.global_position, candidate.talk_radius):
+            continue
+        var distance: float = yard.pawn.global_position.distance_squared_to(candidate.global_position)
+        if distance < best and yard._visible_target(candidate.global_position):
+            closest = candidate
+            best = distance
+    return closest
+
 func update_workshop(yard: Node3D, view: Dictionary) -> void:
     if workshop != null and (view.is_empty() or workshop.model.layout != view.layout):
         remove_child(workshop)

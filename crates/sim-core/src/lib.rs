@@ -9,6 +9,7 @@ mod model;
 mod neighborhood;
 mod quarter;
 mod query;
+mod relationships;
 mod society;
 mod transaction;
 mod validation;
@@ -37,6 +38,7 @@ pub use quarter::{
     QuarterContent, QuarterLayout, QuarterProject, QuarterResolution, QuarterView, Residence,
 };
 pub use query::*;
+pub use relationships::{MemoryKind, SharedMemory};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 pub use society::{

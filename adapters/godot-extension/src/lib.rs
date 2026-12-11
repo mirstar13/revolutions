@@ -2,8 +2,8 @@
 use godot::prelude::*;
 use sim_core::{
     CivicContent, Command, CompanionLayout, DistrictLayout, Envelope, InventoryLayout,
-    LendingCharter, NeighborhoodContent, OfficeId, OrgId, QuarterContent, Scenario, SocialProfiles,
-    ViewContext, WaterfrontContent, WorkshopLayout, World, YardLayout, YardPoint,
+    LendingCharter, NeighborhoodContent, OfficeId, OrgId, PersonId, QuarterContent, Scenario,
+    SocialProfiles, ViewContext, WaterfrontContent, WorkshopLayout, World, YardLayout, YardPoint,
 };
 
 struct RevolutionExtension;
@@ -209,6 +209,30 @@ impl SimBridge {
             let world = self.world.as_ref().ok_or("simulation not initialized")?;
             let line = world.companion_dialogue(
                 world.player_controller().character,
+                YardPoint { x: x_cm, z: z_cm },
+                YardPoint {
+                    x: peer_x_cm,
+                    z: peer_z_cm,
+                },
+            )?;
+            serde_json::to_value(line).map_err(|error| error.to_string())
+        })())
+    }
+
+    #[func]
+    fn courtyard_dialogue(
+        &self,
+        resident: i64,
+        x_cm: i32,
+        z_cm: i32,
+        peer_x_cm: i32,
+        peer_z_cm: i32,
+    ) -> GString {
+        response((|| {
+            let world = self.world.as_ref().ok_or("simulation not initialized")?;
+            let line = world.courtyard_dialogue(
+                world.player_controller().character,
+                PersonId(u32::try_from(resident).map_err(|_| "invalid resident ID")?),
                 YardPoint { x: x_cm, z: z_cm },
                 YardPoint {
                     x: peer_x_cm,

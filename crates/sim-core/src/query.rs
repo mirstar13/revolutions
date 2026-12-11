@@ -85,6 +85,8 @@ pub struct SnapshotView {
     pub inventory: Option<InventoryView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lending_office: Option<LendingView>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub memories: Vec<SharedMemory>,
 }
 impl World {
     fn authorize(&self, ctx: ViewContext) -> Result<Option<PersonId>> {
@@ -172,6 +174,7 @@ impl World {
             quarter: self.quarter_view(actor)?,
             inventory: self.inventory_view(actor),
             lending_office: self.lending_view(actor),
+            memories: actor.map_or_else(Vec::new, |id| self.shared_memories(id)),
             own_balance: actor.map(|a| self.people[&a].balance),
             opportunity: self.opportunity.as_ref().map(|o| {
                 match o {
