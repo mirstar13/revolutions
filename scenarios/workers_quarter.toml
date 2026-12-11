@@ -1,0 +1,31 @@
+[layout]
+version = 1
+location = 6
+closes_day = 6
+quorum = 2
+cost = 2
+tie_breaker = "MeetingShelves"
+lamps_station = { x = -2300, z = 5230 }
+shelves_station = { x = -3060, z = 5230 }
+
+[[layout.homes]]
+resident = 1
+at = { x = -2210, z = 4190 }
+
+[[layout.homes]]
+resident = 2
+at = { x = -2720, z = 4190 }
+
+[[layout.homes]]
+resident = 4
+at = { x = -3230, z = 4190 }
+
+[location]
+id = 6
+name = "Industrial Workers' Quarter"
+parent = 4
+controller = 1
+successor = 2
+support = [1500, 3300, 4000, 1200]
+welfare = 48
+condition = 64

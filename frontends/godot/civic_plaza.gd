@@ -24,13 +24,20 @@ var support_strip: MeshInstance3D
 var organizations: Array
 var east_gate := StaticBody3D.new()
 var quay_sign: Label3D
+var west_gate := StaticBody3D.new()
+var quarter_sign: Label3D
 
 func build(yard: Node3D, snapshot: Dictionary, orgs: Array, member_ids: Array) -> void:
     organizations = orgs
     terminal = _point(snapshot.layout.terminal)
 
     yard._box(self, Vector3(0, -0.25, 45.9), Vector3(35, 0.5, 24.0), "#656d65", true)
-    yard._box(self, Vector3(-17.2, 1.65, 45.9), Vector3(0.45, 3.3, 24), "#59645e", true)
+    yard._box(self, Vector3(-17.2, 1.65, 38.85), Vector3(0.45, 3.3, 9.9), "#59645e", true)
+    yard._box(self, Vector3(-17.2, 1.65, 54.05), Vector3(0.45, 3.3, 7.7), "#59645e", true)
+    add_child(west_gate)
+    yard._box(west_gate, Vector3(-17.2, 1.65, 47.0), Vector3(0.45, 3.3, 6.4), "#59645e", true)
+    quarter_sign = _sign("←  WORKERS' QUARTER", Vector3(-16.4, 2.85, 47.0), 28)
+    quarter_sign.hide()
     yard._box(self, Vector3(17.2, 1.65, 38.45), Vector3(0.45, 3.3, 9.1), "#59645e", true)
     yard._box(self, Vector3(17.2, 1.65, 56.0), Vector3(0.45, 3.3, 3.8), "#59645e", true)
     add_child(east_gate)
@@ -123,8 +130,14 @@ func hint(yard: Node3D) -> String:
     return ""
 
 func set_quay_access(open: bool) -> void:
-    east_gate.visible = not open
-    quay_sign.visible = open
-    for node in east_gate.get_children():
+    _set_passage(east_gate, quay_sign, open)
+
+func set_quarter_access(open: bool) -> void:
+    _set_passage(west_gate, quarter_sign, open)
+
+func _set_passage(gate: StaticBody3D, sign: Label3D, open: bool) -> void:
+    gate.visible = not open
+    sign.visible = open
+    for node in gate.get_children():
         if node is CollisionShape3D:
             node.set_deferred("disabled", open)

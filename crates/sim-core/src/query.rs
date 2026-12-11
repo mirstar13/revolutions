@@ -79,6 +79,8 @@ pub struct SnapshotView {
     pub civic: Option<CivicView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waterfront: Option<WaterfrontView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quarter: Option<QuarterView>,
 }
 impl World {
     fn authorize(&self, ctx: ViewContext) -> Result<Option<PersonId>> {
@@ -163,6 +165,7 @@ impl World {
             companion: self.companion_view(actor),
             civic: self.civic_view(actor),
             waterfront: self.waterfront_view(actor),
+            quarter: self.quarter_view(actor)?,
             own_balance: actor.map(|a| self.people[&a].balance),
             opportunity: self.opportunity.as_ref().map(|o| {
                 match o {

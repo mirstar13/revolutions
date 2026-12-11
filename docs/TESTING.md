@@ -156,3 +156,15 @@ cargo test --locked -p sim-core --test society
 The CLI report test exports a real campaign and checks the embedded developer snapshot, literal display of campaign text and full precision for stock values above the browser's safe integer range. The report refuses an existing output path, and replay verifies the source save after export. An exported report runs locally with embedded data, styles and scripts.
 
 A rendered Chromium check of a 14-day, 100-resident save exercised the five views, text filtering, pagination and event details at desktop and mobile widths. The character view reads the same scheduled activity as the district's staffing rules.
+
+## Industrial Workers' Quarter
+
+The quarter Rust tests cover qualification through worked shifts, remote and duplicate vote rejection, one ballot per resident, private vote and home views, quorum and a reserve shortfall. They compare the observer tie-break with a player casting the deciding vote, reject a tampered tally and replay the recorded result. The Godot smoke walks from Civic Plaza into Mira's home, completes the normal paid shift, votes, checks the installed lamps and round-trips both the open ballot and completed project through SQLite.
+
+```sh
+cargo test --locked -p sim-core --test quarter
+cargo build --locked -p godot-extension
+bash tools/test-godot.sh quarter_smoke
+```
+
+Set `REVOLUTION_QUARTER_SMOKE_SAVE` to an absolute output path to retain the completed campaign for `cargo run --locked -p sim-cli -- replay --save <path>`. Set `REVOLUTION_QUARTER_LEGACY_SAVE` to a pre-quarter district save to check that loading it closes the west passage. To capture the rendered route, set `REVOLUTION_QUARTER_CAPTURE_PREFIX` and run the quarter smoke with `godot --path frontends/godot --fixed-fps 60 --script quarter_smoke.gd`. Test both camera modes and complete the vote before day 6 during an interactive playtest.

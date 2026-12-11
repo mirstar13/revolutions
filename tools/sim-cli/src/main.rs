@@ -103,6 +103,9 @@ struct NewWorld {
     /// Add private character profiles and public faction platforms.
     #[arg(long)]
     social_profiles: Option<PathBuf>,
+    /// Add the Workers’ Quarter and its assembly vote.
+    #[arg(long, requires_all = ["civic_plaza", "workshop_layout"])]
+    quarter: Option<PathBuf>,
 }
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -161,6 +164,11 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
         let content = std::fs::read_to_string(path)
             .map_err(|error| format!("read social profiles: {error}"))?;
         scenario = scenario.with_social_profiles(SocialProfiles::parse(&content)?)?;
+    }
+    if let Some(path) = &options.quarter {
+        let content = std::fs::read_to_string(path)
+            .map_err(|error| format!("read workers' quarter: {error}"))?;
+        scenario = scenario.with_quarter(sim_core::QuarterContent::parse(&content)?)?;
     }
     let mut world = World::new(scenario, options.seed)?;
     world.advance(options.days)?;

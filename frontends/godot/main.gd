@@ -126,6 +126,7 @@ func _receive(encoded: String) -> bool:
         yard.block.update_workshop(yard, state.get("workshop", {}))
         yard.block.update_civic(yard, state.get("civic", {}), state.organizations, actor.memberships)
         yard.block.update_waterfront(yard, state.get("waterfront", {}))
+        yard.block.update_quarter(yard, state.get("quarter", {}))
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
     var lines := PackedStringArray()
@@ -153,6 +154,11 @@ func _receive(encoded: String) -> bool:
         lines.append("CANAL CIVIC PLAZA")
         lines.append("Walk around Canal Clinic to find the registry desks and Civic Hall.")
         lines.append("Steward %s · Reserve %d supply units" % [state.civic.steward_name, state.civic.treasury_stock])
+    if state.has("quarter"):
+        lines.append("")
+        lines.append("WORKERS' QUARTER")
+        lines.append("Enter from the west side of Civic Plaza. A workshop contribution qualifies residents to vote.")
+        lines.append(yard.block.quarter.status())
         lines.append("")
     if state.has("companion"):
         var partner: Dictionary = state.companion
@@ -254,6 +260,13 @@ func _yard_action(action: String, at: Vector3) -> void:
         var peer: Vector3 = yard.companion.position
         var answer: Dictionary = JSON.parse_string(bridge.companion_dialogue(x_cm, z_cm, roundi(peer.x * 100), roundi(peer.z * 100)))
         yard.flash_notice("%s: %s" % [answer.value.speaker, answer.value.text] if answer.ok else str(answer.error))
+        return
+    if action == "ReadQuarterNotice":
+        yard.flash_notice(yard.block.quarter.notice())
+        return
+    if action in ["WorkshopLamps", "MeetingShelves"]:
+        if _receive(bridge.quarter_ballot(action, x_cm, z_cm)):
+            yard.flash_notice("Your quarter ballot was recorded")
         return
     if action in ["TakeSpare", "ReturnSpare", "InstallSpare", "SetSignalA", "SetSignalB", "StartStandby", "SetFreightReleaseA", "SetFreightReleaseB", "OpenFreight"]:
         if _receive(bridge.quay_action(action, x_cm, z_cm)):

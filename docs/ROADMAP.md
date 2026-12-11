@@ -83,7 +83,7 @@ The project owner accepted the M2.6 Service Yard playtest at `805a908`. The larg
 
 ## Third review follow-up
 
-The Industrial Workers’ Quarter is the next reference environment. Its first playable loop should connect a resident's home, a workshop shift and a community decision. Test it with both an autonomous resident and a player-controlled resident. Keep the Service Yard, civic and quay routes playable as the shared systems develop.
+The Industrial Workers’ Quarter is the second reference environment. Its first route connects a resident's home, an existing workshop shift and a project vote. Players enter from the west side of Civic Plaza. The assembly reuses the workbench and work light, and the homes share a new modular doorframe.
 
 1. Grow the environment kit through repeated uses in working scenes. The workbench and supply crate are its first furniture props. Extend it with modular architecture, electronics, street and residential props, reusable human rigs, and environmental profiles. Verify camera clearance, readability and frame times in rendered playtests. [Asset conventions](ART_DIRECTION.md#scripted-prop-models)
 2. Introduce item instances with exclusive custody, inventory and containers. Use real pickups and transfers to verify them. Extract interaction, carry, terminal application, encounter and audio components when a second working use can exercise each shared contract.
@@ -98,3 +98,7 @@ Fresh Velin districts give six residents authored beliefs, civic engagement and 
 ### Developer inspector
 
 The CLI can export a read-only offline HTML inspector from a SQLite campaign. It uses the core's developer snapshot and ordered event stream to show locations, characters, factions, institutions and searchable event history. Legends biographies, live simulation controls and performance views are future increments. [Export command](../README.md)
+
+### Workers’ Quarter assembly
+
+Registered residents qualify through recorded workshop work. The player votes in person and eligible NPCs vote at closing. Quorum, tie-break and project cost come from the quarter fixture. The assembly vote can fund workshop lamps or meeting shelves from Civic Hall's reserve. The result changes the hall and survives replay. The next quarter increments cover shared item custody, ongoing residence schedules and broader governance. [Playtest](TESTING.md#industrial-workers-quarter)

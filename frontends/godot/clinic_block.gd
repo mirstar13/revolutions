@@ -5,9 +5,11 @@ const StreetResident = preload("res://street_resident.gd")
 const WorkshopStations = preload("res://workshop_stations.gd")
 const CivicPlaza = preload("res://civic_plaza.gd")
 const EastQuay = preload("res://east_quay.gd")
+const WorkersQuarter = preload("res://workers_quarter.gd")
 const CrateModel := preload("res://assets/industrial/models/supply_crate.glb")
 var quay: EastQuay
 var plaza: CivicPlaza
+var quarter: WorkersQuarter
 var back_wall := StaticBody3D.new()
 var workshop: WorkshopStations
 var street_residents: Dictionary = {}
@@ -136,6 +138,22 @@ func update_waterfront(yard: Node3D, view: Dictionary) -> void:
     else:
         quay.update_model(view)
 
+func update_quarter(yard: Node3D, view: Dictionary) -> void:
+    if quarter != null and (view.is_empty() or not quarter.same_plan(view)):
+        remove_child(quarter)
+        quarter.queue_free()
+        quarter = null
+    if plaza != null:
+        plaza.set_quarter_access(not view.is_empty())
+    if view.is_empty():
+        return
+    if quarter == null:
+        quarter = WorkersQuarter.new()
+        add_child(quarter)
+        quarter.build(yard, view)
+    else:
+        quarter.update_model(view)
+
 func contact(yard: Node3D) -> String:
     if yard._near(intake, model.use_cm * 0.01) and yard._visible_target(intake):
         if yard.companion_at_intake():
@@ -146,6 +164,10 @@ func contact(yard: Node3D) -> String:
             return "AskClinic"
     if model.briefed and model.parcel_available and yard._near(loading_bay, model.use_cm * 0.01) and yard._visible_target(loading_bay):
         return "TakeParcel"
+    if quarter != null:
+        var action := quarter.contact(yard)
+        if not action.is_empty():
+            return action
     if quay != null:
         var action := quay.contact(yard)
         if not action.is_empty():

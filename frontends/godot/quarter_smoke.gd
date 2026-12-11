@@ -1,0 +1,89 @@
+extends "res://civic_smoke.gd"
+
+func _to_quarter(pawn: CharacterBody3D, x: float) -> void:
+    await move_axis(pawn, 0, 5.25)
+    await move_axis(pawn, 2, 47.85)
+    await move_axis(pawn, 0, x)
+
+func _capture(suffix: String) -> void:
+    var prefix := OS.get_environment("REVOLUTION_QUARTER_CAPTURE_PREFIX")
+    if prefix.is_empty() or DisplayServer.get_name() == "headless":
+        return
+    await RenderingServer.frame_post_draw
+    var result := root.get_texture().get_image().save_png("%s-%s.png" % [prefix, suffix])
+    check(result == OK, "Saved a rendered quarter checkpoint")
+
+func _run() -> void:
+    var scene = (load("res://main.tscn") as PackedScene).instantiate()
+    root.add_child(scene)
+    await frames(8)
+    if scene.yard == null or scene.yard.block.quarter == null:
+        quit(1)
+        return
+    var pawn: CharacterBody3D = scene.yard.pawn
+    var quarter = scene.yard.block.quarter
+    var prior_reserve: int = scene.state.civic.treasury_stock
+    var path := OS.get_environment("REVOLUTION_QUARTER_SMOKE_SAVE")
+    var remove_save := path.is_empty()
+    if remove_save:
+        path = ProjectSettings.globalize_path("user://quarter-smoke-%d.db" % OS.get_process_id())
+
+    await move_axis(pawn, 2, 10.1)
+    await _to_quarter(pawn, -22.10)
+    await key(KEY_V)
+    check(pawn.third_person, "Quarter remains traversable in third person")
+    await move_axis(pawn, 2, 42.05)
+    await key(KEY_E)
+    check(scene.yard.notice_text.contains("Complete a paid workshop shift"), "Read Mira's notice from inside her home")
+    check(quarter.contains(pawn.position) and quarter.home_signs[0].text == "YOUR HOME", "Residence address follows the active actor")
+    await _capture("home")
+
+    await move_axis(pawn, 2, 47.85)
+    await move_axis(pawn, 0, 5.25)
+    await move_axis(pawn, 2, 10.1)
+    await move_axis(pawn, 0, 6.6)
+    await key(KEY_E)
+    await move_axis(pawn, 0, 8.9)
+    await move_axis(pawn, 2, 17.45)
+    await key(KEY_E)
+    await move_axis(pawn, 2, 10.1)
+    await move_axis(pawn, 0, 6.6)
+    await key(KEY_E)
+    check(scene.state.workshop.status == "ClosedToday" and scene.state.quarter.can_vote, "Existing workshop shift grants a quarter vote")
+
+    await _to_quarter(pawn, -23.0)
+    await key(KEY_V)
+    await move_axis(pawn, 2, 51.05)
+    check(scene.yard._interaction() == "WorkshopLamps", "Assembly station offers the nearby project choice")
+    await key(KEY_E)
+    check(scene.state.quarter.own_vote == "WorkshopLamps" and not scene.state.quarter.can_vote, "Assembly ballot is exclusive")
+    var saved: Dictionary = JSON.parse_string(scene.bridge.save_campaign(path))
+    check(saved.ok and scene._receive(scene.bridge.load_campaign(path)), "Open ballot survives SQLite reload")
+    check(scene.state.quarter.own_vote == "WorkshopLamps", "The reloaded campaign keeps Mira's vote")
+    scene._receive(scene.bridge.advance_days(int(scene.state.quarter.closes_day - scene.state.tick)))
+    check(scene.state.quarter.resolution == {"Built": "WorkshopLamps"} and quarter.lamps.visible and not quarter.shelves.visible, "The funded project changes the assembly fixtures")
+    check(scene.state.quarter.lamps_votes == 2 and scene.state.quarter.shelves_votes == 1, "Two eligible NPC residents also vote")
+    check(scene.state.civic.treasury_stock == prior_reserve - 2, "Assembly materials come from the civic reserve")
+    pawn.rotation.y = PI
+    await _capture("funded")
+    saved = JSON.parse_string(scene.bridge.save_campaign(path))
+    check(saved.ok and scene._receive(scene.bridge.load_campaign(path)), "Funded project saves and restores")
+    check(quarter.lamps.visible, "Funded fixture stays visible after reload")
+
+    check(scene._receive(scene.bridge.initialize_district(42)), "Starting another campaign resets the assembly")
+    scene._receive(scene.bridge.advance_days(int(scene.state.quarter.closes_day)))
+    check(scene.state.quarter.resolution == {"Built": "MeetingShelves"} and quarter.shelves.visible and not quarter.lamps.visible, "The NPC tie-break installs the alternative physical project")
+
+    var legacy := OS.get_environment("REVOLUTION_QUARTER_LEGACY_SAVE")
+    if not legacy.is_empty():
+        check(scene._receive(scene.bridge.load_campaign(legacy)), "Earlier district campaign loads")
+        check(scene.yard.block.quarter == null and scene.yard.block.plaza.west_gate.visible, "Earlier campaigns keep the original west wall")
+    scene.queue_free()
+    await process_frame
+    if remove_save:
+        DirAccess.remove_absolute(path)
+    if failures > 0:
+        quit(1)
+        return
+    print("Workers' Quarter passed: homes, paid shift, local ballot, NPC votes, reserve, and SQLite")
+    quit(0)

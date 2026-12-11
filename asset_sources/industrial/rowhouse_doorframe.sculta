@@ -1,0 +1,16 @@
+# Velin municipal rowhouse doorframe. Origin centered on the finished floor.
+units("mm")
+
+left_jamb = box(154, 224, 2428, z0=0)
+  | bevel(vertical, 12)
+  | move(-941, 0, 0)
+  | mat("Oil green enamel", color=(0.27, 0.39, 0.33), metallic=0.23, roughness=0.8)
+right_jamb = box(154, 224, 2428, z0=0)
+  | bevel(vertical, 12)
+  | move(941, 0, 0)
+  | mat("Oil green enamel", color=(0.27, 0.39, 0.33), metallic=0.23, roughness=0.8)
+lintel = box(2036, 224, 186, z0=2414)
+  | bevel(vertical, 12)
+  | mat("Oil green enamel", color=(0.27, 0.39, 0.33), metallic=0.23, roughness=0.8)
+threshold = box(2036, 280, 28, z0=0)
+  | mat("Slate tread", color=(0.38, 0.41, 0.39), metallic=0.29, roughness=0.9)

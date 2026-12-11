@@ -2,8 +2,8 @@
 use godot::prelude::*;
 use sim_core::{
     CivicContent, Command, CompanionLayout, DistrictLayout, Envelope, NeighborhoodContent, OrgId,
-    Scenario, SocialProfiles, ViewContext, WaterfrontContent, WorkshopLayout, World, YardLayout,
-    YardPoint,
+    QuarterContent, Scenario, SocialProfiles, ViewContext, WaterfrontContent, WorkshopLayout,
+    World, YardLayout, YardPoint,
 };
 
 struct RevolutionExtension;
@@ -68,6 +68,9 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
             ))?)?
             .with_social_profiles(SocialProfiles::parse(include_str!(
                 "../../../scenarios/velin_social_profiles.toml"
+            ))?)?
+            .with_quarter(QuarterContent::parse(include_str!(
+                "../../../scenarios/workers_quarter.toml"
             ))?)?
     } else {
         scenario
@@ -217,6 +220,18 @@ impl SimBridge {
                 .map_err(|error| format!("invalid civic action: {error}"))?;
             self.submit(Command::Civic {
                 action,
+                at: YardPoint { x: x_cm, z: z_cm },
+            })
+        })())
+    }
+
+    #[func]
+    fn quarter_ballot(&mut self, project: GString, x_cm: i32, z_cm: i32) -> GString {
+        response((|| {
+            let project = serde_json::from_value(serde_json::Value::String(project.to_string()))
+                .map_err(|error| format!("invalid quarter project: {error}"))?;
+            self.submit(Command::QuarterBallot {
+                project,
                 at: YardPoint { x: x_cm, z: z_cm },
             })
         })())

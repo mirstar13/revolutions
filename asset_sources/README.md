@@ -8,6 +8,7 @@ Source files in this directory are the editable originals. Godot loads the expor
 | Relay work light housing | [Sculta source](industrial/relay_worklight.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/relay_worklight.glb) | 1.54 × 0.201 × 0.28 m | 108 |
 | Workbench | [Sculta source](industrial/workbench.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/workbench.glb) | 1.92 × 1 × 0.83 m | 140 |
 | Supply crate | [Sculta source](industrial/supply_crate.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/supply_crate.glb) | 0.9 × 0.58 × 0.65 m | 176 |
+| Rowhouse doorframe | [Sculta source](industrial/rowhouse_doorframe.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/rowhouse_doorframe.glb) | 2.036 × 2.6 × 0.28 m | 96 |
 
 ## Rebuild a model
 
@@ -22,6 +23,8 @@ Substitute the model's filename stem in both paths to rebuild another model. God
 Add `--render relay-cartridge.png --view iso --size 768` before the source argument for a studio preview. The source models in millimetres. GLB exports in metres and converts to Godot's Y-up orientation. The cartridge origin is centered on its overall bounds. Godot uses the same model on the rack and at the relay. The held view uses half scale to fit the camera composition.
 
 The workbench and supply crate origins sit at the center of the footprint on the bottom face. The workbench serves as the shift desk and packing station. The supply crate appears at the packing station and the clinic parcel pickup. Both share the muted green enamel palette used in Velin's industrial fixtures.
+
+The rowhouse doorframe uses the same floor-centered origin. Its clear opening is 1.728 m wide and 2.414 m high. Three quarter homes use the same frame and collision dimensions. The assembly reuses the workbench for both ballot stations and the existing light housing for the lamps project.
 
 Use the project's usual Godot import and launch commands after rebuilding a model. Commit the source and GLB together. Keep collision and interaction in the owning Godot scene and Rust layouts.
 

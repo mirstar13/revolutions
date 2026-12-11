@@ -465,6 +465,8 @@ func _physics_process(delta: float) -> void:
         basin.recover_fall(self)
         if basin.contains(pawn.position):
             status_text = "FREIGHT BASIN\nCondition %d / %d\n%s" % [model.own_health, model.max_health, basin.status()]
+    if block != null and block.quarter != null and block.quarter.contains(pawn.position):
+        status_text = "WORKERS' QUARTER\nCondition %d / %d\n%s" % [model.own_health, model.max_health, block.quarter.status()]
     if hud.text != status_text:
         hud.text = status_text
     var action := _interaction()
@@ -485,6 +487,9 @@ func _physics_process(delta: float) -> void:
         "ClaimShift": "E  Take paid shift",
         "PackBatch": "E  Pack clinic supplies",
         "CompleteShift": "E  Turn in batch and collect pay",
+        "ReadQuarterNotice": "E  Read your assembly notice",
+        "WorkshopLamps": "E  Vote for workshop lamps",
+        "MeetingShelves": "E  Vote for meeting shelves",
         "AskClinic": "E  Ask about the shortage",
         "TakeParcel": "E  Collect clinic supplies",
         "DeliverParcel": "E  Hand supplies to the clinic",

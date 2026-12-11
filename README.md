@@ -1,6 +1,6 @@
 # Revolution — Velin district
 
-An offline Rust simulation and a playable Godot district. M2 links the Velin service yard, Canal Clinic, Civic Hall and East Quay through a walkable district, clinic supply routes, and a water restoration mission. The district can resupply itself through a courier, its 100 persistent people follow daily routines, the workshop posts optional paid shifts, and Neri Vale can accompany Mira on the clinic delivery. The long-term design remains in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+An offline Rust simulation and a playable Godot district. Velin connects the Service Yard, Canal Clinic, Civic Hall, East Quay and the Industrial Workers’ Quarter. Its 100 persistent residents follow daily routines. The workshop posts paid shifts, Neri Vale can accompany Mira on a clinic delivery, and quarter residents can vote on civic improvements. [Game design](docs/GAME_DESIGN.md) · [Roadmap](docs/ROADMAP.md)
 
 M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 institutions; autonomous affiliations, staffed production/services, conserved accounts and local stock, scheduled deliveries, an actual delayed shipment with contradictory reports, one independently resolved opportunity, an abstract territorial transition, indexed history, SQLite snapshots and exact replay. The same Rust core runs from CLI and Godot without duplicated GDScript rules.
 
@@ -113,6 +113,8 @@ Walk around Canal Clinic to reach **Canal Civic Plaza**. The three public regist
 
 From Civic Plaza, take the east exit to **East Quay**. Collect the spare from the depot and install it at the **Pump House** for full service. For a temporary repair, prepare both marked standby signals, then start standby at the controls. The crew starts standby on day 6 if the pump is still offline. A spare already collected stays with its carrier, and you can upgrade standby to full service later.
 
+In a fresh campaign, take the west exit from Civic Plaza to the **Industrial Workers’ Quarter**. Press E inside **Your Home** to read the assembly notice. A completed paid workshop shift qualifies Mira to vote at either project table. Vote for lamps or shelving before day 6, then use **Wait a day** in the journal to reach the result. A funded project uses two supply units from the civic reserve and appears in the assembly hall. The vote and the finished project persist in the save.
+
 The **Market Cistern** displays how much of its three-unit daily demand was met, the stored water and local welfare. Standby meets two units a day. Full repair can meet all three and improve welfare. Let a day pass, or use **Wait a day**, to see service on the market display.
 
 Past the pump house, enter the **Freight Basin** through the opening in the east wall. Use Space to jump the marked gantry gaps, or press E at releases A and B to lower a continuous walkway. Release A is on the quay near the pump house. Release B is on the near bank of the basin. Press E at the east freight lock to open access and leave the deck down for the return. A fall returns you to the near bank. Once freight is open, the market gains one extra welfare point on days it receives water. The quay crew can open access from day 9 if the player leaves it sealed. The basin is available in fresh campaigns.
@@ -123,10 +125,10 @@ Mira’s affiliations change when you choose to join or leave a faction. The NPC
 
 Use **Save** and **Load** in the civic journal. The district slot is `user://clinic-district.db`. Loading places the character at the yard entrance and restores condition, carried stock, the encounter route, and the clinic's state and history. The exact camera pose and momentary encounter timers reset. Earlier clinic district saves keep their original roster and rules. Start a fresh campaign to open East Quay and use the newest district features. Older saves retain the map and institutions they began with. To play M1 and use the original `user://service-yard.db` slot, run `godot --path frontends/godot -- --yard-only`.
 
-To observe the courier delivery and the quay crew’s standby recovery from the CLI:
+To observe the courier delivery, quay standby recovery and the quarter's autonomous assembly vote from the CLI, run a six-day campaign.
 
 ```sh
-cargo run --locked -p sim-cli -- run --yard-layout scenarios/service_yard.toml --district-layout scenarios/clinic_district.toml --neighborhood scenarios/velin_residents.toml --workshop-layout scenarios/workshop_shift.toml --companion-layout scenarios/clinic_companion.toml --civic-plaza scenarios/civic_plaza.toml --waterfront scenarios/east_quay.toml --days 6 --save /tmp/velin-clinic.db
+cargo run --locked -p sim-cli -- run --yard-layout scenarios/service_yard.toml --district-layout scenarios/clinic_district.toml --neighborhood scenarios/velin_residents.toml --workshop-layout scenarios/workshop_shift.toml --companion-layout scenarios/clinic_companion.toml --civic-plaza scenarios/civic_plaza.toml --waterfront scenarios/east_quay.toml --social-profiles scenarios/velin_social_profiles.toml --quarter scenarios/workers_quarter.toml --days 6 --save /tmp/velin-clinic.db
 cargo run --locked -p sim-cli -- inspect --save /tmp/velin-clinic.db --actor 1
 cargo run --locked -p sim-cli -- replay --save /tmp/velin-clinic.db
 ```
@@ -142,6 +144,7 @@ godot --headless --fixed-fps 60 --path frontends/godot --script workshop_smoke.g
 godot --headless --fixed-fps 60 --path frontends/godot --script companion_smoke.gd
 godot --headless --fixed-fps 60 --path frontends/godot --script civic_smoke.gd
 godot --headless --fixed-fps 60 --path frontends/godot --script quay_smoke.gd
+godot --headless --fixed-fps 60 --path frontends/godot --script quarter_smoke.gd
 ```
 
 The prepare script registers the extension before running Godot's headless import. Startup registration avoids an abort when Godot 4.7.2 and godot-rust 0.5.6 discover the extension during the import scan. The Linux smoke tests drive movement, input, and clinic deliveries through the real scene. The project owner verified the yard, clinic supply loop, population expansion, workshop shift, companion and civic plaza on Windows. East Quay was verified through the Linux headless playthrough.
@@ -154,7 +157,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-For core-only development: `cargo test -p sim-core -p sim-store -p sim-cli`. Godot is not needed to compile/test the Rust workspace because bindings use the pinned pre-generated 4.7 API. The separate Godot smoke commands cover the engine round-trip, physical yard routes, and both player deliveries plus the courier fallback. The Foundation workflow builds both native adapters and runs the pinned Godot import, all seven smoke suites, and yard and quay SQLite replay on Linux and Windows. After building the extension, run the Linux engine checks with `bash tools/test-godot.sh yard_smoke quay_smoke`.
+For core-only development, run `cargo test -p sim-core -p sim-store -p sim-cli`. The Rust workspace uses pinned pre-generated Godot 4.7 bindings. The Foundation workflow builds both native adapters and runs the pinned import, all eight Godot smoke suites, and yard, quay and quarter SQLite replay on Linux and Windows. After building the extension, run the Linux engine checks with `bash tools/test-godot.sh yard_smoke quay_smoke quarter_smoke`.
 
 Tests cover [T01–T17](docs/TESTING.md): actual transitions, same-seed state and event equality, changed affiliations under different seeds, external command replay, pending-delivery save/load continuation, permission/lifecycle checks, rollback on rejection, conservation, controller/support/owner independence, contradictory/scoped reports, read-only views, valid history links, corrupt/versioned saves and atomic rollback on an injected SQL failure. No tests are ignored. [M0 status](docs/M0_STATUS.md) records current results and a measured smoke workload.
 
@@ -168,6 +171,6 @@ Tests cover [T01–T17](docs/TESTING.md): actual transitions, same-seed state an
 
 One tick is one day. The versioned SplitMix64 state, command/event allocators, pending shipments, world and history are persisted. Collections and tie-breaks are ordered. Canonical schema-v1 compact JSON plus SHA-256 defines the state digest, independently of SQLite file layout. Replay reconstructs the initial fixture and seed, regenerates autonomous actions and applies recorded external commands in order, then compares the entire state and event stream. Linux and Windows CI check a shared 1,000-day strategic digest. [Decisions](docs/DECISIONS.md) · [Verification](docs/TESTING.md#journal-staging)
 
-The district uses a permissive multi-membership charter with officer eligibility and delegation, public organization membership, separate supply and water inventories, person-owned accounts and fixed daily schedules. The yard and clinic block use original primitive geometry. The district now has 100 persistent people, three organizations, and five institutions. East Quay adds a second service mission and adjoining playable block. The map is still smaller than the provisional M2 area target. East Quay still needs an interactive Windows playtest. Desktop exports and cross-platform physics still need verification.
+The district uses permissive multiple faction membership, officer eligibility, delegation, separate supply and water inventories, person-owned accounts and daily schedules. Velin has 100 persistent people, three organizations, five institutions and six locations. Original low-poly props include the relay cartridge, work lights, workbench, crate and rowhouse doorframe. The map remains smaller than the provisional M2 area target. Interactive Windows playtesting, desktop exports and cross-platform physics still need verification.
 
 The original specifications and [CODEX_MASTER_PROMPT.md](CODEX_MASTER_PROMPT.md) remain the design/assignment references. Changes to implementation details do not erase long-term design commitments.

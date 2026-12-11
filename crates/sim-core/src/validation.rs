@@ -38,7 +38,8 @@ impl Scenario {
             3
         };
         if !(12..=max_people).contains(&self.people.len())
-            || !(2..=max_sites).contains(&self.locations.len())
+            || !(2..=max_sites + usize::from(self.quarter.is_some()))
+                .contains(&self.locations.len())
             || !(2..=max_sites).contains(&self.institutions.len())
         {
             return Err("fixture population or institution count out of bounds".into());
@@ -122,6 +123,9 @@ impl Scenario {
         }
         if let Some(profiles) = &self.social_profiles {
             profiles.validate(self)?;
+        }
+        if let Some(quarter) = &self.quarter {
+            quarter.validate(self)?;
         }
         checked_sum(
             self.people
@@ -354,6 +358,17 @@ impl World {
             {
                 return Err("invalid history identity, order or reference".into());
             }
+            if matches!(
+                e.kind,
+                EventKind::QuarterBallot { .. } | EventKind::QuarterClosed { .. }
+            ) && self
+                .scenario
+                .quarter
+                .as_ref()
+                .is_none_or(|layout| e.location != layout.location)
+            {
+                return Err("history references a quarter outside the scenario".into());
+            }
             if let Audience::Restricted(ids) = &e.audience
                 && ids.iter().any(|id| !self.people.contains_key(id))
             {
@@ -413,6 +428,23 @@ impl World {
                         && bound_character == Some(a.envelope.actor) =>
                 {
                     return Err("autonomous affiliation command for controlled character".into());
+                }
+                Command::QuarterBallot { .. } => {
+                    let quarter = self
+                        .scenario
+                        .quarter
+                        .as_ref()
+                        .ok_or("ballot without a quarter layout")?;
+                    let timed = match a.origin {
+                        Origin::External => a.tick < quarter.closes_day,
+                        Origin::Autonomous => {
+                            a.tick == quarter.closes_day
+                                && bound_character != Some(a.envelope.actor)
+                        }
+                    };
+                    if !timed {
+                        return Err("invalid quarter ballot timing or actor".into());
+                    }
                 }
                 _ => {}
             }
@@ -475,6 +507,9 @@ impl World {
         }
         if let Some(civic) = &self.scenario.civic {
             civic.validate_office(self)?;
+        }
+        if let Some(quarter) = &self.scenario.quarter {
+            quarter.validate_history(self)?;
         }
         match (&self.scenario.companion, &self.companion) {
             (Some(layout), Some(companion)) => companion.validate(self, layout)?,

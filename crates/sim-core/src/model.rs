@@ -199,6 +199,8 @@ pub struct Scenario {
     pub waterfront: Option<WaterfrontLayout>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub social_profiles: Option<crate::SocialProfiles>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quarter: Option<crate::QuarterLayout>,
 }
 
 /// The local trusted adapter binds the controller to a character; this is not remote authentication.
@@ -218,6 +220,10 @@ pub enum Command {
     },
     Civic {
         action: CivicAction,
+        at: YardPoint,
+    },
+    QuarterBallot {
+        project: crate::QuarterProject,
         at: YardPoint,
     },
     Companion {
@@ -289,6 +295,15 @@ pub enum Entity {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
     PlayerControlBound,
+    QuarterBallot {
+        project: crate::QuarterProject,
+    },
+    QuarterClosed {
+        resolution: crate::QuarterResolution,
+        lamps_votes: u8,
+        shelves_votes: u8,
+        supplies_spent: u64,
+    },
     QuayInteraction {
         action: QuayAction,
     },

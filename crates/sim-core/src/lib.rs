@@ -5,6 +5,7 @@ mod companion;
 mod district;
 mod model;
 mod neighborhood;
+mod quarter;
 mod query;
 mod society;
 mod transaction;
@@ -22,6 +23,9 @@ pub use district::{DistrictAction, DistrictLayout, DistrictView, Relief};
 pub use model::*;
 pub use neighborhood::{
     Activity, NeighborhoodContent, NeighborhoodLayout, NeighborhoodView, StreetResident,
+};
+pub use quarter::{
+    QuarterContent, QuarterLayout, QuarterProject, QuarterResolution, QuarterView, Residence,
 };
 pub use query::*;
 use serde::{Deserialize, Serialize};
@@ -191,6 +195,9 @@ impl World {
             profiles
                 .platforms
                 .sort_by_key(|platform| platform.organization);
+        }
+        if let Some(quarter) = &mut scenario.quarter {
+            quarter.homes.sort_by_key(|home| home.resident);
         }
         let mut world = Self {
             schema: SCHEMA,
@@ -447,6 +454,14 @@ impl World {
                 location = outcome.location;
                 institutions = outcome.institutions;
                 causes = outcome.causes;
+                outcome.kind
+            }
+            Command::QuarterBallot { project, at } => {
+                let outcome = self.quarter_ballot(&actor, project, at, origin)?;
+                location = outcome.location;
+                institutions = outcome.institutions;
+                causes = outcome.causes;
+                audience = Audience::Restricted([actor.id].into());
                 outcome.kind
             }
             Command::Companion { action, at, peer } => {
@@ -769,6 +784,7 @@ impl World {
             }
         }
         self.waterfront_day()?;
+        self.quarter_day()?;
         // Phase 3: deterministic NPC decisions, stable ID order, using the command gateway.
         if self.tick.is_multiple_of(self.scenario.membership_period) {
             let people: Vec<_> = self

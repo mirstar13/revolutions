@@ -95,6 +95,9 @@ pub struct DialogueLine {
 }
 
 fn inside_district(point: YardPoint, scenario: &Scenario) -> bool {
+    if scenario.quarter.is_some() && crate::quarter::inside_quarter(point) {
+        return true;
+    }
     if let Some(quay) = &scenario.waterfront
         && (crate::waterfront::inside_quay(point)
             || (1681..=1749).contains(&point.x) && (4300..=5450).contains(&point.z)
