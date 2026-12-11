@@ -166,19 +166,22 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, color: String, solid: bool
     instance.material_override = material
     parent.add_child(instance)
     if solid:
-        var body := parent as StaticBody3D
-        if body == null:
-            body = StaticBody3D.new()
-            body.position = at
-            parent.add_child(body)
-        var shape := BoxShape3D.new()
-        shape.size = size
-        var collision := CollisionShape3D.new()
-        collision.shape = shape
-        if body == parent:
-            collision.position = at
-        body.add_child(collision)
+        _collision_box(parent, at, size)
     return instance
+
+func _collision_box(parent: Node3D, at: Vector3, size: Vector3) -> void:
+    var body := parent as StaticBody3D
+    if body == null:
+        body = StaticBody3D.new()
+        body.position = at
+        parent.add_child(body)
+    var shape := BoxShape3D.new()
+    shape.size = size
+    var collision := CollisionShape3D.new()
+    collision.shape = shape
+    if body == parent:
+        collision.position = at
+    body.add_child(collision)
 
 func _station(text: String, at: Vector3, color: String) -> MeshInstance3D:
     _box(self, at + Vector3.UP * 0.39, Vector3(0.8, 0.78, 0.6), "#4d5858", true)

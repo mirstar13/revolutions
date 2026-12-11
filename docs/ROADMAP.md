@@ -80,3 +80,13 @@ Both Service Yard routes now converge on a physical cartridge pickup and install
 The Service Yard reference slice covers a timed warning, an expanding fictional pulse wave, interruption, recovery, and a noncombat shutdown. Both routes converge at the relay and connect to the workshop and clinic. The relay bay instances Sculta-authored work lights alongside the reusable cartridge.
 
 The project owner accepted the M2.6 Service Yard playtest at `805a908`. The larger M2 area target remains open. [Acceptance and verification](TESTING.md#m26-playable-service-yard-reference)
+
+## Third review follow-up
+
+The Industrial Workers’ Quarter is the next reference environment. Its first playable loop should connect a resident's home, a workshop shift and a community decision. Test it with both an autonomous resident and a player-controlled resident. Keep the Service Yard, civic and quay routes playable as the shared systems develop.
+
+1. Grow the environment kit through repeated uses in working scenes. The workbench and supply crate are its first furniture props. Extend it with modular architecture, electronics, street and residential props, reusable human rigs, and environmental profiles. Verify camera clearance, readability and frame times in rendered playtests. [Asset conventions](ART_DIRECTION.md#scripted-prop-models)
+2. Introduce item instances with exclusive custody, inventory and containers. Use real pickups and transfers to verify them. Extract interaction, carry, terminal application, encounter and audio components when a second working use can exercise each shared contract.
+3. Give residents authored skills and personality, private beliefs and relationships, and significant memories. Connect these to deterministic choices about work and membership. Move dialogue selection into Rust and scope responses to what the speaker knows and can share.
+4. Exercise charters, office eligibility, ranks and delegation through the quarter's organizations. Add succession and faction lifecycle changes through recorded commands and observable consequences. Keep the authenticated session boundary a separate dependency for future multiplayer.
+5. Prepare longer histories by measuring journal costs and removing repeated work from transactions. The first change reuses committed journal storage during staging. Build the developer inspector on the same core queries as the CLI and Godot, beginning with world, character, organization, institution and history views before Legends, simulation controls and performance views. [Journal measurements](TESTING.md#journal-staging)

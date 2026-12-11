@@ -431,6 +431,28 @@ impl HistoryIndex {
             self.institutions.entry(*id).or_default().push(e.id);
         }
     }
+    pub(crate) fn remove_last(&mut self, e: &Event) {
+        fn pop<K: Ord>(map: &mut BTreeMap<K, Vec<EventId>>, key: K, id: EventId) {
+            if let std::collections::btree_map::Entry::Occupied(mut entry) = map.entry(key) {
+                let removed = entry.get_mut().pop();
+                debug_assert_eq!(removed, Some(id));
+                if entry.get().is_empty() {
+                    entry.remove();
+                }
+            }
+        }
+
+        for &id in &e.participants {
+            pop(&mut self.people, id, e.id);
+        }
+        for &id in &e.organizations {
+            pop(&mut self.organizations, id, e.id);
+        }
+        pop(&mut self.locations, e.location, e.id);
+        for &id in &e.institutions {
+            pop(&mut self.institutions, id, e.id);
+        }
+    }
     pub fn get(&self, entity: &Entity) -> &[EventId] {
         match entity {
             Entity::Person(id) => self.people.get(id),

@@ -1,22 +1,33 @@
 extends Node3D
 ## Street stations display the authoritative workshop shift and its next interaction.
 
+const WorkbenchModel := preload("res://assets/industrial/models/workbench.glb")
+const CrateModel := preload("res://assets/industrial/models/supply_crate.glb")
+
 var model: Dictionary
 var desk: Vector3
 var bench: Vector3
 var desk_status: Label3D
 var bench_status: Label3D
-var batch: MeshInstance3D
+var batch: Node3D
 
 func build(yard: Node3D, snapshot: Dictionary) -> void:
     desk = _point(snapshot.layout.desk)
     bench = _point(snapshot.layout.bench)
-    yard._box(self, desk + Vector3(0, 0.53, 0.32), Vector3(1.7, 1.06, 0.6), "#4d726b", true)
-    yard._box(self, desk + Vector3(0, 1.1, 0.32), Vector3(1.85, 0.12, 0.78), "#b0a380")
+    yard._collision_box(self, desk + Vector3(0, 0.53, 0.32), Vector3(1.7, 1.06, 0.6))
+    var shift_desk := WorkbenchModel.instantiate() as Node3D
+    shift_desk.position = desk + Vector3(0, 0, 0.32)
+    shift_desk.scale = Vector3(0.96, 1.16, 0.94)
+    add_child(shift_desk)
     desk_status = _sign("WORKSHOP DESK", desk + Vector3.UP * 1.86)
-    yard._box(self, bench + Vector3(0, 0.45, 0.36), Vector3(1.8, 0.9, 0.7), "#52665e", true)
-    yard._box(self, bench + Vector3(0, 0.94, 0.36), Vector3(1.92, 0.13, 0.83), "#a18f70")
-    batch = yard._box(self, bench + Vector3(0, 1.19, 0.45), Vector3(0.65, 0.44, 0.44), "#d1b07a")
+    yard._collision_box(self, bench + Vector3(0, 0.45, 0.36), Vector3(1.8, 0.9, 0.7))
+    var packing_bench := WorkbenchModel.instantiate() as Node3D
+    packing_bench.position = bench + Vector3(0, 0, 0.36)
+    add_child(packing_bench)
+    batch = CrateModel.instantiate() as Node3D
+    batch.position = bench + Vector3(0, 1.0, 0.45)
+    batch.scale = Vector3.ONE * 0.72
+    add_child(batch)
     bench_status = _sign("PACKING BENCH", bench + Vector3.UP * 1.9)
     update_model(snapshot)
 

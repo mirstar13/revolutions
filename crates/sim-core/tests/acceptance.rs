@@ -436,11 +436,29 @@ fn t11_private_objective_reason_is_not_inferable_from_public_read_models() {
 #[test]
 fn checked_production_overflow_rolls_back_an_entire_advance() {
     let mut s = scenario();
-    s.institutions[1].stock = u64::MAX;
+    s.production_per_day = 7;
+    s.service_per_day = 1;
+    s.shipment_days = 6;
+    s.incident_day = 2;
+    s.membership_period = 1;
+    s.control_day = 1;
+    for institution in &mut s.institutions {
+        institution.stock = if institution.id == s.factory {
+            u64::MAX - 9
+        } else {
+            0
+        };
+    }
     let mut w = World::new(s, 42).unwrap();
     let before = w.clone();
-    assert!(w.advance(1).unwrap_err().contains("overflow"));
+    // Day one produces, dispatches and records autonomous commands. Day two
+    // adds incident claims before production fails. All journal appends must roll back.
+    assert!(w.advance(2).unwrap_err().contains("stock overflow"));
     assert_eq!(w, before);
+    w.advance(1).unwrap();
+    assert_eq!(w.shipments().len(), 1);
+    assert!(w.next_command_id() > 2);
+    assert_eq!(w.replay().unwrap(), w);
 }
 
 #[test]

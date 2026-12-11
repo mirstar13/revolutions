@@ -6,6 +6,7 @@ mod district;
 mod model;
 mod neighborhood;
 mod query;
+mod transaction;
 mod validation;
 mod waterfront;
 mod workshop;
@@ -372,11 +373,7 @@ impl World {
         self.transact(envelope, Origin::External)
     }
     fn transact(&mut self, envelope: Envelope, origin: Origin) -> Result<Receipt> {
-        let mut staged = self.clone();
-        let receipt = staged.apply(envelope, origin)?;
-        staged.validate()?;
-        *self = staged;
-        Ok(receipt)
+        self.stage(|world| world.apply(envelope, origin))
     }
     fn apply(&mut self, envelope: Envelope, origin: Origin) -> Result<Receipt> {
         if envelope.id != self.next_command {
@@ -619,15 +616,13 @@ impl World {
         if days > MAX_DAYS || self.tick.checked_add(days).is_none_or(|t| t > MAX_DAYS) {
             return Err(format!("campaign limit is {MAX_DAYS} days"));
         }
-        // Transactional bounded advancement, including RNG and allocator changes.
-        let mut staged = self.clone();
-        // Daily autonomous commands participate in this transaction. Errors discard the whole staged world.
-        for _ in 0..days {
-            staged.day()?;
-        }
-        staged.validate()?;
-        *self = staged;
-        Ok(())
+        // Daily autonomous commands, RNG and allocators participate in the same transaction.
+        self.stage(|world| {
+            for _ in 0..days {
+                world.day()?;
+            }
+            Ok(())
+        })
     }
     fn day(&mut self) -> Result<()> {
         self.tick = self.tick.checked_add(1).ok_or("clock overflow")?;

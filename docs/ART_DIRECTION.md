@@ -41,4 +41,4 @@ Faction appearance is public scenario data. The yard shows the controller’s of
 
 ## Scripted prop models
 
-The relay cartridge is the first reusable Sculta-authored prop. Its source and pinned GLB export command are in [Velin model sources](../asset_sources/README.md). Use this workflow for small rigid props with repeatable dimensions and materials. The Godot scene owns the placement and collision. The simulation owns the object's custody.
+Use Sculta for rigid props, furniture, machinery and modular architecture with repeatable dimensions and materials. Use Blender for rigged characters, skeletal animation and organic geometry. Godot consumes the exported glTF scenes. Keep the editable source and export settings with the model. The Godot scene owns placement and collision, and the simulation owns object custody. [Velin model sources](../asset_sources/README.md)

@@ -71,10 +71,10 @@ func player_route(scene: Node3D, route: String) -> void:
     await move_axis(pawn, 0, 0.0)
     await key(KEY_E)
     await key(KEY_ENTER)
-    check(scene.yard.block.crate_mesh.visible, "Relay exposes the actual workshop stock")
+    check(scene.yard.block.crate_model.visible, "Relay exposes the actual workshop stock")
     await move_axis(pawn, 0, 3.8)
     await key(KEY_E)
-    check(scene.state.district.carrying == 8 and not scene.yard.block.crate_mesh.visible, "Collection moves stock into the carried parcel")
+    check(scene.state.district.carrying == 8 and not scene.yard.block.crate_model.visible, "Collection moves stock into the carried parcel")
 
     await move_axis(pawn, 0, 0.0)
     await move_axis(pawn, 2, 23.2)

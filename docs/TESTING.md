@@ -119,3 +119,20 @@ The release transaction example also measures the 100-person Service Yard, clini
 |---:|---:|---:|---:|---:|
 | 365 | 6,081 | 1.66 ms | 0.43 ms | 1.68 ms |
 | 1,000 | 16,612 | 5.12 ms | 1.35 ms | 5.32 ms |
+
+## Journal staging
+
+The overflow regression advances past a shipment and autonomous commands, then emits incident claims before a production overflow. It checks full rollback, retries the first day and verifies replay. Run it in debug and release builds to check rollback with and without debug assertions.
+
+```sh
+cargo test --locked -p sim-core --test acceptance checked_production_overflow_rolls_back_an_entire_advance
+cargo test --release --locked -p sim-core --test acceptance checked_production_overflow_rolls_back_an_entire_advance
+cargo run --release --locked -p sim-core --example transaction_timings
+```
+
+After reusing journal storage during staging, the same AMD EPYC 9V74 fixture produced the following medians across 31 trials. Full validation still walks committed history after a successful operation.
+
+| Days | Recorded events | Accept a command | Reject a command | Advance one day |
+|---:|---:|---:|---:|---:|
+| 365 | 6,081 | 1.24 ms | 0.013 ms | 1.28 ms |
+| 1,000 | 16,612 | 3.20 ms | 0.016 ms | 3.41 ms |

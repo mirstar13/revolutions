@@ -5,6 +5,7 @@ const StreetResident = preload("res://street_resident.gd")
 const WorkshopStations = preload("res://workshop_stations.gd")
 const CivicPlaza = preload("res://civic_plaza.gd")
 const EastQuay = preload("res://east_quay.gd")
+const CrateModel := preload("res://assets/industrial/models/supply_crate.glb")
 var quay: EastQuay
 var plaza: CivicPlaza
 var back_wall := StaticBody3D.new()
@@ -15,7 +16,7 @@ var street_paused := false
 var model: Dictionary
 var status_sign: Label3D
 var status_light: MeshInstance3D
-var crate_mesh: MeshInstance3D
+var crate_model: Node3D
 var intake: Vector3
 var loading_bay: Vector3
 
@@ -45,7 +46,9 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     yard._sign("SERVICE YARD", Vector3(0, 3.0, 8.24))
     yard._sign("WORKSHOP LOADING BAY", loading_bay + Vector3.UP * 1.85)
     yard._box(self, loading_bay + Vector3.UP * 0.17, Vector3(1.35, 0.34, 1.04), "#666056")
-    crate_mesh = yard._box(self, loading_bay + Vector3.UP * 0.63, Vector3(0.9, 0.58, 0.65), "#d3b179")
+    crate_model = CrateModel.instantiate() as Node3D
+    crate_model.position = loading_bay + Vector3.UP * 0.34
+    add_child(crate_model)
     update_model(model)
 
 func _point(point: Dictionary) -> Vector3:
@@ -58,7 +61,7 @@ func update_model(snapshot: Dictionary) -> void:
     material.emission_enabled = true
     material.emission = material.albedo_color * 0.45
     status_sign.text = "INTAKE OPEN · %d UNITS" % model.clinic_stock if model.service_ready else "LIMITED SERVICE · SUPPLY SHORTAGE"
-    crate_mesh.visible = model.parcel_available
+    crate_model.visible = model.parcel_available
 
 func update_neighborhood(view: Dictionary) -> void:
     var observed := {}

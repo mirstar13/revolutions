@@ -109,3 +109,7 @@ When a proposed choice conflicts with approved design, preserve approved design 
 
 - Godot owns the pulse timing, animated rings, and crossing sample. The wave can pass a jumping pawn without injury. A validated pulse during the warning interrupts the charge. A grounded wave contact goes through the existing Rust injury command. Saves retain the outcomes and reload at the entrance with fresh timing.
 - The relay work light uses a Sculta housing and a Godot luminous strip. The same housing appears in three positions. Light color and ambience continue to follow the saved relay state.
+
+## Journal staging
+
+- Commands and bounded advances stage mutable world state and reuse the committed event, claim, accepted command and history index storage. A failed stage removes the appended suffix and restores the original journal. Successful stages still run full validation. Canonical serialization, the SQLite format and replay ordering are unchanged.

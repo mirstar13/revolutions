@@ -6,6 +6,8 @@ Source files in this directory are the editable originals. Godot loads the expor
 |---|---|---|---|---:|
 | Relay cartridge | [Sculta source](industrial/relay_cartridge.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/relay_cartridge.glb) | 0.48 × 0.22 × 0.32 m | 200 |
 | Relay work light housing | [Sculta source](industrial/relay_worklight.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/relay_worklight.glb) | 1.54 × 0.201 × 0.28 m | 108 |
+| Workbench | [Sculta source](industrial/workbench.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/workbench.glb) | 1.92 × 1 × 0.83 m | 140 |
+| Supply crate | [Sculta source](industrial/supply_crate.sculta) | [Godot GLB](../frontends/godot/assets/industrial/models/supply_crate.glb) | 0.9 × 0.58 × 0.65 m | 176 |
 
 ## Rebuild a model
 
@@ -15,9 +17,11 @@ From the repository root, with Node.js and npm available, run the pinned exporte
 npx --yes --package=sculta-3d@0.4.6 sculta eval --strict --scene --out frontends/godot/assets/industrial/models/relay_cartridge.glb asset_sources/industrial/relay_cartridge.sculta
 ```
 
-For the work light, use `relay_worklight` in both paths. Godot instances the housing over each relay bay light and controls the luminous tube through the relay state.
+Substitute the model's filename stem in both paths to rebuild another model. Godot instances the work light housing over each relay bay light and controls the luminous tube through the relay state.
 
 Add `--render relay-cartridge.png --view iso --size 768` before the source argument for a studio preview. The source models in millimetres. GLB exports in metres and converts to Godot's Y-up orientation. The cartridge origin is centered on its overall bounds. Godot uses the same model on the rack and at the relay. The held view uses half scale to fit the camera composition.
+
+The workbench and supply crate origins sit at the center of the footprint on the bottom face. The workbench serves as the shift desk and packing station. The supply crate appears at the packing station and the clinic parcel pickup. Both share the muted green enamel palette used in Velin's industrial fixtures.
 
 Use the project's usual Godot import and launch commands after rebuilding a model. Commit the source and GLB together. Keep collision and interaction in the owning Godot scene and Rust layouts.
 
