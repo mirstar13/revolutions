@@ -205,6 +205,10 @@ func _physics_process(delta: float) -> void:
             pawn.reset_at(Facility.SPAWN)
         if pawn.movement_enabled:
             _observe_activity(delta)
+            if pawn.fall_time > 0:
+                pending = &""
+                last_target = null
+                return
             last_target = interactions.target()
             if pending == &"use":
                 _use_contact(last_target)
@@ -376,6 +380,8 @@ func _tagged_contact() -> Dictionary:
     return {}
 
 func _contact_hint() -> String:
+    if pawn.fall_time > 0:
+        return "Regaining footing"
     var station := _tagged_contact()
     if not station.is_empty():
         return "E  Store tagged case" if state.inventory.carried != null else "E  Take tagged case"

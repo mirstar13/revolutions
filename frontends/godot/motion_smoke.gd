@@ -84,5 +84,15 @@ func _run() -> void:
     check(pawn.fall_time == 0.0 and not pawn.body_mesh.simulator.is_simulating_physics() and rig == pawn.body_mesh.skeleton, "Recovery preserves the original rig")
     pawn.body_mesh.set_appearance(1)
     await capture(pawn, "service-cap")
+    if OS.has_environment("REVOLUTION_MOTION_BENCHMARK") and DisplayServer.get_name() != "headless":
+        for frame in 40:
+            await RenderingServer.frame_post_draw
+        var started := Time.get_ticks_usec()
+        for frame in 120:
+            await RenderingServer.frame_post_draw
+        print("Standing third person at hall entrance: %.2f ms per draw, %d draw calls" % [
+            (Time.get_ticks_usec() - started) / 120000.0,
+            Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+        ])
     print("Physical motion suite finished with %d failures" % failures)
     quit(1 if failures else 0)

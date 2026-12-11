@@ -83,6 +83,13 @@ impl Scenario {
                     .people
                     .iter()
                     .any(|p| p.id == def.helper && p.location == def.location)
+                || def.requires_load.is_some_and(|id| {
+                    id.0 == 0
+                        || self
+                            .inventory
+                            .as_ref()
+                            .is_some_and(|layout| !layout.items.iter().any(|item| item.id == id))
+                })
                 || !def.contact.valid()
                 || def.desk.near(def.station, 2 * def.contact.radius())
                 || [&def.name, &def.briefing, &def.task]
@@ -139,14 +146,14 @@ impl World {
                 let phase = previous
                     .filter(|(e, _)| e.audience.allows(actor))
                     .map(|(_, a)| a);
-                let duty = if matches!(
+                let duty = if self.winded(helper.id) || phase == Some(EncounterAction::Interrupt) {
+                    "Stand by"
+                } else if matches!(
                     phase,
                     Some(EncounterAction::Begin | EncounterAction::Resume)
                 ) {
                     "Assist"
-                } else if self.winded(helper.id) || phase == Some(EncounterAction::Interrupt) {
-                    "Stand by"
-                } else if (self.tick.wrapping_add(u64::from(helper.id.0))).is_multiple_of(2) {
+                } else if self.tick.is_multiple_of(2) == helper.id.0.is_multiple_of(2) {
                     "Inspect"
                 } else {
                     "Staff desk"
@@ -197,11 +204,28 @@ impl World {
 
     pub(crate) fn validate_encounter_history(&self) -> Result<()> {
         let mut previous = BTreeMap::new();
+        let mut loads = BTreeMap::new();
         let mut events = self
             .events
             .iter()
             .filter(|e| matches!(e.kind, EventKind::EncounterChanged { .. }));
         for input in &self.accepted {
+            if let Command::Inventory { transfer, .. } = input.envelope.command
+                && self
+                    .scenario
+                    .encounters
+                    .iter()
+                    .any(|d| d.requires_load == Some(transfer.item))
+            {
+                match transfer.action {
+                    InventoryAction::Take | InventoryAction::Buy => {
+                        loads.insert(transfer.item, input.envelope.actor);
+                    }
+                    InventoryAction::Store => {
+                        loads.remove(&transfer.item);
+                    }
+                }
+            }
             let Command::Encounter {
                 encounter,
                 action,
@@ -222,6 +246,10 @@ impl World {
             at.require_contact(action.destination(def), def.contact.radius())?;
             if !action.accepts(prior.map(|(_, a, _)| a))
                 || prior.is_some_and(|(owner, _, _)| owner != actor)
+                || (action == EncounterAction::Begin
+                    && def
+                        .requires_load
+                        .is_some_and(|id| loads.get(&id) != Some(&actor)))
                 || actor == def.helper
                 || e.location != def.location
                 || e.tick != input.tick

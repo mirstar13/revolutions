@@ -47,3 +47,15 @@ The sample includes Godot simulation and rendering at the courtyard spawn. Keep 
 Measured on the AMD EPYC 9V74 cloud instance with Mesa llvmpipe and Godot 4.7.2 Compatibility. The scripted route used an ALSA null device for the rendered checks. Linux validation included the 12 Godot suites, the 65 Rust tests and exact replay of six current and three older Velin saves.
 
 The A3 exertion increment passed 66 Rust tests, all 12 Linux Godot suites and exact replay of six earlier Velin SQLite saves. Its automated rendered route passed at 800 × 600 with Godot 4.7.2 Compatibility and Mesa llvmpipe. The courtyard averaged 20.58 ms across 120 draws with 333 draw calls in the last frame. Windows play feel and sound still require a human playtest.
+
+## Motion and physical fall
+
+Run `bash tools/test-godot.sh motion_smoke` for the shared pawn's crouch clearance, sprint clip, fall from four metres, physical head displacement and recovery to the same skeleton. The rendered variant accepts `REVOLUTION_MOTION_CAPTURE_PREFIX` and `REVOLUTION_MOTION_BENCHMARK=1`. Its 960 × 600 Linux run captured crouch, run, the grounded fall and the service-cap variant. With Godot 4.7.2 Compatibility and Mesa llvmpipe on AMD EPYC 9V74, standing at the hall entrance in third person averaged 59.53 ms over 120 draws following 40 warm-up draws, with 199 draw calls in the last frame.
+
+In Foundry on Windows, hold **Ctrl** and walk under the inspection rack on the west side of the courtyard. Release **Ctrl** beneath the rack and walk out. Repeat in the other view. Sprint across the courtyard and strafe while holding a light object. In F1, try the physical fall, observe recovery and change chase distance and sensitivity. Assess camera comfort and limb contact with real input and hardware.
+
+## Action and society cycle
+
+Use the Foundry launch command above. Hold Ctrl beneath the west courtyard clearance rack, release it under cover, and move clear to stand. Switch cameras while crouched and while carrying. In F1, test a fall and recovery. Sprint a full courtyard length, compare energy before and after, then try the office first-aid contact following a hard landing. At the lamp desk press E to begin and H to interrupt. Resume, then operate the lamp or ask the helper to finish. Carry the tagged case into receiving for the second incident. Overload the marked hall bench, checkpoint its broken condition, rebuild it, and restore. Check camera clearance, pose transitions, sound and response on Windows.
+
+The automated Linux software-rendered courtyard sample at 800 × 600 averaged 37.58 ms across 120 draws, with 425 draw calls in the last frame. The earlier A3-only scene averaged 20.58 ms at that resolution. The new scene includes two active helpers, more fixtures and character presentation work. The separate 960 × 600 motion test at the hall entrance averaged 59.53 ms with 199 draw calls. Both use Godot 4.7.2 Compatibility and Mesa llvmpipe on AMD EPYC 9V74.

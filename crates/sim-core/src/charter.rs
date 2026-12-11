@@ -352,6 +352,13 @@ impl World {
     }
 
     pub(crate) fn validate_registry(&self) -> Result<()> {
+        if self.scenario.charters.is_empty() {
+            return if self.registry.is_empty() {
+                Ok(())
+            } else {
+                Err("association state without charters".into())
+            };
+        }
         let mut registry: BTreeMap<OrgId, RegistryEntry> = BTreeMap::new();
         let mut members: BTreeMap<OrgId, BTreeSet<PersonId>> = BTreeMap::new();
         let mut events = self

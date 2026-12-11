@@ -74,6 +74,8 @@ func pose(speed: float, grounded := true, carrying := false, crouched := false, 
         animator.play(clip, 0.16)
         motion = clip
     animator.speed_scale = clampf(speed / 3.4, 0.25, 1.65) if moving and grounded else 1.0
+    if moving and grounded and (direction.y > 0.3 or (clip == &"Sidestep" and direction.x < 0.0)):
+        animator.speed_scale *= -1.0
 
 func set_appearance(variant: int) -> void:
     regular_head.visible = variant % 2 == 0

@@ -293,6 +293,12 @@ func _run() -> void:
     await pose_at(scene, Vector3(1.85, 0.02, -9.22), -0.60)
     await key(KEY_E)
     check(not bench.broken and bench.fragments.is_empty(), "Contextual reconstruction clears the debris")
+    var test_load := scene.interactions.props[&"courtyard.crate"]
+    test_load.position = bench.position + Vector3.UP * 1.65
+    test_load.sleeping = false
+    test_load.linear_velocity = Vector3.DOWN * 4.2
+    await frames(40)
+    check(bench.broken and bench.fragments.size() == 2, "A falling shipping crate can break the same slats through a physical contact")
     scene._restore()
     check(bench.broken and bench.get_instance_id() == bench_identity and bench.fragments.is_empty() and scene.state.digest == damaged, "Restoring reconstructs damage on the same fixture without transient fragments")
     check(JSON.parse_string(scene.bridge.verify_replay()).ok, "Damaged fixture replays exactly")
@@ -302,8 +308,11 @@ func _run() -> void:
     await key(KEY_E)
     check(scene.state.encounters[0].phase == "Begin", "The desk starts a private, co-operative incident")
     var start := worker.position
+    var crew_kit := scene.interactions.props[&"crew.102.kit"]
+    var kit_start := crew_kit.position
     await frames(24)
     check(worker.position.distance_to(start) > 0.12, "Crew walks toward the field contact when assigned")
+    check(crew_kit.position.distance_to(kit_start) > 0.1 and crew_kit.position.y > 0.35, "Crew handles a real movable case from the shared prop catalog")
     await key(KEY_H)
     check(scene.state.encounters[0].phase == "Interrupt", "Dispatcher can suspend the work")
     scene._checkpoint()

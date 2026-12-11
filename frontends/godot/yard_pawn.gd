@@ -210,4 +210,8 @@ func _update_stance(delta: float) -> void:
         var capsule := collision.shape as CapsuleShape3D
         capsule.height = 1.24 if low else 1.70
         collision.position.y = capsule.height * 0.5
-    head.position.y = move_toward(head.position.y, 1.15 if crouched else 1.58, delta * 3.8)
+    var target_height := 1.15 if crouched else 1.58
+    if fall_time > 0.0:
+        var physical_head := body_mesh.simulator.get_node("Physical_Head") as PhysicalBone3D
+        target_height = clampf(to_local(physical_head.global_position).y + 0.10, 0.35, 1.58)
+    head.position.y = move_toward(head.position.y, target_height, delta * 3.8)

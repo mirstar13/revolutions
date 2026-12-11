@@ -439,6 +439,9 @@ impl World {
                 )?;
             }
             match e.kind {
+                EventKind::AssociationChanged { .. } if self.scenario.charters.is_empty() => {
+                    return Err("association event without charters".into());
+                }
                 EventKind::SupportShifted { .. } if self.scenario.public_sentiment.is_none() => {
                     return Err("support change without public sentiment rules".into());
                 }
@@ -501,6 +504,9 @@ impl World {
                 return Err("invalid accepted input stream".into());
             }
             match a.envelope.command {
+                Command::Association { .. } if self.scenario.charters.is_empty() => {
+                    return Err("association command without charters".into());
+                }
                 Command::Association { .. }
                     if a.origin == Origin::Autonomous
                         && bound_character == Some(a.envelope.actor) =>
