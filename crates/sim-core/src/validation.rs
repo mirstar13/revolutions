@@ -33,7 +33,7 @@ impl Scenario {
                 return Err("invalid faction emblem".into());
             }
         }
-        let max_people = if self.neighborhood.is_some() { 128 } else { 30 };
+        let max_people = 10_000;
         let max_sites = if self.waterfront.is_some() {
             5
         } else if self.civic.is_some() {
