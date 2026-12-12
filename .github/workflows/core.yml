@@ -24,7 +24,7 @@ jobs:
         run: |
           cargo test --locked -p sim-core --test neighborhood accepted_velin_fixture_keeps_its_1000_day_digest
           if ($LASTEXITCODE -ne 0) { throw 'Legacy strategic digest changed' }
-          cargo test --locked -p sim-cli --test cli full_velin_campaign_has_the_same_1000_day_digest
+          cargo test --locked -p sim-cli --test cli 1000_day_digest
       - name: Install pinned Godot for the native runtime check
         if: runner.os == 'Linux'
         run: |

@@ -21,6 +21,15 @@ fn good(args: &[&str]) -> Output {
 
 #[test]
 fn full_velin_campaign_has_the_same_1000_day_digest() {
+    velin_digest(false);
+}
+
+#[test]
+fn full_v2_velin_campaign_has_the_same_1000_day_digest() {
+    velin_digest(true);
+}
+
+fn velin_digest(current: bool) {
     let scenario = fixture();
     let content = scenario.parent().unwrap();
     let mut args = vec![
@@ -47,11 +56,36 @@ fn full_velin_campaign_has_the_same_1000_day_digest() {
         ("--cooperative-charter", "courtyard_cooperative.toml"),
         ("--public-sentiment", "velin_public_sentiment.toml"),
     ]
-    .map(|(flag, file)| (flag, content.join(file)));
+    .map(|(flag, file)| {
+        let path = if current
+            && matches!(
+                flag,
+                "--social-profiles" | "--inventory" | "--public-sentiment"
+            ) {
+            content.join(file.replace(".toml", "_v2.toml"))
+        } else {
+            content.join(file)
+        };
+        (flag, path)
+    });
     for (flag, path) in &fixtures {
         args.extend([*flag, path.to_str().unwrap()]);
     }
+    let directory = std::env::temp_dir().join(format!("velin-v2-digest-{}", std::process::id()));
+    let save = directory.join("world.db");
+    if current {
+        std::fs::create_dir_all(&directory).unwrap();
+        args.extend(["--save", save.to_str().unwrap()]);
+    }
     let output: serde_json::Value = serde_json::from_slice(&good(&args).stdout).unwrap();
+    if current {
+        let digest = "4b89cd676ee08ad50f2c79030e568058df0e7df43abbbc9a6cec6f667fe8ef67";
+        assert_eq!(output["digest"], digest);
+        let replay = good(&["replay", "--save", save.to_str().unwrap()]);
+        assert!(String::from_utf8_lossy(&replay.stdout).contains(digest));
+        std::fs::remove_dir_all(directory).unwrap();
+        return;
+    }
     assert_eq!(output["events"].as_array().unwrap().len(), 17_451);
     assert_eq!(
         output["digest"],
