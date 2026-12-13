@@ -80,3 +80,27 @@ godot --headless --path frontends/godot --fixed-fps 60 --script echo_smoke.gd
 ```
 
 Set `REVOLUTION_ECHO_CAPTURE_PREFIX` to a writable filename prefix in a rendered run to capture the receiver exchange and its outcome.
+
+## Material damage and population render presets
+
+In a fresh Velin district, walk to the labeled barrier beside the west wall of the Service Yard, near the entrance. Press **E** to test its coupling, cross between the posts, then use **E** again to replace the rails. Save the damaged barrier before replacing it and reload to verify the opening survives. Earlier campaigns use their embedded fixture layouts. In Foundry, repeat the test on the steel rail and wooden bench at the back of the fabrication hall. The thresholds are 5.5 m/s for steel and 3.5 m/s for wood. The smoke suites test the load test, dropped crate, collision opening, reconstruction and persistence.
+
+The render benchmark uses one fixed camera at the courtyard entrance. The empty preset loads the architecture. Ordinary and encounter use the playable scene. The encounter preset starts the authored signal round. Crowd presets add 24 or 64 animated rigs to the ordinary scene. The extra rigs isolate rendering and animation costs from strategic simulation work.
+
+```sh
+cargo build --locked -p godot-extension
+python3 tools/prepare-godot.py
+godot --path frontends/godot --disable-vsync --resolution 800x600 --script render_benchmark.gd
+```
+
+Append `-- ordinary encounter` to select presets. Set `REVOLUTION_BENCH_CAPTURE` to a writable filename prefix for screenshots. Each preset warms up for 40 drawn frames and measures the following 120. The table shows median / 95th percentile in milliseconds. Physics timing uses the engine performance monitor. GPU timing is the viewport timer reported by the software renderer. Body count is the active physics monitor on the final sampled frame. Memory columns report Godot static and rendering memory estimates in MiB.
+
+| Preset | Frame ms | Physics ms | GPU timer ms | Draw calls | Active NPCs / bodies | Static / video MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| empty | 55.58 / 82.75 | 0.05 / 0.15 | 48.19 / 73.80 | 226 | 0 / 0 | 41.7 / 11.8 |
+| ordinary | 77.16 / 136.66 | 7.39 / 24.55 | 62.84 / 106.41 | 485 | 3 / 4 | 46.8 / 12.6 |
+| encounter | 45.33 / 67.82 | 3.44 / 17.63 | 37.41 / 54.77 | 499 | 3 / 17 | 48.7 / 14.1 |
+| crowd24 | 41.17 / 76.74 | 3.93 / 5.24 | 33.56 / 64.41 | 945 | 3 / 4 | 50.3 / 15.7 |
+| crowd64 | 55.09 / 79.93 | 0.81 / 4.03 | 44.64 / 65.53 | 1711 | 3 / 4 | 53.1 / 18.3 |
+
+Measured on Linux, AMD EPYC 9V74, Mesa 25.0.7 llvmpipe, Godot 4.7.2 Compatibility, 800 × 600 window with project render scale 0.75. The cloud CPU was shared with concurrent development jobs. This single run supports workload reproduction and draw-count comparisons. Hardware GPU timings and Windows play feel remain unverified.
