@@ -1,0 +1,6 @@
+# Canal Clinic and the contiguous Service Yard share this local coordinate frame.
+location = 2
+work = { x = 660, z = 1130 }
+rest = { x = 0, z = 690 }
+contact = { radius_cm = 145 }
+condition = { severity = 1, min = { x = -1000, z = -750 }, max = { x = 1000, z = 2550 }, aid = { x = 0, z = 2470 } }

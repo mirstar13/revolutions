@@ -8,6 +8,7 @@ pub enum ActivityContact {
     Sprint { distance_cm: u16 },
     Landing { speed_cm_s: u16 },
     FirstAid,
+    Recover { seconds: u8 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,6 +81,10 @@ impl CharacterCondition {
                 self.strain = self.strain.saturating_add(20 * policy.severity).min(100);
                 self.stress = self.stress.saturating_add(12 * policy.severity).min(100);
                 self.impairment |= self.strain >= 60;
+            }
+            ActivityContact::Recover { seconds: 8 } => {
+                self.fatigue = self.fatigue.saturating_sub(4);
+                self.stress = self.stress.saturating_sub(2);
             }
             ActivityContact::FirstAid => {
                 self.impairment = false;
@@ -299,5 +304,13 @@ impl World {
             return Err("unjournaled exertion event".into());
         }
         Ok(())
+    }
+}
+
+impl Scenario {
+    pub fn with_condition(mut self, text: &str) -> Result<Self> {
+        self.exertion = Some(toml::from_str(text).map_err(|e| format!("condition policy: {e}"))?);
+        self.validate()?;
+        Ok(self)
     }
 }

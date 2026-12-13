@@ -55,6 +55,7 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
     let scenario = if district {
         scenario
             .with_district(district_layout()?)?
+            .with_condition(include_str!("../../../scenarios/velin_condition.toml"))?
             .with_furniture(include_str!("../../../scenarios/velin_fixtures.toml"))?
             .with_neighborhood(NeighborhoodContent::parse(include_str!(
                 "../../../scenarios/velin_residents.toml"
@@ -95,6 +96,19 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
     let mut world = World::new(scenario, seed)?;
     world.bind_local_player()?;
     Ok(world)
+}
+
+fn physical_sample(kind: GString, amount: u16) -> sim_core::Result<sim_core::ActivityContact> {
+    use sim_core::ActivityContact::*;
+    match kind.to_string().as_str() {
+        "sprint" => Ok(Sprint {
+            distance_cm: amount,
+        }),
+        "landing" => Ok(Landing { speed_cm_s: amount }),
+        "recover" if amount == 8 => Ok(Recover { seconds: 8 }),
+        "aid" if amount == 0 => Ok(FirstAid),
+        _ => Err("unsupported physical outcome".into()),
+    }
 }
 
 impl SimBridge {
@@ -166,6 +180,16 @@ impl SimBridge {
             },
             at: YardPoint { x: x_cm, z: z_cm },
         }))
+    }
+    #[func]
+    fn report_activity(&mut self, kind: GString, amount: u16, x_cm: i32, z_cm: i32) -> GString {
+        response((|| {
+            let action = physical_sample(kind, amount)?;
+            self.submit(Command::ActivityContact {
+                action,
+                at: YardPoint { x: x_cm, z: z_cm },
+            })
+        })())
     }
     #[func]
     fn yard_action(&mut self, action: GString, x_cm: i32, z_cm: i32) -> GString {
