@@ -17,7 +17,8 @@ var crouched := false
 var sensitivity := 0.0026
 var chase_arm := SpringArm3D.new()
 var contacts := preload("res://workwear_contacts.gd").new()
-var fall_time := 0.0
+var fall_time: float:
+    get: return body_mesh.fall_time
 var head := Node3D.new()
 var eyes := Camera3D.new()
 var chase := Camera3D.new()
@@ -99,7 +100,6 @@ func look_motion(motion: Vector2) -> void:
 func reset_at(spawn: Vector3) -> void:
     if fall_time > 0:
         body_mesh.stop_fall()
-        fall_time = 0.0
     global_position = spawn
     rotation.y = 0.0
     head.rotation.x = 0.0
@@ -107,11 +107,6 @@ func reset_at(spawn: Vector3) -> void:
     step_distance = 0.0
 
 func _physics_process(delta: float) -> void:
-    if fall_time > 0:
-        fall_time = maxf(0.0, fall_time - delta)
-        body_mesh.simulator.influence = minf(1.0, fall_time / 0.35)
-        if fall_time == 0.0:
-            body_mesh.stop_fall()
     if full_body_first_person:
         _update_stance(delta)
     var direction := Vector2.ZERO
@@ -150,7 +145,6 @@ func _physics_process(delta: float) -> void:
             step_distance = 0.0
     landing = move_toward(landing, 0.0, delta * 0.55)
     body_mesh.position.y = -landing
-    body_mesh.recovering = fall_time > 0.0 and fall_time <= 0.35
     body_mesh.pose(pace, is_on_floor(), carrying_parcel or carrying_cartridge or carrying_case or carried_load_kg > 0.0, crouched, direction)
     if full_body_first_person:
         contacts.active = fall_time == 0.0
@@ -192,10 +186,9 @@ func _floor_surface() -> StringName:
                 return surface.get_meta(&"surface", &"concrete")
     return &"concrete"
 
-func begin_fall() -> void:
+func begin_fall(direction := Vector3.ZERO) -> void:
     if fall_time == 0.0:
-        fall_time = 1.45
-        body_mesh.start_fall(self)
+        body_mesh.start_fall(self, direction)
 
 func _update_stance(delta: float) -> void:
     var low := movement_enabled and Input.is_action_pressed(&"yard_crouch")

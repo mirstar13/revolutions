@@ -164,7 +164,7 @@ def workwear(rig):
 
 def clips(rig):
     rig.animation_data_create()
-    for name in ("Idle", "Walk", "CarryIdle", "Carry", "Jump", "Run", "Crouch", "CrouchWalk", "Sidestep", "SignalReady", "SignalPulse", "Rise"):
+    for name in ("Idle", "Walk", "CarryIdle", "Carry", "Jump", "Run", "Crouch", "CrouchWalk", "Sidestep", "SignalReady", "SignalPulse", "RiseProne", "RiseSupine"):
         action = bpy.data.actions.new(name)
         rig.animation_data.action = action
         for frame in range(0, 25, 4):
@@ -208,13 +208,16 @@ def clips(rig):
                         joints["Forearm.R"].rotation_euler.x = 0.84 - 0.16 * sweep
                     else:
                         joints["Forearm.L"].rotation_euler.x = 0.31
-                if name == "Rise":
+                if name in {"RiseProne", "RiseSupine"}:
                     fold = (1 + cos(phase / 2)) * 0.5
-                    joints["Hips"].location.y = -0.23 * fold
+                    face_down = name == "RiseProne"
+                    joints["Hips"].location.y = -0.50 * fold
+                    joints["Hips"].rotation_euler.x = (-0.74 if face_down else 0.92) * fold
                     joints["Thigh." + side].rotation_euler.x = fold * (1.04 if sign < 0 else 0.72)
                     joints["Shin." + side].rotation_euler.x = -1.60 * fold
                     joints["Chest"].rotation_euler.x = -0.30 * fold
-                    joints["UpperArm." + side].rotation_euler.x = 0.56 * fold
+                    joints["UpperArm." + side].rotation_euler.x = (1.20 if face_down else -0.61) * fold
+                    joints["Forearm." + side].rotation_euler.x = (0.30 if face_down else 0.74) * fold
                 if name == "Jump":
                     joints["Thigh." + side].rotation_euler.x = sign * 0.28
                     joints["Shin." + side].rotation_euler.x = -0.45

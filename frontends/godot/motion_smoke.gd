@@ -84,11 +84,31 @@ func _run() -> void:
     check(head_bone.get_bone_id() == rig.find_bone("Head") and head_bone.global_position.y < 1.15, "Physical head joint drops toward the floor")
     await capture(pawn, "fall")
     var saw_rise := false
-    for frame in 100:
+    for frame in 190:
         await physics_frame
-        saw_rise = saw_rise or pawn.body_mesh.motion == &"Rise"
+        saw_rise = saw_rise or pawn.body_mesh.motion in [&"RiseProne", &"RiseSupine"]
     check(saw_rise, "Ground recovery blends an authored rising pose into the same rig")
     check(pawn.fall_time == 0.0 and not pawn.body_mesh.simulator.is_simulating_physics() and rig == pawn.body_mesh.skeleton, "Recovery preserves the original rig")
+    var falls: Array[StringName] = []
+    for push: Vector3 in [Vector3.BACK, Vector3.FORWARD]:
+        pawn.reset_at(Vector3(-3.0, 0.02, 6.5))
+        await frames(25)
+        pawn.begin_fall(push)
+        var finished := false
+        for tick in 230:
+            await physics_frame
+            if pawn.body_mesh.recovering and not finished:
+                var physical := pawn.body_mesh.simulator
+                check(physical.chest.get_child(0).shape is BoxShape3D and physical.head.get_child(0).shape is CapsuleShape3D, "Torso and head have anatomical colliders")
+                check(physical.get_node("Physical_Shin_L").joint_type == PhysicalBone3D.JOINT_TYPE_HINGE, "Knees have limited hinge joints")
+                check(pawn.body_mesh.rise_clip == physical.recovery_pose(), "Recovery choice matches measured chest orientation")
+                falls.append(pawn.body_mesh.rise_clip)
+                await capture(pawn, str(pawn.body_mesh.rise_clip))
+                finished = true
+            if pawn.fall_time == 0:
+                break
+        check(finished and pawn.fall_time == 0 and pawn.body_mesh.skeleton == rig, "Both landings recover on the original skeleton")
+    check(falls.has(&"RiseProne") and falls.has(&"RiseSupine"), "Opposite falls exercise prone and supine recoveries")
     pawn.body_mesh.set_appearance(1)
     await capture(pawn, "service-cap")
     var feedback := preload("res://foundry/arcade_feedback.gd").new()

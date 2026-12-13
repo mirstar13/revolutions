@@ -153,7 +153,7 @@ func pulse(origin: Vector3, endpoint: Vector3, shielded := false) -> void:
     tone.global_position = endpoint
     tone.stream = Returned if shielded else Sent
     tone.pitch_scale = 1.18 if pattern == &"Prism" else 1.0
-    if AudioServer.get_driver_name() != "Dummy":
+    if AudioServer.get_driver_name() != "Dummy" and DisplayServer.get_name() != "headless":
         tone.play()
     cue = create_tween()
     if not reduced_effects and origin.distance_squared_to(endpoint) > 0.001:
@@ -167,6 +167,8 @@ func pulse(origin: Vector3, endpoint: Vector3, shielded := false) -> void:
     cue.tween_callback(caption.hide)
 
 func _exit_tree() -> void:
+    tone.stop()
+    tone.stream = null
     unequip()
     if is_instance_valid(receiver):
         receiver.queue_free()

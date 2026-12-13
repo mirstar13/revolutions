@@ -64,7 +64,7 @@ Both models were authored for Revolutions. The editable sources and exports are 
 
 Rebuild the original 22.05 kHz mono concrete, wood and steel contact samples with `python3 asset_sources/foundry/contact_audio.py`. The same spatial emitter pool serves footsteps, the hinged door and rigid-body impacts. [Editable audio source](foundry/contact_audio.py)
 
-The workwear rig also exports an interchangeable service-cap head with a broad jaw and tied hair. Velin assigns the two silhouettes by stable resident ID, including modest height and shoulder-width differences. Both heads use the camera head layer. The same Blender source authors separate run, lateral step, crouch and crouch-walk loops. Each uses the existing 13-bone rig, metre scale and feet origin. The pawn's temporary physical bones and grip targets are created in Godot.
+The workwear rig also exports an interchangeable service-cap head with a broad jaw and tied hair. Velin assigns silhouettes by stable resident ID, including modest height and shoulder-width differences. All heads use the camera head layer. The same Blender source authors separate run, lateral step, crouch and crouch-walk loops. Each uses the existing 13-bone rig, metre scale and feet origin. The pawn's temporary physical bones and grip targets are created in Godot.
 
 Foundry's load-test bench reuses the named component meshes in `industrial/courtyard_bench.sculta`. The two detachable boards are `seat_front` and `seat_middle`. Preserve these names and individual mesh origins when exporting. The remaining slat and legs supply the damaged silhouette and colliders. Both configurations use the original bench materials.
 
@@ -79,4 +79,4 @@ blender -b --factory-startup --python-exit-code 1 -P asset_sources/foundry/signa
 python3 asset_sources/foundry/signal_tones.py
 ```
 
-The workwear source includes a third spectacle-wearing head, idle and signaling poses for the hoop game, and a rising pose used during recovery from a physical fall.
+The workwear source includes a third spectacle-wearing head, idle and signaling poses for the hoop game, and separate prone and supine rise clips. Godot samples the physical chest orientation after settling and blends the corresponding clip into the same skeleton.

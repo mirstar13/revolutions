@@ -1,14 +1,22 @@
 extends Node3D
 ## Shared workwear rig. Motion changes its pose without changing the collision body.
 
+const WorkwearPhysics := preload("res://workwear_physics.gd")
 const Model := preload("res://assets/characters/workwear.glb")
-const CLIPS := [&"Idle", &"Walk", &"CarryIdle", &"Carry", &"Jump", &"Run", &"Crouch", &"CrouchWalk", &"Sidestep", &"SignalReady", &"SignalPulse", &"Rise"]
+const CLIPS := [&"Idle", &"Walk", &"CarryIdle", &"Carry", &"Jump", &"Run", &"Crouch", &"CrouchWalk", &"Sidestep", &"SignalReady", &"SignalPulse", &"RiseProne", &"RiseSupine"]
 
 var figure := Model.instantiate() as Node3D
 var animator: AnimationPlayer
 var skeleton: Skeleton3D
 var motion: StringName = &""
-var simulator: PhysicalBoneSimulator3D
+var simulator: WorkwearPhysics
+var fall_actor: CharacterBody3D
+var fall_time := 0.0
+var fall_age := 0.0
+var quiet_time := 0.0
+var rise_clip: StringName = &"RiseProne"
+const RISE_TIME := 0.54
+const MAX_SETTLE_TIME := 2.30
 var regular_head: MeshInstance3D
 var service_head: MeshInstance3D
 var spectacle_head: MeshInstance3D
@@ -40,7 +48,9 @@ func _ready() -> void:
             push_error("The workwear rig is missing %s" % clip)
             return
         animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-    animator.get_animation(&"Rise").loop_mode = Animation.LOOP_NONE
+    animator.get_animation(&"RiseProne").loop_mode = Animation.LOOP_NONE
+    animator.get_animation(&"RiseSupine").loop_mode = Animation.LOOP_NONE
+    set_physics_process(false)
     set_process(false)
     pose(0.0)
 
@@ -78,15 +88,15 @@ func pose(speed: float, grounded := true, carrying := false, crouched := false, 
     if not grounded:
         clip = &"Jump"
     if recovering:
-        clip = &"Rise"
+        clip = rise_clip
     if not animator.has_animation(clip):
         return
     if clip != motion:
         animator.play(clip, 0.16)
         motion = clip
     animator.speed_scale = clampf(speed / 3.4, 0.25, 1.65) if moving and grounded else 1.0
-    if clip == &"Rise":
-        animator.speed_scale = 2.8
+    if recovering:
+        animator.speed_scale = 1.0 / RISE_TIME
     if clip == &"SignalPulse":
         animator.speed_scale = 2.4
     if moving and grounded and (direction.y > 0.3 or (clip == &"Sidestep" and direction.x < 0.0)):
@@ -109,32 +119,47 @@ func set_appearance(variant: int) -> void:
     spectacle_head.visible = variant % 3 == 2
     figure.scale = Vector3(1.06, 0.97, 1.04) if service_head.visible else (Vector3(0.96, 1.035, 0.97) if spectacle_head.visible else Vector3.ONE)
 
-func start_fall(actor: CharacterBody3D) -> void:
+func start_fall(actor: CharacterBody3D, direction := Vector3.ZERO) -> void:
+    if fall_time > 0:
+        return
     if simulator == null:
-        simulator = PhysicalBoneSimulator3D.new()
+        simulator = WorkwearPhysics.new()
         skeleton.add_child(simulator)
-        for index in skeleton.get_bone_count():
-            var bone := PhysicalBone3D.new()
-            var joint_name := skeleton.get_bone_name(index)
-            bone.name = "Physical_" + joint_name.replace(".", "_")
-            bone.bone_name = joint_name
-            bone.joint_type = PhysicalBone3D.JOINT_TYPE_NONE if index == 0 else PhysicalBone3D.JOINT_TYPE_PIN
-            bone.collision_layer = 0
-            bone.collision_mask = 1
-            bone.mass = 4.0 if joint_name in ["Hips", "Chest"] else 1.0
-            var shape := SphereShape3D.new()
-            shape.radius = 0.14 if bone.mass > 1.0 else 0.075
-            var collider := CollisionShape3D.new()
-            collider.shape = shape
-            bone.add_child(collider)
-            simulator.add_child(bone)
-            bone.add_collision_exception_with(actor)
-    simulator.influence = 1.0
-    simulator.physical_bones_start_simulation()
-    for child: PhysicalBone3D in simulator.get_children():
-        child.apply_central_impulse(actor.global_basis.x * 0.8)
+        simulator.configure(skeleton, actor)
+    fall_actor = actor
+    fall_age = 0.0
+    quiet_time = 0.0
+    recovering = false
+    fall_time = MAX_SETTLE_TIME + RISE_TIME
+    if direction.length_squared() < 0.01:
+        direction = Vector3(actor.velocity.x, 0.0, actor.velocity.z)
+        if direction.length_squared() < 0.01:
+            direction = -actor.global_basis.z
+    simulator.topple(direction.normalized())
+    set_physics_process(true)
+
+func _physics_process(delta: float) -> void:
+    if recovering:
+        fall_time = maxf(0.0, fall_time - delta)
+        simulator.influence = smoothstep(0.0, RISE_TIME, fall_time)
+        if fall_time == 0:
+            stop_fall()
+        return
+    fall_age += delta
+    fall_time = maxf(RISE_TIME, MAX_SETTLE_TIME + RISE_TIME - fall_age)
+    quiet_time = quiet_time + delta if simulator.is_settled() else 0.0
+    # Ground contact and a brief still interval let a landing finish. A bounded
+    # fallback permits recovery when an articulated joint jitters on a step.
+    if fall_actor.is_on_floor() and ((fall_age > 0.50 and quiet_time >= 0.18) or fall_age >= MAX_SETTLE_TIME):
+        rise_clip = simulator.recovery_pose()
+        recovering = true
+        fall_time = RISE_TIME
+        pose(0.0)
 
 func stop_fall() -> void:
     if simulator != null:
         simulator.physical_bones_stop_simulation()
         simulator.influence = 0.0
+    fall_time = 0.0
+    recovering = false
+    set_physics_process(false)
