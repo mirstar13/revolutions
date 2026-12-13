@@ -239,7 +239,22 @@ fn validate_entities(
     Ok(())
 }
 impl World {
+    /// Verify stored projections against the complete journal at import/export boundaries.
     pub fn validate(&self) -> Result<()> {
+        self.validate_committed_state()?;
+        let mut reconstructed = BTreeMap::new();
+        if self.projects_social_state() {
+            for event in &self.events {
+                relationships::project_event(&self.scenario, event, &mut reconstructed);
+            }
+        }
+        if reconstructed != self.social_experience {
+            return Err("social experience disagrees with participant history".into());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn validate_committed_state(&self) -> Result<()> {
         if self.schema != SCHEMA || self.rules != RULES {
             return Err("unsupported snapshot schema/rules".into());
         }

@@ -250,3 +250,7 @@ The rendered review checked character framing, the counter price, the assembly m
 To check the live inspector, launch `cargo run --locked -p sim-cli -- developer-observe --save <path>`. Open the printed address, step one day, run and pause, advance 30 days, and start again with another seed. Check event totals, journal buffer memory, timing and the active Legends route after stepping. Replay the source save to verify its digest after the session.
 
 Run the complete Rust workspace tests plus the Godot motion and Foundry suites for this cycle. The operator-change test changes the live clinic operator between service days, then validates the full support stream. Inventory tests compare merchant sale and organizational loan title after restore and replay.
+
+### Social projection costs
+
+Run `cargo run --release --locked -p sim-core --example social_read_cost` for the two social rules on the 12-person industrial fixture with seed 42. A Linux cloud run with 365 days and 931 events measured a median developer snapshot of 67 µs under v2 and 2 µs under v3 across 15 reads per world. Comprehensive verification took 142 µs and 304 µs respectively. Canonical snapshots grew from 216,833 to 223,970 bytes. These measurements cover a small resident roster and single-process CPU execution. At 30 days and 94 events, corresponding read times were 8 µs and 2 µs and verification times were 19 µs and 34 µs. Full validation deliberately reconstructs social records across all events.

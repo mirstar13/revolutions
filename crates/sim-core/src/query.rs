@@ -189,7 +189,7 @@ impl World {
                         .then(|| self.current_profile(p.id))
                         .flatten(),
                     initial_beliefs: profiles
-                        .filter(|s| s.version == 2 && actor.is_none_or(|id| id == p.id))
+                        .filter(|s| s.version >= 2 && actor.is_none_or(|id| id == p.id))
                         .and_then(|_| self.baseline_profile(p.id))
                         .map(|profile| profile.beliefs),
                     relationships: if actor.is_none_or(|id| id == p.id) {

@@ -66,7 +66,9 @@ impl World {
     pub(super) fn stage<T>(&mut self, apply: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         let mut transaction = Transaction::begin(self);
         let result = apply(&mut transaction.staged)?;
-        transaction.staged.validate()?;
+        // Social projections are updated only by emit on this staged clone.
+        // Import/export independently reconstructs them from the complete journal.
+        transaction.staged.validate_committed_state()?;
         transaction.commit();
         Ok(result)
     }

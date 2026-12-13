@@ -399,7 +399,7 @@ impl World {
                         self.scenario
                             .social_profiles
                             .as_ref()
-                            .is_some_and(|s| s.version == 2),
+                            .is_some_and(|s| s.version >= 2),
                     ),
                 );
                 if requested != office
@@ -455,10 +455,7 @@ impl World {
                     let eligible =
                         |id| id != term.holder && self.lending_qualification(id).is_some();
                     let former_deputy =
-                        self.shared_experiences(term.holder)
-                            .find_map(|(_, id, kind)| {
-                                (kind == MemoryKind::AppointedDeputy && eligible(id)).then_some(id)
-                            });
+                        self.most_recent_peer(term.holder, MemoryKind::AppointedDeputy, eligible);
                     former_deputy
                         .or_else(|| self.lending_residents().filter(|id| eligible(*id)).min())
                         .map(|to| LendingAction::Delegate { to })

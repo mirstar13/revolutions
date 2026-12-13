@@ -106,7 +106,7 @@ impl SocialProfiles {
     }
 
     pub(crate) fn validate(&self, scenario: &Scenario) -> Result<()> {
-        if !(1..=2).contains(&self.version)
+        if !(1..=3).contains(&self.version)
             || (self.version == 1 && self.residents.is_empty())
             || self.platforms.is_empty()
         {
@@ -172,7 +172,7 @@ impl World {
         if let Some(authored) = profiles.resident(id) {
             return Some(authored.clone());
         }
-        if profiles.version != 2 {
+        if profiles.version < 2 {
             return None;
         }
         let mut key = self.seed ^ (u64::from(id.0) << 32);
@@ -212,7 +212,11 @@ impl World {
 
     pub(crate) fn current_profile(&self, id: PersonId) -> Option<ResidentProfile> {
         let mut profile = self.baseline_profile(id)?;
-        if self.scenario.social_profiles.as_ref()?.version == 2 {
+        if self.projects_social_state() {
+            if let Some(record) = self.social_experience.get(&id) {
+                record.apply_beliefs(&mut profile);
+            }
+        } else if self.scenario.social_profiles.as_ref()?.version == 2 {
             // People update their views only through work or services they directly took part in.
             // Repeated encounters yield a small, bounded change relative to initial convictions.
             let mut work = 0u8;
@@ -290,6 +294,12 @@ impl World {
             70 - i16::from(profile.civic_engagement) / 2 + i16::from(traits.caution) / 10;
         let peers: BTreeSet<_> = if traits.sociability == 0 {
             BTreeSet::new()
+        } else if self.projects_social_state() {
+            self.social_experience
+                .get(&actor.id)
+                .into_iter()
+                .flat_map(|r| r.recent_peers(self.tick))
+                .collect()
         } else {
             self.shared_experiences(actor.id)
                 .take_while(|(day, _, _)| self.tick.saturating_sub(*day) <= 14)

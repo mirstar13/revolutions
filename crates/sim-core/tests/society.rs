@@ -258,3 +258,96 @@ fn repeated_shared_shifts_change_a_borderline_affiliation_decision() {
     world.advance(7).unwrap();
     assert!(world.people()[&PersonId(2)].memberships.contains(&OrgId(3)));
 }
+
+#[test]
+fn materialized_ties_remember_the_helper_and_reject_false_history() {
+    let source = Scenario::parse(include_str!("../../../scenarios/foundry_01.toml")).unwrap();
+    let def = source.encounters[0].clone();
+    let actor = source.neutral_actor;
+    let helper = def.helper;
+    let observer = PersonId(104);
+    assert_ne!(observer, helper);
+    let mut world = World::new(source, 1).unwrap();
+    let submit = |world: &mut World, action, at| {
+        world.submit(
+            Controller { character: actor },
+            Envelope {
+                id: world.next_command_id(),
+                actor,
+                command: Command::Encounter {
+                    encounter: def.id,
+                    action,
+                    at,
+                },
+            },
+        )
+    };
+    submit(&mut world, EncounterAction::Begin, def.desk).unwrap();
+    let mut success = world.clone();
+    submit(&mut success, EncounterAction::Assist, def.station).unwrap();
+    let shared = success.snapshot(ViewContext::Actor(helper)).unwrap();
+    assert_eq!(shared.memories[0].kind, MemoryKind::ResolvedIncident);
+    assert_eq!(shared.memories[0].peer, actor);
+    let outsider = success.snapshot(ViewContext::Actor(observer)).unwrap();
+    assert!(outsider.memories.is_empty());
+    assert!(outsider.people.iter().all(|p| p.relationships.is_empty()));
+    let accepted = success.clone();
+    assert!(submit(&mut success, EncounterAction::Assist, def.station).is_err());
+    assert_eq!(success, accepted);
+    assert_eq!(success, success.replay().unwrap());
+
+    submit(&mut world, EncounterAction::Abandon, def.desk).unwrap();
+    let report = world.snapshot(ViewContext::Developer).unwrap();
+    let tie = |who| {
+        &report
+            .people
+            .iter()
+            .find(|p| p.id == who)
+            .unwrap()
+            .relationships[0]
+    };
+    assert_eq!(tie(actor).resentment, 0);
+    assert_eq!(tie(helper).resentment, 2);
+    let bytes = world.canonical_bytes().unwrap();
+    let loaded = World::from_snapshot(&bytes).unwrap();
+    assert_eq!(world, loaded.replay().unwrap());
+    let mut corrupted: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    corrupted["social_experience"][helper.0.to_string()]["peers"][actor.0.to_string()]["tie"]["trust"] =
+        99.into();
+    assert!(World::from_snapshot(&serde_json::to_vec(&corrupted).unwrap()).is_err());
+}
+
+#[test]
+fn clinic_staff_record_partial_and_full_service_differently() {
+    let source = scenario();
+    let clinic = source.clinic;
+    let staff = source
+        .people
+        .iter()
+        .find(|p| p.employment == Some(clinic))
+        .unwrap()
+        .id;
+    let service = |stock| {
+        let mut fixture = source.clone();
+        fixture.service_per_day = 3;
+        fixture
+            .institutions
+            .iter_mut()
+            .find(|i| i.id == clinic)
+            .unwrap()
+            .stock = stock;
+        let rules = SocialProfiles::parse(include_str!(
+            "../../../scenarios/velin_social_profiles_v3.toml"
+        ))
+        .unwrap();
+        let mut world = World::new(fixture.with_social_profiles(rules).unwrap(), 42).unwrap();
+        world.advance(1).unwrap();
+        world.validate().unwrap();
+        let state = serde_json::to_value(&world).unwrap();
+        state["social_experience"][staff.0.to_string()]["service"]
+            .as_i64()
+            .unwrap()
+    };
+    assert_eq!(service(1), -1);
+    assert_eq!(service(3), 1);
+}

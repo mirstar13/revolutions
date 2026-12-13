@@ -71,7 +71,7 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
                 "../../../scenarios/east_quay.toml"
             ))?)?
             .with_social_profiles(SocialProfiles::parse(include_str!(
-                "../../../scenarios/velin_social_profiles_v2.toml"
+                "../../../scenarios/velin_social_profiles_v3.toml"
             ))?)?
             .with_quarter(QuarterContent::parse(include_str!(
                 "../../../scenarios/workers_quarter.toml"

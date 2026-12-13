@@ -225,3 +225,8 @@ selection = "Majority"
 position = "Assembly representative"
 term_days = 5
 activation_day = 2
+
+[social_profiles]
+version = 3
+residents = []
+platforms = [{ organization = 102, positions = { local_autonomy = 5, worker_representation = 45, public_services = 20 } }]

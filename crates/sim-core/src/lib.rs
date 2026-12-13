@@ -96,6 +96,8 @@ pub struct World {
     events: Vec<Event>,
     claims: Vec<Claim>,
     history: HistoryIndex,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    social_experience: BTreeMap<PersonId, relationships::SocialExperience>,
     accepted: Vec<Accepted>,
     produced: u64,
     consumed: u64,
@@ -279,6 +281,7 @@ impl World {
             events: vec![],
             claims: vec![],
             history: HistoryIndex::default(),
+            social_experience: BTreeMap::new(),
             accepted: vec![],
             produced: 0,
             consumed: 0,
@@ -565,7 +568,7 @@ impl World {
                             self.scenario
                                 .social_profiles
                                 .as_ref()
-                                .is_some_and(|s| s.version == 2),
+                                .is_some_and(|s| s.version >= 2),
                         ),
                     );
                 }
@@ -1166,6 +1169,9 @@ impl World {
             causes,
             audience,
         };
+        if self.projects_social_state() {
+            relationships::project_event(&self.scenario, &event, &mut self.social_experience);
+        }
         self.history.add(&event);
         self.events.push(event);
         Ok(id)

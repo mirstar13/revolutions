@@ -282,9 +282,11 @@ impl World {
             .district_view(Some(listener))
             .is_some_and(|view| view.service_ready)
         {
-            let shared_delivery = self.shared_experiences(resident).any(|(_, peer, memory)| {
-                peer == listener && memory == MemoryKind::DeliveredClinicSupplies
-            });
+            let shared_delivery = self
+                .most_recent_peer(resident, MemoryKind::DeliveredClinicSupplies, |peer| {
+                    peer == listener
+                })
+                .is_some();
             if shared_delivery {
                 "The intake is open. We brought those supplies in together."
             } else {
