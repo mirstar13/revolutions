@@ -254,3 +254,20 @@ Run the complete Rust workspace tests plus the Godot motion and Foundry suites f
 ### Social projection costs
 
 Run `cargo run --release --locked -p sim-core --example social_read_cost` for the two social rules on the 12-person industrial fixture with seed 42. A Linux cloud run with 365 days and 931 events measured a median developer snapshot of 67 µs under v2 and 2 µs under v3 across 15 reads per world. Comprehensive verification took 142 µs and 304 µs respectively. Canonical snapshots grew from 216,833 to 223,970 bytes. These measurements cover a small resident roster and single-process CPU execution. At 30 days and 94 events, corresponding read times were 8 µs and 2 µs and verification times were 19 µs and 34 µs. Full validation deliberately reconstructs social records across all events.
+
+### Millennium replay and population costs
+
+The full version 2 Velin fixture uses the reviewed campaign's version 2 profiles, inventory and public sentiment with seed 42. The 1,000-day digest is `4b89cd676ee08ad50f2c79030e568058df0e7df43abbbc9a6cec6f667fe8ef67`. Its regression saves to SQLite, loads and replays the journal. Both OS workflows run the test. The separate version 1 digest remains `3ce3a52b3f1f47dd0e8796fda4a7f7ad2953bdb78617989a915a086c3626b3ab`. Reproduce with `cargo test --locked -p sim-cli --test cli 1000_day_digest`.
+
+Run `cargo run --locked -p sim-core --example population_cost` for six synthetic industrial-district workloads. These runs clone ordinary residents and retain full validation. A debug Linux run on AMD EPYC 9V74 produced the following elapsed milliseconds. Advance includes one comprehensive validation. Accept and reject are individual transactions. Serialize covers the developer snapshot JSON. Canonical bytes and event counts are emitted by the program.
+
+| People | Days | Advance | Accept | Reject | Full validation | Snapshot | Serialize |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+|100|7|1.28|0.62|0.07|0.51|0.05|0.51|
+|100|60|5.69|2.45|0.07|2.33|0.05|0.45|
+|1,000|7|8.61|5.27|0.48|4.75|0.45|4.10|
+|1,000|60|52.38|21.46|0.55|20.63|0.37|4.15|
+|10,000|7|96.93|53.69|5.01|48.00|4.27|42.86|
+|10,000|60|607.51|223.94|5.78|251.37|3.58|39.99|
+
+Peak resident memory across the six workloads was 73.6 MiB. The longest generated 80,151 events. Production profile cost and repeated social reads use the separate social benchmark above. The cost of validation grows with history even when handling a single accepted transfer.

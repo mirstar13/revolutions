@@ -99,6 +99,12 @@ func set_pattern(value: StringName) -> void:
         hand.queue_free()
         _mount_hand()
 
+func cycling_pose(fraction: float) -> void:
+    if is_instance_valid(hand):
+        var model := hand.get_child(0) as Node3D
+        model.rotation.x = PI * 0.5 - sin(fraction * PI) * 0.65
+        model.rotation.z = sin(fraction * PI) * 0.32
+
 func cell_status(current: int, maximum: int) -> void:
     cell_capacity = maxi(maximum, 0)
     cell_current = clampi(current, 0, cell_capacity)

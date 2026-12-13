@@ -75,4 +75,12 @@ for y, size in [(0.088, 0.028), (0.145, 0.021)]:
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=size, location=(0, y, 0))
     crystal = part("Resonator insert", dial)
     crystal.scale = (1, 1.4, 0.65)
+# Faceted pulse-projector housing with a suspended prism at the open nose.
+housing = stud("Faceted projector housing", 0.045, 0.20, (0, 0.092, -0.024), shell, 6)
+housing.rotation_euler.x = pi / 2
+for x in [-0.037, 0.037]:
+    runner = stud("Glazed side runner", 0.012, 0.22, (x, 0.15, -0.016), trim, 5)
+    runner.rotation_euler.x = pi / 2
+grip = stud("Angled palm grip", 0.031, 0.105, (0, 0.019, -0.066), shell, 5)
+grip.rotation_euler.x = -0.32
 export("prism_paddle")

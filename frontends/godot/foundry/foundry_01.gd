@@ -26,6 +26,7 @@ const Burst := preload("res://foundry/resonance_burst.gd")
 var burst: Burst
 var burst_gain := -12.0
 var camera_impulses := false
+var echo_pressure := 1.0
 var quiet_signals := false
 var crew: Crew
 var arena: Node3D
@@ -108,6 +109,7 @@ func _interface() -> void:
     panel.button("Reset scenario", reset_scenario)
     panel.choice("Spawn type", ["Shipping crate", "Tool case", "Maintenance bench"], _select_spawn)
     panel.button("Spawn in front of Ren", _spawn_prop)
+    panel.choice("Opponent pace", ["Standard", "Relaxed", "Quick"], _opponent_pace)
     panel.choice("Burst volume", ["Standard", "Quiet", "Muted"], _burst_volume)
     panel.choice("Camera impulse", ["Off", "On"], _burst_camera)
     panel.choice("Signal effects", ["Full", "Reduced"], _set_signal_effects)
@@ -179,6 +181,7 @@ func reset_scenario() -> void:
     arena.add_child(burst)
     echo_court = EchoCourt.new()
     arena.add_child(echo_court)
+    echo_court.pressure = echo_pressure
     echo_court.pawn = pawn
     echo_court.crew = crew
     echo_court.contact.connect(_signal_contact)
@@ -495,6 +498,10 @@ func _try_encounter(key: String) -> bool:
         else:
             _show_notice(panel.status.text)
     return true
+
+func _opponent_pace(index: int) -> void:
+    echo_pressure = [1.0, 0.65, 1.35][index]
+    echo_court.pressure = echo_pressure
 
 func _burst_volume(index: int) -> void:
     burst_gain = [-12.0, -22.0, -80.0][index]

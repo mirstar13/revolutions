@@ -7,6 +7,9 @@ var pawn: CharacterBody3D
 var crew: Node3D
 var local_id: int
 var active := false
+var pressure := 1.0
+var aimed_camera: Camera3D
+var original_fov := 75.0
 var cooldown := 0.0
 var charge := 0.0
 var echo_at := Vector3.ZERO
@@ -97,7 +100,7 @@ func in_court() -> bool:
 func hint() -> String:
     if not active or not in_court():
         return ""
-    return "Echo approaching · move off the ring" if warning.visible else "Click  Send    Q  Emitter    R  Cycle cell"
+    return "Echo approaching · move off the ring" if warning.visible else "Click  Fire    RMB  Aim    Q  Emitter    R  Cycle cell"
 
 func score_text() -> String:
     if row.is_empty() or row.phase == null or row.phase == "Abandon" or not in_court():
@@ -145,7 +148,24 @@ func _score(receiver: int) -> void:
                 worker.figure.start_fall(worker.body)
                 rival_recover = 1.45
 
+func _release_aim() -> void:
+    if is_instance_valid(aimed_camera):
+        aimed_camera.fov = original_fov
+    aimed_camera = null
+
+func _exit_tree() -> void:
+    _release_aim()
+
 func tick(delta: float) -> void:
+    var camera := get_viewport().get_camera_3d()
+    var aiming: bool = active and in_court() and pawn.movement_enabled and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+    if aimed_camera != camera or not aiming:
+        _release_aim()
+    if aiming and camera != null:
+        if aimed_camera == null:
+            aimed_camera = camera
+            original_fov = camera.fov
+        camera.fov = move_toward(camera.fov, original_fov * 0.78, delta * 110.0)
     if rival_recover > 0.0:
         rival_recover = maxf(rival_recover - delta, 0.0)
         if rival_recover == 0.0 and rival() != null:
@@ -160,10 +180,11 @@ func tick(delta: float) -> void:
     cooldown = maxf(0.0, cooldown - delta)
     if cycling > 0.0:
         cycling = maxf(0.0, cycling - delta)
+        outbound.cycling_pose(cycling / 1.15)
         if cycling == 0.0:
             cells[slot] = CAPACITY[slot]
             _display_cell()
-    charge += delta
+    charge += delta * pressure
     if charge >= 1.5 and not warning.visible:
         echo_at = pawn.global_position
         warning.global_position = echo_at + Vector3.UP * 0.07
