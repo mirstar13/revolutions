@@ -252,3 +252,10 @@ name = "Accounts reviewer"
 selection = "Majority"
 responsibility = "CertifyInspection"
 term_days = 20
+
+[[furniture]]
+id = "hall.rail_test"
+location = 101
+at = { x = -240, z = -1150 }
+contact = { radius_cm = 200 }
+profile = { material = "SteelRail", impact_cm_s = 550 }

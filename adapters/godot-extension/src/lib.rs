@@ -55,6 +55,7 @@ fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
     let scenario = if district {
         scenario
             .with_district(district_layout()?)?
+            .with_furniture(include_str!("../../../scenarios/velin_fixtures.toml"))?
             .with_neighborhood(NeighborhoodContent::parse(include_str!(
                 "../../../scenarios/velin_residents.toml"
             ))?)?
@@ -153,6 +154,18 @@ impl SimBridge {
                 .advance(days)?;
             self.view()
         })())
+    }
+    #[func]
+    fn service_fixture(&mut self, id: GString, rebuild: bool, x_cm: i32, z_cm: i32) -> GString {
+        response(self.submit(Command::Furniture {
+            id: id.to_string(),
+            action: if rebuild {
+                sim_core::FurnitureAction::Rebuild
+            } else {
+                sim_core::FurnitureAction::LoadTest
+            },
+            at: YardPoint { x: x_cm, z: z_cm },
+        }))
     }
     #[func]
     fn yard_action(&mut self, action: GString, x_cm: i32, z_cm: i32) -> GString {

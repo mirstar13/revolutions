@@ -51,7 +51,7 @@ impl FoundryBridge {
             "name": person.name,
             "active": person.active,
             "inventory": view.inventory,
-            "furniture": world.furniture_at(person.location).map(|(f, broken)| json!({"id":f.id,"at":f.at,"broken":broken})).collect::<Vec<_>>(),
+            "furniture": view.furniture,
             "encounters": world.encounter_views(actor)?,
             "stations": view.exertion_stations,
             "condition": world.character_condition(actor),

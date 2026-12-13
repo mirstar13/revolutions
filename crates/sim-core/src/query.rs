@@ -67,6 +67,8 @@ pub struct LocationView {
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct SnapshotView {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub furniture: Vec<FixtureView>,
     pub tick: u64,
     pub actor: Option<PersonId>,
     pub people: Vec<PersonView>,
@@ -155,7 +157,24 @@ impl World {
                 positions: charter.positions,
             });
         }
+        let visible_site = actor
+            .and_then(|id| self.people.get(&id))
+            .map(|person| person.location);
+        let furniture = self
+            .scenario
+            .furniture
+            .iter()
+            .filter(|f| visible_site.is_none_or(|location| location == f.location))
+            .map(|f| FixtureView {
+                id: f.id.clone(),
+                at: f.at,
+                radius_cm: f.contact.radius_cm,
+                profile: f.profile(),
+                broken: self.broken_furniture.contains(&f.id),
+            })
+            .collect();
         Ok(SnapshotView {
+            furniture,
             tick: self.tick,
             exertion_stations: self.scenario.exertion,
             actor,

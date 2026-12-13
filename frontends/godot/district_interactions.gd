@@ -13,6 +13,8 @@ static func visible(origin: Vector3, target: Vector3, body: CollisionObject3D) -
 func discover(yard: Node3D) -> String:
     if yard.model.own_health == 0:
         return "ReturnToEntrance"
+    if not yard.fixture_contact().is_empty():
+        return "ServiceFixture"
     if yard.inventory != null and not yard.inventory.interaction(yard).is_empty():
         return "Inventory"
     if yard.block != null:
@@ -77,6 +79,8 @@ func step(yard: Node3D, delta: float) -> void:
         "RestoreRelay": "E  Inspect relay controls" if yard.rack.visible else "E  Restore relay",
         "UseAid": "E  Use first aid",
     }.get(action, "Click  Pulse automaton" if can_pulse else "")
+    if action == "ServiceFixture":
+        hint = "E  Replace barrier rails" if yard.fixture_contact().broken else "E  Test barrier coupling"
     if action == "Inventory":
         hint = yard.inventory.interaction(yard).get("hint", "")
     if action.is_empty() and not yard.console_focused and yard.model.route == null and yard._near(yard.encounter.global_position, yard.encounter.cycle.reach + 1.5):

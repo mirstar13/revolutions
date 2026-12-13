@@ -17,7 +17,9 @@ pub use encounter::{EncounterAction, EncounterDefinition, EncounterId, Encounter
 mod exertion;
 pub use exertion::{ActivityContact, CharacterCondition, ConditionPolicy, ExertionStations};
 mod furniture;
-pub use furniture::{FurnitureAction, FurnitureFixture};
+pub use furniture::{
+    FixtureMaterial, FixtureProfile, FixtureView, FurnitureAction, FurnitureFixture,
+};
 mod inventory;
 mod lending;
 mod model;

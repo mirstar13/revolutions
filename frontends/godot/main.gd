@@ -110,7 +110,7 @@ func _button(parent: Node, title: String, action: Callable) -> Button:
     parent.add_child(button)
     return button
 
-func _receive(encoded: String) -> bool:
+func _receive(encoded: String, scatter := false, restored := false) -> bool:
     var response: Dictionary = JSON.parse_string(encoded)
     if not response.get("ok", false):
         status.text = str(response.get("error", "Invalid native response"))
@@ -123,6 +123,7 @@ func _receive(encoded: String) -> bool:
     yard.update_companion(state.get("companion", {}))
     yard.update_model(state.yard)
     yard.update_inventory(state.get("inventory", {}))
+    yard.sync_furniture(state.get("furniture", []), scatter, restored)
     if yard.block != null:
         yard.block.update_neighborhood(state.get("neighborhood", {}))
         yard.block.update_workshop(yard, state.get("workshop", {}))
@@ -284,7 +285,7 @@ func _save() -> void:
         status.text = "Campaign saved"
 
 func _load() -> void:
-    if _receive(bridge.load_campaign(_save_path())):
+    if _receive(bridge.load_campaign(_save_path()), false, true):
         yard.reset_position()
         district_elapsed = 0.0
         status.text = "Campaign loaded · entrance checkpoint"
@@ -305,6 +306,11 @@ func _yard_action(action: String, at: Vector3) -> void:
         return
     if action == "ReadQuarterNotice":
         yard.flash_notice(yard.block.quarter.notice())
+        return
+    if action == "ServiceFixture":
+        var fixture: Dictionary = yard.fixture_contact()
+        if not fixture.is_empty():
+            _receive(bridge.service_fixture(fixture.id, fixture.broken, x_cm, z_cm), true)
         return
     if action == "Inventory":
         var use: Dictionary = yard.inventory.interaction(yard)

@@ -1,0 +1,4 @@
+{
+  "WoodSlats": {"name":"Slat load test", "label":"SLAT LOAD TEST", "bounds":[1.76,0.501,0.46], "mass_kg":13.0, "material":"wood", "audio":"wood", "condition":75, "capabilities":["fixture"], "detachable":["seat_front","seat_middle"], "fragment_bounce":0.08, "fragment_friction":0.83, "fragment_kg":1.8,"decay_seconds":7.0},
+  "SteelRail": {"name":"Barrier coupling", "label":"BARRIER COUPLING", "bounds":[2.4,1.08,0.18], "mass_kg":32.0, "material":"metal", "audio":"metal", "condition":85, "capabilities":["fixture"], "detachable":["Cross rail*"], "fragment_bounce":0.23, "fragment_friction":0.52, "fragment_kg":3.8,"decay_seconds":9.0}
+}

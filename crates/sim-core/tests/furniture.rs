@@ -59,3 +59,35 @@ fn broken_fixture_is_validated_rebuilt_and_replayed_with_stable_identity() {
     value["broken_furniture"] = serde_json::json!([]);
     assert!(World::from_snapshot(&serde_json::to_vec(&value).unwrap()).is_err());
 }
+
+#[test]
+fn material_threshold_is_replayed_from_authored_content() {
+    let source = Scenario::parse(include_str!("../../../scenarios/industrial_district.toml"))
+        .unwrap()
+        .with_furniture(include_str!("../../../scenarios/velin_fixtures.toml"))
+        .unwrap();
+    let fixture = source.furniture[0].clone();
+    let mut world = World::new(source, 1).unwrap();
+    world.bind_local_player().unwrap();
+    let submit = |world: &mut World, speed| {
+        let c = world.player_controller();
+        world.submit(
+            c,
+            Envelope {
+                id: world.next_command_id(),
+                actor: c.character,
+                command: Command::Furniture {
+                    id: fixture.id.clone(),
+                    at: fixture.at,
+                    action: FurnitureAction::Impact { speed_cm_s: speed },
+                },
+            },
+        )
+    };
+    let before = world.clone();
+    assert!(submit(&mut world, 549).is_err());
+    assert_eq!(before, world);
+    submit(&mut world, 550).unwrap();
+    assert_eq!(world.replay().unwrap(), world);
+    assert!(world.furniture_at(fixture.location).next().unwrap().1);
+}

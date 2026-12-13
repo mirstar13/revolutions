@@ -167,15 +167,13 @@ func reset_scenario() -> void:
     fixtures.clear()
     for data: Dictionary in state.furniture:
         var fixture := LoadFixture.new()
-        var spec: Dictionary = interactions.definitions[&"bench"].duplicate()
-        spec.name = "Slat load test"
-        spec.capabilities = ["fixture"]
-        fixture.configure_fixture(StringName(data.id), spec, ASSETS.courtyard_bench)
+        fixture.configure_fixture(data)
         arena.add_child(fixture)
         fixture.position = Vector3(data.at.x * 0.01, fixture.bounds.y * 0.5, data.at.z * 0.01)
         fixtures[fixture.instance_id] = fixture
+        fixture.impact.connect(interactions.audio.play_contact)
         fixture.overloaded.connect(_impact_fixture, CONNECT_DEFERRED)
-        facility.label_at("SLAT LOAD TEST", fixture.position + Vector3.UP * 0.83, 0.005)
+        facility.label_at(fixture.definition.label, fixture.position + Vector3.UP * (fixture.bounds.y * 0.5 + 0.58), 0.005)
     _sync_furniture(false)
     pawn.foot_contact.connect(_step_sound)
     sprint_meters = 0.0
@@ -401,7 +399,7 @@ func _contact_hint() -> String:
     if _at_terminal():
         return "E  Read control terminal"
     if last_target is LoadFixture:
-        return "E  Replace seat slats" if last_target.broken else "E  Run bench load test"
+        return "E  Restore " + last_target.definition.name if last_target.broken else "E  Load test " + last_target.definition.name
     if last_target is Door:
         return "E  Swing office door"
     if interactions.held != null:
@@ -449,8 +447,8 @@ func _impact_fixture(fixture: LoadFixture, speed: int) -> void:
 func _change_fixture(fixture: LoadFixture, mode: String, speed := 0) -> void:
     if _receive(bridge.change_furniture(fixture.instance_id, mode, speed, roundi(pawn.position.x * 100), roundi(pawn.position.z * 100))):
         _sync_furniture(true)
-        interactions.audio.play_contact(fixture.position, &"wood", 0.95)
-        _show_notice("Seat slats failed" if fixture.broken else "Seat slats replaced")
+        interactions.audio.play_contact(fixture.position, fixture.definition.audio, 0.95)
+        _show_notice("Fixture failed" if fixture.broken else "Fixture rebuilt")
     else:
         _show_notice(panel.status.text)
 
