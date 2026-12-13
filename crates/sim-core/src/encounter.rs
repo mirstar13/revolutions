@@ -3,6 +3,54 @@
 use crate::*;
 use std::collections::BTreeSet;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignalRules {
+    pub emitters: [ItemId; 2],
+    pub rival_emitter: ItemId,
+    pub shields: u8,
+    pub radius_cm: u16,
+}
+
+/// Receiver charges consumed by confirmed contacts during one round.
+#[derive(Debug, Default, Clone, Copy, Serialize)]
+pub struct SignalScore {
+    pub round: u32,
+    pub disabled_receiver: Option<PersonId>,
+    pub player_hits: u8,
+    pub rival_hits: u8,
+}
+
+impl SignalScore {
+    fn finished(self, rules: SignalRules) -> bool {
+        self.player_hits >= rules.shields || self.rival_hits >= rules.shields
+    }
+
+    fn register(
+        &mut self,
+        rules: SignalRules,
+        beat: u8,
+        recipient: PersonId,
+        actor: PersonId,
+        rival: PersonId,
+    ) -> Result<()> {
+        if self.finished(rules) || beat != self.player_hits + self.rival_hits + 1 {
+            return Err("expired or out-of-sequence signal contact".into());
+        }
+        if recipient == rival {
+            self.player_hits += 1;
+        } else if recipient == actor {
+            self.rival_hits += 1;
+        } else {
+            return Err("receiver is outside the round".into());
+        }
+        if self.finished(rules) {
+            self.disabled_receiver = Some(recipient);
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct EncounterId(pub u32);
@@ -19,16 +67,28 @@ pub struct EncounterDefinition {
     pub desk: YardPoint,
     pub station: YardPoint,
     pub contact: StationContact,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub route: Vec<YardPoint>,
     // An observed carried load can open a handling incident.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub requires_load: Option<ItemId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signal: Option<SignalRules>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EncounterAction {
+    Tag {
+        round: u32,
+        beat: u8,
+        recipient: PersonId,
+        emitter: ItemId,
+    },
     Begin,
     Assist,
     Delegate,
+    Assign,
+    Waypoint(u8),
     Interrupt,
     Resume,
     Abandon,
@@ -41,29 +101,94 @@ pub struct EncounterView<'a> {
     pub phase: Option<EncounterAction>,
     pub available: bool,
     pub helper_duty: &'static str,
+    pub next_waypoint: usize,
+    pub helper_at: YardPoint,
+    pub helper_room: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub score: Option<SignalScore>,
 }
 
 impl EncounterAction {
     pub(crate) fn worker(self, actor: PersonId, helper: PersonId) -> Option<PersonId> {
         match self {
+            Self::Tag { recipient, .. } => Some(recipient),
             Self::Assist => Some(actor),
             Self::Delegate => Some(helper),
             _ => None,
         }
     }
 
-    fn accepts(self, previous: Option<Self>) -> bool {
+    fn check(
+        self,
+        def: &EncounterDefinition,
+        prior: Option<Self>,
+        score: &mut SignalScore,
+        actor: PersonId,
+        at: YardPoint,
+    ) -> Result<()> {
+        if let Some(rules) = def.signal {
+            let active = matches!(prior, Some(Self::Begin | Self::Tag { .. }));
+            match self {
+                Self::Tag {
+                    round,
+                    beat,
+                    recipient,
+                    emitter,
+                } if active && round == score.round => {
+                    if (recipient == actor && emitter != rules.rival_emitter)
+                        || (recipient != actor && !rules.emitters.contains(&emitter))
+                    {
+                        return Err("invalid signal source".into());
+                    }
+                    at.require_contact(def.station, i64::from(rules.radius_cm))?;
+                    score.register(rules, beat, recipient, actor, def.helper)?;
+                    return Ok(());
+                }
+                Self::Begin
+                    if prior.is_none() || prior == Some(Self::Abandon) || score.finished(rules) => {
+                }
+                Self::Abandon if active && !score.finished(rules) => (),
+                _ => return Err("signal round unavailable".into()),
+            }
+        } else if !self.accepts(prior, def.route.len()) {
+            return Err("incident transition unavailable".into());
+        }
+        at.require_contact(
+            self.destination(def),
+            if matches!(self, Self::Waypoint(_)) {
+                35
+            } else {
+                def.contact.radius()
+            },
+        )
+    }
+
+    fn accepts(self, previous: Option<Self>, route_len: usize) -> bool {
         use EncounterAction::*;
         match self {
+            Tag { .. } => false,
             Begin => previous.is_none(),
-            Assist | Delegate | Interrupt => matches!(previous, Some(Begin | Resume)),
+            Assign => route_len > 0 && matches!(previous, Some(Begin | Resume)),
+            Waypoint(n) => {
+                usize::from(n) < route_len
+                    && previous == Some(if n == 0 { Assign } else { Waypoint(n - 1) })
+            }
+            Delegate if route_len > 0 => previous == Some(Waypoint((route_len - 1) as u8)),
+            Interrupt => matches!(previous, Some(Begin | Resume | Assign | Waypoint(_))),
+            Assist | Delegate => matches!(previous, Some(Begin | Resume)),
             Resume => previous == Some(Interrupt),
-            Abandon => matches!(previous, Some(Begin | Resume | Interrupt)),
+            Abandon => matches!(
+                previous,
+                Some(Begin | Resume | Interrupt | Assign | Waypoint(_))
+            ),
         }
     }
 
     fn destination(self, def: &EncounterDefinition) -> YardPoint {
-        if self == Self::Assist {
+        if let Self::Waypoint(i) = self {
+            return def.route.get(usize::from(i)).copied().unwrap_or(def.desk);
+        }
+        if self == Self::Assist || self == Self::Delegate && !def.route.is_empty() {
             def.station
         } else {
             def.desk
@@ -89,6 +214,17 @@ impl Scenario {
                             .inventory
                             .as_ref()
                             .is_some_and(|layout| !layout.items.iter().any(|item| item.id == id))
+                })
+                || def.route.len() > 16
+                || def.route.iter().any(|at| {
+                    self.spatial
+                        .as_ref()
+                        .is_some_and(|s| s.room_at(def.location, *at).is_none())
+                })
+                || def.signal.is_some_and(|r| {
+                    !(1..=5).contains(&r.shields)
+                        || !(300..=1000).contains(&r.radius_cm)
+                        || !def.station.near(def.desk, i64::from(r.radius_cm))
                 })
                 || !def.contact.valid()
                 || def.desk.near(def.station, 2 * def.contact.radius())
@@ -121,6 +257,45 @@ impl World {
             })
     }
 
+    fn signal_score(&self, def: &EncounterDefinition, actor: PersonId) -> SignalScore {
+        let mut score = SignalScore::default();
+        for id in self
+            .history
+            .people
+            .get(&def.helper)
+            .into_iter()
+            .flatten()
+            .rev()
+        {
+            if let Some(event) = self.events.get(id.0 as usize - 1)
+                && let EventKind::EncounterChanged { encounter, action } = event.kind
+                && encounter == def.id
+            {
+                match action {
+                    EncounterAction::Tag { recipient, .. } if recipient == actor => {
+                        score.rival_hits += 1
+                    }
+                    EncounterAction::Tag { .. } => score.player_hits += 1,
+                    EncounterAction::Begin => {
+                        score.round = event.id.0;
+                        break;
+                    }
+                    _ => (),
+                }
+            }
+        }
+        if let Some(rules) = def.signal
+            && score.finished(rules)
+        {
+            score.disabled_receiver = Some(if score.player_hits == rules.shields {
+                def.helper
+            } else {
+                actor
+            });
+        }
+        score
+    }
+
     fn encounter_available(&self, actor: PersonId, def: &EncounterDefinition) -> bool {
         def.requires_load
             .is_none_or(|id| self.inventory.as_ref().and_then(|i| i.carried(actor)) == Some(id))
@@ -146,13 +321,34 @@ impl World {
                 let phase = previous
                     .filter(|(e, _)| e.audience.allows(actor))
                     .map(|(_, a)| a);
-                let duty = if self.winded(helper.id) || phase == Some(EncounterAction::Interrupt) {
+                let next_waypoint = match phase {
+                    Some(EncounterAction::Waypoint(i)) => usize::from(i) + 1,
+                    _ => 0,
+                };
+                let helper_at = match phase {
+                    Some(EncounterAction::Waypoint(i)) => def.route[usize::from(i)],
+                    Some(EncounterAction::Delegate) if !def.route.is_empty() => def.station,
+                    _ => def.desk,
+                };
+                let phase = phase.map(|a| match a {
+                    EncounterAction::Waypoint(_) => EncounterAction::Assign,
+                    EncounterAction::Tag { .. } => EncounterAction::Begin,
+                    other => other,
+                });
+                let duty = if self.winded(helper.id)
+                    || self
+                        .character_condition(helper.id)
+                        .is_some_and(|c| c.impairment)
+                    || phase == Some(EncounterAction::Interrupt)
+                {
                     "Stand by"
                 } else if matches!(
                     phase,
                     Some(EncounterAction::Begin | EncounterAction::Resume)
                 ) {
                     "Assist"
+                } else if phase == Some(EncounterAction::Assign) {
+                    "Dispatched"
                 } else if self.tick.is_multiple_of(2) == helper.id.0.is_multiple_of(2) {
                     "Inspect"
                 } else {
@@ -164,6 +360,18 @@ impl World {
                     phase,
                     available: previous.is_none() && self.encounter_available(actor, def),
                     helper_duty: duty,
+                    next_waypoint,
+                    helper_at,
+                    helper_room: self
+                        .spatial_layout()
+                        .and_then(|s| s.room_at(def.location, helper_at))
+                        .map(|r| r.id.as_str()),
+                    score: def.signal.map(|_| {
+                        previous
+                            .filter(|(e, _)| e.audience.allows(actor))
+                            .and_then(|(e, _)| e.participants.first())
+                            .map_or_else(SignalScore::default, |id| self.signal_score(def, *id))
+                    }),
                 })
             })
             .collect())
@@ -183,6 +391,20 @@ impl World {
             .find(|d| d.id == id)
             .ok_or("unknown incident")?;
         let previous = self.latest_encounter(def);
+        if let EncounterAction::Tag {
+            emitter, recipient, ..
+        } = action
+            && !self.item_is_issued(
+                if recipient == actor.id {
+                    def.helper
+                } else {
+                    actor.id
+                },
+                emitter,
+            )
+        {
+            return Err("emitter not issued to actor".into());
+        }
         if actor.location != def.location
             || actor.id == def.helper
             || self
@@ -190,21 +412,86 @@ impl World {
                 .get(&def.helper)
                 .is_none_or(|p| !p.active || p.location != actor.location)
             || previous.is_some_and(|(e, _)| e.participants.first() != Some(&actor.id))
-            || !action.accepts(previous.map(|(_, a)| a))
             || (action == EncounterAction::Begin && !self.encounter_available(actor.id, def))
-            || action
-                .worker(actor.id, def.helper)
-                .is_some_and(|worker| self.winded(worker))
+            || !matches!(action, EncounterAction::Tag { .. })
+                && action
+                    .worker(actor.id, def.helper)
+                    .is_some_and(|worker| self.winded(worker))
         {
             return Err("incident unavailable for this participant or condition".into());
         }
-        at.require_contact(action.destination(def), def.contact.radius())?;
+        let mut score = if def.signal.is_some() {
+            self.signal_score(def, actor.id)
+        } else {
+            SignalScore::default()
+        };
+        action.check(def, previous.map(|(_, a)| a), &mut score, actor.id, at)?;
         Ok((def.helper, previous.map(|(e, _)| e.id)))
+    }
+
+    /// One observed route point per strategic day while a task is delegated.
+    /// The local frontend may instead report earlier arrivals through the same command.
+    pub(crate) fn advance_crew_routes(&mut self) -> Result<()> {
+        let steps: Vec<_> = self
+            .scenario
+            .encounters
+            .iter()
+            .filter_map(|def| {
+                let (previous, phase) = self.latest_encounter(def)?;
+                if previous.tick >= self.tick
+                    || self.winded(def.helper)
+                    || self
+                        .character_condition(def.helper)
+                        .is_some_and(|c| c.impairment)
+                {
+                    return None;
+                }
+                let index = match phase {
+                    EncounterAction::Assign => 0,
+                    EncounterAction::Waypoint(i) => usize::from(i) + 1,
+                    _ => return None,
+                };
+                let owner = *previous.participants.first()?;
+                if ![owner, def.helper].iter().all(|id| {
+                    self.people
+                        .get(id)
+                        .is_some_and(|p| p.active && p.location == def.location)
+                }) {
+                    return None;
+                }
+                let (action, at) = def
+                    .route
+                    .get(index)
+                    .map_or((EncounterAction::Delegate, def.station), |p| {
+                        (EncounterAction::Waypoint(index as u8), *p)
+                    });
+                Some((
+                    owner,
+                    Command::Encounter {
+                        encounter: def.id,
+                        action,
+                        at,
+                    },
+                ))
+            })
+            .collect();
+        for (actor, command) in steps {
+            self.apply(
+                Envelope {
+                    id: self.next_command,
+                    actor,
+                    command,
+                },
+                Origin::Autonomous,
+            )?;
+        }
+        Ok(())
     }
 
     pub(crate) fn validate_encounter_history(&self) -> Result<()> {
         let mut previous = BTreeMap::new();
         let mut loads = BTreeMap::new();
+        let mut scores = BTreeMap::new();
         let mut events = self
             .events
             .iter()
@@ -241,11 +528,30 @@ impl World {
                 .find(|d| d.id == encounter)
                 .ok_or("incident content missing")?;
             let actor = input.envelope.actor;
+            if let EncounterAction::Tag {
+                emitter, recipient, ..
+            } = action
+                && !self.item_is_issued(
+                    if recipient == actor {
+                        def.helper
+                    } else {
+                        actor
+                    },
+                    emitter,
+                )
+            {
+                return Err("invalid historical signal issue".into());
+            }
             let prior = previous.get(&encounter).copied();
             let e = events.next().ok_or("missing incident event")?;
-            at.require_contact(action.destination(def), def.contact.radius())?;
-            if !action.accepts(prior.map(|(_, a, _)| a))
-                || prior.is_some_and(|(owner, _, _)| owner != actor)
+            action.check(
+                def,
+                prior.map(|(_, a, _)| a),
+                scores.entry(encounter).or_default(),
+                actor,
+                at,
+            )?;
+            if prior.is_some_and(|(owner, _, _)| owner != actor)
                 || (action == EncounterAction::Begin
                     && def
                         .requires_load
@@ -259,6 +565,15 @@ impl World {
                 || !e.causes.iter().copied().eq(prior.map(|(_, _, id)| id))
             {
                 return Err("invalid incident history".into());
+            }
+            if def.signal.is_some() && action == EncounterAction::Begin {
+                scores.insert(
+                    encounter,
+                    SignalScore {
+                        round: e.id.0,
+                        ..Default::default()
+                    },
+                );
             }
             previous.insert(encounter, (actor, action, e.id));
         }

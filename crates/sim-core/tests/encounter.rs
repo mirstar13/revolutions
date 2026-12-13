@@ -51,3 +51,48 @@ fn separate_crews_and_multiple_resolutions_replay_and_enforce_contact() {
     assert_eq!(world, world.replay().unwrap());
     assert!(submit(&mut world, actor, &lamp, Delegate, lamp.desk).is_err());
 }
+
+#[test]
+fn routed_delegation_requires_each_helper_contact_and_resumes_from_checkpoint() {
+    use EncounterAction::*;
+    let source = Scenario::parse(include_str!("../../../scenarios/foundry_01.toml")).unwrap();
+    let mut world = World::new(source, 1).unwrap();
+    let actor = PersonId(101);
+    let lamp = world.encounter_views(actor).unwrap()[0].definition.clone();
+    let send = |w: &mut World, action, at| {
+        w.submit(
+            Controller { character: actor },
+            Envelope {
+                id: w.next_command_id(),
+                actor,
+                command: Command::Encounter {
+                    encounter: lamp.id,
+                    action,
+                    at,
+                },
+            },
+        )
+    };
+    send(&mut world, Begin, lamp.desk).unwrap();
+    send(&mut world, Assign, lamp.desk).unwrap();
+    let pending = world.clone();
+    assert!(send(&mut world, Delegate, lamp.station).is_err());
+    assert!(send(&mut world, Waypoint(1), lamp.route[1]).is_err());
+    assert!(send(&mut world, Waypoint(0), lamp.station).is_err());
+    assert_eq!(world, pending);
+    for (index, point) in lamp.route.iter().copied().enumerate() {
+        send(&mut world, Waypoint(index as u8), point).unwrap();
+        world = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+        let views = world.encounter_views(actor).unwrap();
+        assert_eq!(views[0].phase, Some(Assign));
+        assert_eq!(views[0].helper_at, point);
+        assert_eq!(views[0].next_waypoint, index + 1);
+        assert_eq!(views[0].helper_room, Some("court"));
+    }
+    send(&mut world, Delegate, lamp.station).unwrap();
+    assert_eq!(
+        world.encounter_views(actor).unwrap()[0].phase,
+        Some(Delegate)
+    );
+    assert_eq!(world.replay().unwrap(), world);
+}

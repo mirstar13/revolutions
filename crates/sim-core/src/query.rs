@@ -49,6 +49,8 @@ pub struct PersonView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<CharacterCondition>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub mobility_percent: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub profile: Option<ResidentProfile>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub relationships: Vec<RelationshipView>,
@@ -185,6 +187,12 @@ impl World {
                     id: p.id,
                     name: p.name.clone(),
                     active: p.active,
+                    mobility_percent: if actor.is_none() || actor == Some(p.id) {
+                        self.character_condition(p.id)
+                            .map(CharacterCondition::mobility_percent)
+                    } else {
+                        None
+                    },
                     condition: if actor.is_none() || actor == Some(p.id) {
                         self.character_condition(p.id)
                     } else {

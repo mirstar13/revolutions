@@ -54,6 +54,7 @@ impl FoundryBridge {
             "furniture": view.furniture,
             "encounters": world.encounter_views(actor)?,
             "stations": view.exertion_stations,
+            "spatial": world.spatial_layout(),
             "condition": world.character_condition(actor),
             "mobility": world.character_condition(actor).ok_or("missing condition")?.mobility_percent(),
             "winded": view.people.iter().find(|p| p.id == actor).and_then(|p| p.winded).ok_or("missing actor condition")?,
@@ -77,13 +78,47 @@ impl FoundryBridge {
     }
 
     #[func]
+    fn signal_contact(
+        &mut self,
+        id: u32,
+        round: u32,
+        beat: u8,
+        receiver: u32,
+        emitter: u32,
+        at: Vector2i,
+    ) -> GString {
+        response((|| {
+            let world = self.world.as_mut().ok_or("start a Foundry session")?;
+            let controller = world.player_controller();
+            world.submit(
+                controller,
+                Envelope {
+                    id: world.next_command_id(),
+                    actor: controller.character,
+                    command: Command::Encounter {
+                        encounter: sim_core::EncounterId(id),
+                        action: sim_core::EncounterAction::Tag {
+                            round,
+                            beat,
+                            recipient: sim_core::PersonId(receiver),
+                            emitter: ItemId(emitter),
+                        },
+                        at: YardPoint { x: at.x, z: at.y },
+                    },
+                },
+            )?;
+            self.view()
+        })())
+    }
+
+    #[func]
     fn use_encounter(&mut self, id: u32, action: GString, x_cm: i32, z_cm: i32) -> GString {
         response((|| {
             use sim_core::EncounterAction::*;
             let action = match action.to_string().as_str() {
                 "Begin" => Begin,
                 "Assist" => Assist,
-                "Delegate" => Delegate,
+                "Assign" => Assign,
                 "Interrupt" => Interrupt,
                 "Resume" => Resume,
                 "Abandon" => Abandon,
@@ -98,6 +133,52 @@ impl FoundryBridge {
                     actor: controller.character,
                     command: Command::Encounter {
                         encounter: sim_core::EncounterId(id),
+                        action,
+                        at: YardPoint { x: x_cm, z: z_cm },
+                    },
+                },
+            )?;
+            self.view()
+        })())
+    }
+    #[func]
+    fn crew_arrival(
+        &mut self,
+        id: u32,
+        helper: u32,
+        waypoint: i32,
+        x_cm: i32,
+        z_cm: i32,
+    ) -> GString {
+        response((|| {
+            let world = self.world.as_mut().ok_or("start a Foundry session")?;
+            let controller = world.player_controller();
+            let encounter = sim_core::EncounterId(id);
+            if !world
+                .encounter_views(controller.character)?
+                .iter()
+                .any(|e| {
+                    e.definition.id == encounter
+                        && e.definition.helper == sim_core::PersonId(helper)
+                        && e.phase == Some(sim_core::EncounterAction::Assign)
+                })
+            {
+                return Err("unassigned helper".into());
+            }
+            let action = if waypoint == -1 {
+                sim_core::EncounterAction::Delegate
+            } else {
+                sim_core::EncounterAction::Waypoint(
+                    u8::try_from(waypoint).map_err(|_| "invalid waypoint")?,
+                )
+            };
+            world.submit(
+                controller,
+                Envelope {
+                    id: world.next_command_id(),
+                    actor: controller.character,
+                    command: Command::Encounter {
+                        encounter,
                         action,
                         at: YardPoint { x: x_cm, z: z_cm },
                     },
@@ -215,16 +296,7 @@ impl FoundryBridge {
         z_cm: i32,
     ) -> GString {
         response((|| {
-            let action = match kind.to_string().as_str() {
-                "sprint" => ActivityContact::Sprint {
-                    distance_cm: measurement,
-                },
-                "landing" => ActivityContact::Landing {
-                    speed_cm_s: measurement,
-                },
-                "aid" if measurement == 0 => ActivityContact::FirstAid,
-                _ => return Err("unsupported physical outcome".into()),
-            };
+            let action = crate::physical_sample(kind, measurement)?;
             let world = self.world.as_mut().ok_or("start a Foundry session")?;
             let controller = world.player_controller();
             world.submit(

@@ -59,3 +59,24 @@ In Foundry on Windows, hold **Ctrl** and walk under the inspection rack on the w
 Use the Foundry launch command above. Hold Ctrl beneath the west courtyard clearance rack, release it under cover, and move clear to stand. Switch cameras while crouched and while carrying. In F1, test a fall and recovery. Sprint a full courtyard length, compare energy before and after, then try the office first-aid contact following a hard landing. At the lamp desk press E to begin and H to interrupt. Resume, then operate the lamp or ask the helper to finish. Carry the tagged case into receiving for the second incident. Overload the marked hall bench, checkpoint its broken condition, rebuild it, and restore. Check camera clearance, pose transitions, sound and response on Windows.
 
 The automated Linux software-rendered courtyard sample at 800 × 600 averaged 37.58 ms across 120 draws, with 425 draw calls in the last frame. The earlier A3-only scene averaged 20.58 ms at that resolution. The new scene includes two active helpers, more fixtures and character presentation work. The separate 960 × 600 motion test at the hall entrance averaged 59.53 ms with 199 draw calls. Both use Godot 4.7.2 Compatibility and Mesa llvmpipe on AMD EPYC 9V74.
+
+### Crew dispatch and short recovery
+
+At the Foundry workshop, take the tagged case and approach the receiving desk inside the hall. Press **E** to open the discrepancy and **E** again to dispatch Sima. The F1 panel shows the assigned duty and last confirmed room. Follow Sima through the hall doorway to the courtyard reader. Walk to the opposite end of the apron and return. A distant helper leaves active physics, and the same character returns when approached. Restoring a checkpoint resumes from its last confirmed route point. Advancing a strategic day carries an eligible pending assignment forward by one authored route point.
+
+In a newly started Velin district, hold **Shift** and walk from the Service Yard entrance to Canal Clinic intake. Inspect energy in the journal. Stand still with the journal closed for eight seconds and inspect it again. The same character recovers in either view. **B** at the clinic intake requests staffed care for strain or lasting impairment, using clinic stock. The active sampling area covers the Service Yard and clinic corridor. Older saves retain their embedded condition rules.
+
+## Echo court
+
+Launch Foundry 01 and approach the Echo Court desk in the eastern courtyard. **E** starts a round against Lio. Click to send a signal toward the receiver on his chest. **Q** switches between the three-charge Halo and the two-charge Prism. The Prism reaches a wider area at short range. **R** cycles the current cell. An amber floor ring marks Lio’s next return. Step clear before it sounds. **V** switches perspective while preserving the round. **H** at the desk withdraws. The first receiver with three confirmed contacts overloads. Use **E** at the desk to play again.
+
+Use the F1 checkpoint before firing, then compare both receivers after restoration and run replay. Round identity, receiver contacts, issued equipment and resulting fatigue belong to Rust. Aim, cell charge, local cooldowns, effects and falling poses belong to Godot. A new round initializes both cells. The **Reduced** signal effects option suppresses moving flashes while retaining text, aim and the ground warning.
+
+Run the native and frontend regressions from the repository root:
+
+```sh
+cargo test --locked -p sim-core --test echo_court
+godot --headless --path frontends/godot --fixed-fps 60 --script echo_smoke.gd
+```
+
+Set `REVOLUTION_ECHO_CAPTURE_PREFIX` to a writable filename prefix in a rendered run to capture the receiver exchange and its outcome.

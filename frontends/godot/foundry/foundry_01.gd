@@ -20,6 +20,13 @@ const CATALOG := preload("res://foundry/props.json")
 const SPAWN_TYPES := [&"crate", &"case", &"bench"]
 
 const Crew := preload("res://foundry/incident_crew.gd")
+const EchoCourt := preload("res://foundry/echo_court.gd")
+var echo_court: EchoCourt
+const Burst := preload("res://foundry/resonance_burst.gd")
+var burst: Burst
+var burst_gain := -12.0
+var camera_impulses := false
+var quiet_signals := false
 var crew: Crew
 var arena: Node3D
 var facility: Facility
@@ -37,8 +44,7 @@ var movement_ticks := 0
 var step_in_progress := false
 var condition := 0
 var station_practice := false
-var sprint_meters := 0.0
-var fall_speed := 0.0
+var activity_sampler := preload("res://activity_sampler.gd").new()
 var sensitivity_index := 0
 var distance_index := 0
 var bright := true
@@ -102,6 +108,9 @@ func _interface() -> void:
     panel.button("Reset scenario", reset_scenario)
     panel.choice("Spawn type", ["Shipping crate", "Tool case", "Maintenance bench"], _select_spawn)
     panel.button("Spawn in front of Ren", _spawn_prop)
+    panel.choice("Burst volume", ["Standard", "Quiet", "Muted"], _burst_volume)
+    panel.choice("Camera impulse", ["Off", "On"], _burst_camera)
+    panel.choice("Signal effects", ["Full", "Reduced"], _set_signal_effects)
     panel.choice("Movement test preset", ["Follow character", "Restricted clearance test"], set_condition)
     panel.button("Advance one recovery day", _advance_recovery)
     panel.choice("Activity consequences", ["Record exertion and recovery", "Practice without recording"], _select_practice)
@@ -143,6 +152,7 @@ func reset_scenario() -> void:
     crew = Crew.new()
     arena.add_child(crew)
     crew.build(state.encounters, facility)
+    crew.arrived.connect(_crew_arrived)
     facility.batch_static_geometry()
     pawn = Pawn.new()
     pawn.full_body_first_person = true
@@ -162,6 +172,18 @@ func reset_scenario() -> void:
     if not interactions.build(pawn, CATALOG.get_data(), ASSETS, Facility.LOCKER_SLOT):
         push_error("Invalid Foundry physical prop catalog")
         return
+    burst = Burst.new()
+    burst.gain_db = burst_gain
+    burst.reduced = quiet_signals
+    burst.shake = camera_impulses
+    arena.add_child(burst)
+    echo_court = EchoCourt.new()
+    arena.add_child(echo_court)
+    echo_court.pawn = pawn
+    echo_court.crew = crew
+    echo_court.contact.connect(_signal_contact)
+    echo_court.sync(state)
+    echo_court.reduced(quiet_signals)
     crew.physical = interactions
     interactions.sync_tagged(state.inventory)
     fixtures.clear()
@@ -176,8 +198,7 @@ func reset_scenario() -> void:
         facility.label_at(fixture.definition.label, fixture.position + Vector3.UP * (fixture.bounds.y * 0.5 + 0.58), 0.005)
     _sync_furniture(false)
     pawn.foot_contact.connect(_step_sound)
-    sprint_meters = 0.0
-    fall_speed = 0.0
+    activity_sampler.reset()
     movement_ticks = 0
     set_condition(condition)
     facility.lights_on(bright)
@@ -190,6 +211,8 @@ func _receive(encoded: String) -> bool:
         panel.status.text = str(value.get("error", "Invalid Foundry response")) if value is Dictionary else "Invalid Foundry response"
         return false
     state = value.value
+    if is_instance_valid(echo_court):
+        echo_court.sync(state)
     if is_instance_valid(crew):
         crew.entries = state.encounters
     if is_instance_valid(pawn):
@@ -202,6 +225,7 @@ func _physics_process(delta: float) -> void:
         if pawn.position.y < -3.0:
             pawn.reset_at(Facility.SPAWN)
         if pawn.movement_enabled:
+            echo_court.tick(delta)
             _observe_activity(delta)
             if pawn.fall_time > 0:
                 pending = &""
@@ -221,6 +245,9 @@ func _process(delta: float) -> void:
         return
     var view := "Third person" if pawn.third_person else "First person"
     status.text = "FOUNDRY 01  /  ACTION SANDBOX\n%s  ·  %s" % [view, _condition_label()]
+    var score := echo_court.score_text()
+    if not score.is_empty():
+        status.text += "\n" + score
     if terminal_open:
         prompt.text = "↑/↓  Page    Esc  Back"
     elif panel.visible:
@@ -240,7 +267,8 @@ func _process(delta: float) -> void:
         panel.selection.text += "\nEnergy %d  ·  stress %d  ·  strain %d" % [100 - state.condition.fatigue, state.condition.stress, state.condition.strain]
         panel.selection.text += "\n%s  ·  %d bones" % ["Physical fall" if pawn.fall_time > 0 else str(pawn.body_mesh.motion), pawn.body_mesh.skeleton.get_bone_count()]
         for row: Dictionary in state.encounters:
-            panel.selection.text += "\n%s · %s" % [row.helper_name, row.helper_duty]
+            var worker: Dictionary = crew.workers[int(row.definition.helper)]
+            panel.selection.text += "\n%s · %s · %s · %s" % [row.helper_name, row.helper_duty, row.helper_room, "abstract" if worker.body == null else "active"]
         var selected := interactions.held if interactions.held != null else last_target as Prop
         if selected != null:
             panel.selection.text += "\n%s  ·  %.1f kg  ·  %d%%\n%s" % [selected.definition.name, selected.mass, selected.definition.condition, selected.instance_id]
@@ -265,25 +293,11 @@ func _condition_label() -> String:
 
 func _select_practice(index: int) -> void:
     station_practice = index == 1
-    sprint_meters = 0.0
-    fall_speed = 0.0
+    activity_sampler.reset()
 
 func _observe_activity(delta: float) -> void:
-    if station_practice:
-        return
-    if not pawn.is_on_floor():
-        fall_speed = maxf(fall_speed, -pawn.velocity.y)
-        return
-    if fall_speed >= 7.2:
-        _report_activity("landing", roundi(fall_speed * 100.0))
-    fall_speed = 0.0
-    if pawn.crouched or not pawn.condition_allows_sprint or not Input.is_action_pressed(&"yard_run") or pawn.carried_load_kg > 4.0:
-        return
-    var travel := pawn.get_real_velocity()
-    sprint_meters += minf(Vector2(travel.x, travel.z).length() * delta, 0.25)
-    if sprint_meters >= 12.0:
-        _report_activity("sprint", roundi(sprint_meters * 100.0))
-        sprint_meters = 0.0
+    if not station_practice:
+        activity_sampler.sample(pawn, delta, state.condition, _report_activity)
 
 func _report_activity(kind: String, sample: int) -> void:
     if not _receive(bridge.report_activity(kind, sample, roundi(pawn.position.x * 100), roundi(pawn.position.z * 100))):
@@ -291,6 +305,7 @@ func _report_activity(kind: String, sample: int) -> void:
 
 func _advance_recovery() -> void:
     if _receive(bridge.advance_recovery_day()):
+        crew.restore_presence()
         panel.status.text = "Strategic day advanced"
 
 func _activity_station() -> String:
@@ -352,9 +367,9 @@ func _checkpoint() -> void:
 
 func _restore() -> void:
     if _receive(bridge.restore_session()):
+        crew.restore_presence()
         _sync_furniture(false)
-        sprint_meters = 0.0
-        fall_speed = 0.0
+        activity_sampler.reset()
         interactions.sync_tagged(state.inventory)
         panel.status.text = "Restored condition, custody and command journal"
 
@@ -380,6 +395,9 @@ func _tagged_contact() -> Dictionary:
 func _contact_hint() -> String:
     if pawn.fall_time > 0:
         return "Regaining footing"
+    var signal_hint := echo_court.hint()
+    if not signal_hint.is_empty():
+        return signal_hint + "   ·   H at desk to withdraw"
     var station := _tagged_contact()
     if not station.is_empty():
         return "E  Store tagged case" if state.inventory.carried != null else "E  Take tagged case"
@@ -447,10 +465,17 @@ func _impact_fixture(fixture: LoadFixture, speed: int) -> void:
 func _change_fixture(fixture: LoadFixture, mode: String, speed := 0) -> void:
     if _receive(bridge.change_furniture(fixture.instance_id, mode, speed, roundi(pawn.position.x * 100), roundi(pawn.position.z * 100))):
         _sync_furniture(true)
+        if fixture.broken:
+            _discharge(fixture.global_position + Vector3.UP * 0.35)
         interactions.audio.play_contact(fixture.position, fixture.definition.audio, 0.95)
         _show_notice("Fixture failed" if fixture.broken else "Fixture rebuilt")
     else:
         _show_notice(panel.status.text)
+
+func _crew_arrived(id: int, helper: int, waypoint: int, at: Vector3) -> void:
+    if _receive(bridge.crew_arrival(id, helper, waypoint, roundi(at.x * 100), roundi(at.z * 100))):
+        if waypoint == -1:
+            _show_notice("Crew completed the assignment")
 
 func _try_encounter(key: String) -> bool:
     var contact := crew.contact(interactions, key)
@@ -471,7 +496,37 @@ func _try_encounter(key: String) -> bool:
             _show_notice(panel.status.text)
     return true
 
+func _burst_volume(index: int) -> void:
+    burst_gain = [-12.0, -22.0, -80.0][index]
+    burst.gain_db = burst_gain
+
+func _burst_camera(index: int) -> void:
+    camera_impulses = index == 1
+    burst.shake = camera_impulses
+
+func _discharge(at: Vector3) -> void:
+    var loose := interactions.props.values()
+    loose.erase(interactions.held)
+    burst.discharge(at, loose, get_viewport().get_camera_3d())
+
+func _set_signal_effects(index: int) -> void:
+    quiet_signals = index == 1
+    burst.reduced = quiet_signals
+    if is_instance_valid(echo_court):
+        echo_court.reduced(quiet_signals)
+
+func _signal_contact(id: int, round_id: int, beat: int, receiver: int, emitter: int) -> void:
+    if not _receive(bridge.signal_contact(id, round_id, beat, receiver, emitter, Vector2i(roundi(pawn.position.x * 100), roundi(pawn.position.z * 100)))):
+        _show_notice(panel.status.text)
+    elif echo_court.complete():
+        var body := pawn as Node3D if receiver == int(state.actor) else echo_court.rival() as Node3D
+        if body != null:
+            _discharge(body.global_position + Vector3.UP)
+
+
 func _grip(object: CollisionObject3D) -> void:
+    if echo_court.fire():
+        return
     if interactions.held == interactions.tagged and interactions.tagged != null:
         _show_notice("Store the tagged case at a marked pad")
     elif not interactions.release() and not interactions.grab(object) and object is Prop:
@@ -561,5 +616,9 @@ func _unhandled_input(event: InputEvent) -> void:
             KEY_ESCAPE: set_panel(true)
             KEY_H: pending = &"incident_alternate"
             KEY_E: pending = &"use"
-            KEY_Q: interactions.rotate_load(-1.0)
-            KEY_R: interactions.rotate_load(1.0)
+            KEY_Q:
+                if echo_court.active: echo_court.swap()
+                else: interactions.rotate_load(-1.0)
+            KEY_R:
+                if echo_court.active: echo_court.cycle_cell()
+                else: interactions.rotate_load(1.0)

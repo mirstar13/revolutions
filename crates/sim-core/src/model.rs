@@ -172,6 +172,8 @@ impl Institution {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scenario {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spatial: Option<crate::SpatialLayout>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub encounters: Vec<crate::EncounterDefinition>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

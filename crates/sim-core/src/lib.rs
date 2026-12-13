@@ -13,7 +13,9 @@ mod companion;
 mod cooperative;
 mod district;
 mod encounter;
-pub use encounter::{EncounterAction, EncounterDefinition, EncounterId, EncounterView};
+pub use encounter::{
+    EncounterAction, EncounterDefinition, EncounterId, EncounterView, SignalRules, SignalScore,
+};
 mod exertion;
 pub use exertion::{ActivityContact, CharacterCondition, ConditionPolicy, ExertionStations};
 mod furniture;
@@ -29,6 +31,8 @@ mod query;
 mod relationships;
 mod sentiment;
 mod society;
+mod spatial;
+pub use spatial::{SpatialLayout, SpatialRoom};
 mod transaction;
 mod validation;
 mod waterfront;
@@ -940,6 +944,7 @@ impl World {
         self.lending_day()?;
         self.cooperative_day()?;
         self.association_day()?;
+        self.advance_crew_routes()?;
         // Phase 3: deterministic NPC decisions, stable ID order, using the command gateway.
         if self.tick.is_multiple_of(self.scenario.membership_period) {
             let people: Vec<_> = self

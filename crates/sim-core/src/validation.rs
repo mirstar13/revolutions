@@ -6,6 +6,9 @@ fn unique<T: Ord>(ids: impl Iterator<Item = T>, expected: usize) -> bool {
 }
 impl Scenario {
     pub fn validate(&self) -> Result<()> {
+        if let Some(layout) = &self.spatial {
+            layout.validate(self)?;
+        }
         self.validate_furniture()?;
         if let Some(stations) = self.exertion {
             stations.validate(self)?;

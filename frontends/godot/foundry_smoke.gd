@@ -302,9 +302,9 @@ func _run() -> void:
     scene._restore()
     check(bench.broken and bench.get_instance_id() == bench_identity and bench.fragments.is_empty() and scene.state.digest == damaged, "Restoring reconstructs damage on the same fixture without transient fragments")
     check(JSON.parse_string(scene.bridge.verify_replay()).ok, "Damaged fixture replays exactly")
+    await pose_at(scene, Vector3(-4.2, 0.02, 8.3))
     var worker: CharacterBody3D = scene.crew.workers[102].body
     var identity := worker.get_instance_id()
-    await pose_at(scene, Vector3(-4.2, 0.02, 8.3))
     await key(KEY_E)
     check(scene.state.encounters[0].phase == "Begin", "The desk starts a private, co-operative incident")
     var start := worker.position
@@ -331,7 +331,21 @@ func _run() -> void:
     await pose_at(scene, Vector3(3.4, 0.02, -2.35))
     await key(KEY_E)
     await key(KEY_E)
+    check(scene.state.encounters[1].phase == "Assign", "Delegation queues work for the persistent helper")
+    var wrong_worker: Dictionary = JSON.parse_string(scene.bridge.crew_arrival(2, 102, -1, 330, -680))
+    var remote_worker: Dictionary = JSON.parse_string(scene.bridge.crew_arrival(2, 103, -1, 340, -350))
+    check(not wrong_worker.ok and not remote_worker.ok, "Completion requires the assigned identity and station contact")
+    for frame in 2200:
+        if scene.state.encounters[1].phase == "Delegate":
+            break
+        await physics_frame
     check(scene.state.encounters[1].phase == "Delegate", "Receiving crew resolves the second configuration by delegation")
+    var before_unload: String = scene.state.digest
+    var worker_id: int = scene.crew.workers[103].body.get_instance_id()
+    await pose_at(scene, Vector3(-16.1, 0.02, 15.9))
+    check(scene.crew.workers[103].body == null and scene.state.digest == before_unload, "Far helper leaves active physics with strategic identity preserved")
+    await pose_at(scene, Vector3(3.8, 0.02, 4.9))
+    check(scene.crew.workers[103].body.get_instance_id() == worker_id and scene.state.encounters[1].helper_room == "court", "Returning to the dock restores the same participant in its recorded room")
     var incident_replay: Dictionary = JSON.parse_string(scene.bridge.verify_replay())
     check(incident_replay.ok and incident_replay.value.digest == scene.state.digest, "Both configurations share exact strategic replay")
     check(JSON.parse_string(campaign.snapshot()) == other, "Foundry operations leave an independent Velin session equal")
