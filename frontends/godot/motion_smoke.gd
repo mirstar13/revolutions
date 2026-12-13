@@ -33,6 +33,9 @@ func capture(pawn: Pawn, name: String) -> void:
     pawn.get_parent().add_child(camera)
     camera.global_position = pawn.position + Vector3(2.2, 1.60, -2.5)
     camera.look_at(pawn.position + Vector3.UP * 0.8)
+    if name in ["induction-hoop", "prism"]:
+        camera.global_position = pawn.position + Vector3(1.05, 1.48, -1.05)
+        camera.look_at(pawn.position + Vector3.UP * 1.28)
     camera.make_current()
     await RenderingServer.frame_post_draw
     check(root.get_texture().get_image().save_png(prefix + "-" + name + ".png") == OK, "Save motion evidence")
@@ -80,10 +83,46 @@ func _run() -> void:
     var head_bone := pawn.body_mesh.simulator.get_node("Physical_Head") as PhysicalBone3D
     check(head_bone.get_bone_id() == rig.find_bone("Head") and head_bone.global_position.y < 1.15, "Physical head joint drops toward the floor")
     await capture(pawn, "fall")
-    await frames(100)
+    var saw_rise := false
+    for frame in 100:
+        await physics_frame
+        saw_rise = saw_rise or pawn.body_mesh.motion == &"Rise"
+    check(saw_rise, "Ground recovery blends an authored rising pose into the same rig")
     check(pawn.fall_time == 0.0 and not pawn.body_mesh.simulator.is_simulating_physics() and rig == pawn.body_mesh.skeleton, "Recovery preserves the original rig")
     pawn.body_mesh.set_appearance(1)
     await capture(pawn, "service-cap")
+    var feedback := preload("res://foundry/arcade_feedback.gd").new()
+    world.add_child(feedback)
+    pawn.body_mesh.set_appearance(2)
+    feedback.equip(pawn)
+    feedback.mount_receiver(pawn)
+    await frames(8)
+    check(feedback.hand.get_parent() == rig and feedback.receiver.get_parent() == rig and pawn.body_mesh.motion == &"SignalReady", "Signal equipment attaches to the existing posed rig")
+    pawn.set_third_person(false)
+    await frames(12)
+    var loop := feedback.hand.get_child(0).find_child("Loop housing", true, false) as Node3D
+    check(loop != null and pawn.eyes.is_position_in_frustum(loop.global_position), "First-person eye can see the same equipped hoop")
+    var prefix := OS.get_environment("REVOLUTION_MOTION_CAPTURE_PREFIX")
+    if not prefix.is_empty() and DisplayServer.get_name() != "headless":
+        await RenderingServer.frame_post_draw
+        check(root.get_texture().get_image().save_png(prefix + "-hoop-first-person.png") == OK, "Save first-person hoop")
+    pawn.set_third_person(true)
+    var origin := feedback.hand.global_position
+    var endpoint := pawn.to_global(Vector3(0.7, 1.15, -0.75))
+    feedback.pulse(origin, endpoint)
+    await frames(3)
+    check(pawn.body_mesh.motion == &"SignalPulse" and feedback.ring.visible and feedback.caption.visible, "Signal gesture, traveling ring and caption accompany a pulse")
+    await capture(pawn, "induction-hoop")
+    feedback.set_pattern(&"Prism")
+    feedback.cell_status(2, 3)
+    check(feedback.hand.get_parent() == rig and feedback.cell_label.text == "2/3" and feedback.ring.mesh is PrismMesh, "Prism paddle and numbered cells use the shared rig")
+    feedback.set_reduced_effects(true)
+    feedback.pulse(origin, endpoint, true)
+    check(not feedback.ring.visible and feedback.caption.text == "Returned", "Reduced effects keep the outcome caption without moving rings")
+    await capture(pawn, "prism")
+    feedback.unequip()
+    await frames(60)
+    check(not feedback.caption.visible and not pawn.body_mesh.signal_equipped, "Equipment and timed captions clear")
     if OS.has_environment("REVOLUTION_MOTION_BENCHMARK") and DisplayServer.get_name() != "headless":
         for frame in 40:
             await RenderingServer.frame_post_draw

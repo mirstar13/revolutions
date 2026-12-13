@@ -2,7 +2,7 @@ extends Node3D
 ## Shared workwear rig. Motion changes its pose without changing the collision body.
 
 const Model := preload("res://assets/characters/workwear.glb")
-const CLIPS := [&"Idle", &"Walk", &"CarryIdle", &"Carry", &"Jump", &"Run", &"Crouch", &"CrouchWalk", &"Sidestep"]
+const CLIPS := [&"Idle", &"Walk", &"CarryIdle", &"Carry", &"Jump", &"Run", &"Crouch", &"CrouchWalk", &"Sidestep", &"SignalReady", &"SignalPulse", &"Rise"]
 
 var figure := Model.instantiate() as Node3D
 var animator: AnimationPlayer
@@ -11,6 +11,10 @@ var motion: StringName = &""
 var simulator: PhysicalBoneSimulator3D
 var regular_head: MeshInstance3D
 var service_head: MeshInstance3D
+var spectacle_head: MeshInstance3D
+var recovering := false
+var signal_equipped := false
+var signal_sweep := 0.0
 var vest: MeshInstance3D
 var belt: MeshInstance3D
 
@@ -19,11 +23,12 @@ func _ready() -> void:
     animator = figure.find_child("AnimationPlayer", true, false) as AnimationPlayer
     skeleton = figure.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
     service_head = figure.find_child("ServiceCapHead", true, false) as MeshInstance3D
+    spectacle_head = figure.find_child("SpectacleHead", true, false) as MeshInstance3D
     regular_head = figure.find_child("FaceAndHair", true, false) as MeshInstance3D
     vest = figure.find_child("CanvasVest", true, false) as MeshInstance3D
     belt = figure.find_child("UtilityBelt", true, false) as MeshInstance3D
     set_appearance(0)
-    for face: MeshInstance3D in [regular_head, service_head]:
+    for face: MeshInstance3D in [regular_head, service_head, spectacle_head]:
         face.set_layer_mask_value(1, false)
         face.set_layer_mask_value(2, true)
     set_workwear(false, false)
@@ -35,6 +40,8 @@ func _ready() -> void:
             push_error("The workwear rig is missing %s" % clip)
             return
         animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+    animator.get_animation(&"Rise").loop_mode = Animation.LOOP_NONE
+    set_process(false)
     pose(0.0)
 
 func set_workwear(canvas_vest: bool, utility_belt: bool) -> void:
@@ -64,23 +71,43 @@ func pose(speed: float, grounded := true, carrying := false, crouched := false, 
         clip = &"Sidestep"
     if carrying:
         clip = &"Carry" if moving else &"CarryIdle"
+    if signal_equipped and not moving and not carrying:
+        clip = &"SignalPulse" if signal_sweep > 0 else &"SignalReady"
     if crouched:
         clip = &"CrouchWalk" if moving else &"Crouch"
     if not grounded:
         clip = &"Jump"
+    if recovering:
+        clip = &"Rise"
     if not animator.has_animation(clip):
         return
     if clip != motion:
         animator.play(clip, 0.16)
         motion = clip
     animator.speed_scale = clampf(speed / 3.4, 0.25, 1.65) if moving and grounded else 1.0
+    if clip == &"Rise":
+        animator.speed_scale = 2.8
+    if clip == &"SignalPulse":
+        animator.speed_scale = 2.4
     if moving and grounded and (direction.y > 0.3 or (clip == &"Sidestep" and direction.x < 0.0)):
         animator.speed_scale *= -1.0
 
+func _process(delta: float) -> void:
+    signal_sweep = maxf(0.0, signal_sweep - delta)
+    if signal_sweep == 0.0:
+        set_process(false)
+
+func animate_signal() -> void:
+    set_process(true)
+    signal_sweep = 0.42
+    if motion == &"SignalPulse":
+        animator.seek(0, true)
+
 func set_appearance(variant: int) -> void:
-    regular_head.visible = variant % 2 == 0
-    service_head.visible = not regular_head.visible
-    figure.scale = Vector3(1.06, 0.97, 1.04) if service_head.visible else Vector3.ONE
+    regular_head.visible = variant % 3 == 0
+    service_head.visible = variant % 3 == 1
+    spectacle_head.visible = variant % 3 == 2
+    figure.scale = Vector3(1.06, 0.97, 1.04) if service_head.visible else (Vector3(0.96, 1.035, 0.97) if spectacle_head.visible else Vector3.ONE)
 
 func start_fall(actor: CharacterBody3D) -> void:
     if simulator == null:

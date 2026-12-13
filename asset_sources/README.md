@@ -69,3 +69,14 @@ The workwear rig also exports an interchangeable service-cap head with a broad j
 Foundry's load-test bench reuses the named component meshes in `industrial/courtyard_bench.sculta`. The two detachable boards are `seat_front` and `seat_middle`. Preserve these names and individual mesh origins when exporting. The remaining slat and legs supply the damaged silhouette and colliders. Both configurations use the original bench materials.
 
 The 2.4 m industrial guard rail uses original octagonal steel tubes, cast feet and joint sleeves. Its shared scene places a capsule-blocking collider at a floor-centred origin. East Quay and the Foundry vehicle apron use the same scene. Rebuild with `blender -b --factory-startup --python-exit-code 1 --python asset_sources/industrial/guard_rail.py`.
+
+## Foundry signal game
+
+The original induction hoop spans 0.24 m and uses a grip-centered origin. The receiver rosette spans 0.16 m with its origin against the chest. The Prism paddle has a three-cornered open frame and two raised crystal inserts. The equipment uses shared low-poly, metre-scale geometry and matte enamel, ceramic and brass materials. Godot attaches them to the workwear forearm and chest. Two short, original mono tones distinguish a sent signal and a returned signal by pitch contour. Rebuild the models with Blender 4.3 and the tones with Python 3.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P asset_sources/foundry/signal_equipment.py
+python3 asset_sources/foundry/signal_tones.py
+```
+
+The workwear source includes a third spectacle-wearing head, idle and signaling poses for the hoop game, and a rising pose used during recovery from a physical fall.

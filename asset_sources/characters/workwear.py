@@ -146,13 +146,25 @@ def workwear(rig):
     for sign in (-1, 1):
         broad.section("Head", hair, [(sign * 0.058, 0.104, 1.558, 0.021, 0.012), (sign * 0.058, 0.105, 1.571, 0.018, 0.012)], 4)
     broad.object(rig, materials, "ServiceCapHead")
+    # Narrow face and swept-back hair; geometric spectacle rims read in profile.
+    optician = FigureMesh()
+    optician.section("Head", skin, [(0, 0.01, 1.395, 0.057, 0.057), (0, 0.021, 1.48, 0.105, 0.090), (0, 0, 1.61, 0.129, 0.105), (0, 0, 1.71, 0.084, 0.085)])
+    optician.section("Head", hair, [(0, -0.035, 1.60, 0.13, 0.09), (0, -0.026, 1.696, 0.117, 0.104), (0, -0.041, 1.742, 0.072, 0.071)])
+    optician.section("Head", skin, [(0, 0.11, 1.50, 0.017, 0.030), (0, 0.095, 1.57, 0.016, 0.026)], 5)
+    for sign in (-1, 1):
+        for z in (1.552, 1.587):
+            optician.section("Head", webbing, [(sign * 0.054, 0.105, z, 0.038, 0.009), (sign * 0.054, 0.105, z + 0.007, 0.038, 0.009)], 4)
+        for x in (0.023, 0.086):
+            optician.section("Head", webbing, [(sign * x, 0.105, 1.552, 0.005, 0.008), (sign * x, 0.105, 1.592, 0.005, 0.008)], 4)
+        optician.section("Head", hair, [(sign * 0.054, 0.103, 1.567, 0.011, 0.011), (sign * 0.054, 0.103, 1.577, 0.011, 0.011)], 4)
+    optician.object(rig, materials, "SpectacleHead")
     vest.object(rig, materials, "CanvasVest")
     belt.object(rig, materials, "UtilityBelt")
 
 
 def clips(rig):
     rig.animation_data_create()
-    for name in ("Idle", "Walk", "CarryIdle", "Carry", "Jump", "Run", "Crouch", "CrouchWalk", "Sidestep"):
+    for name in ("Idle", "Walk", "CarryIdle", "Carry", "Jump", "Run", "Crouch", "CrouchWalk", "Sidestep", "SignalReady", "SignalPulse", "Rise"):
         action = bpy.data.actions.new(name)
         rig.animation_data.action = action
         for frame in range(0, 25, 4):
@@ -188,6 +200,21 @@ def clips(rig):
                 if name in {"Carry", "CarryIdle"}:
                     joints["UpperArm." + side].rotation_euler.x = 0.42
                     joints["Forearm." + side].rotation_euler.x = 0.82
+                if name in {"SignalReady", "SignalPulse"}:
+                    sweep = (1 - cos(phase)) * 0.5 if name == "SignalPulse" else 0
+                    if side == "R":
+                        joints["UpperArm.R"].rotation_euler.x = 1.26 + 0.22 * sweep
+                        joints["UpperArm.R"].rotation_euler.z = 0.18 - 0.13 * sweep
+                        joints["Forearm.R"].rotation_euler.x = 0.84 - 0.16 * sweep
+                    else:
+                        joints["Forearm.L"].rotation_euler.x = 0.31
+                if name == "Rise":
+                    fold = (1 + cos(phase / 2)) * 0.5
+                    joints["Hips"].location.y = -0.23 * fold
+                    joints["Thigh." + side].rotation_euler.x = fold * (1.04 if sign < 0 else 0.72)
+                    joints["Shin." + side].rotation_euler.x = -1.60 * fold
+                    joints["Chest"].rotation_euler.x = -0.30 * fold
+                    joints["UpperArm." + side].rotation_euler.x = 0.56 * fold
                 if name == "Jump":
                     joints["Thigh." + side].rotation_euler.x = sign * 0.28
                     joints["Shin." + side].rotation_euler.x = -0.45

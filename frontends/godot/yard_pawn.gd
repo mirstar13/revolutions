@@ -150,6 +150,7 @@ func _physics_process(delta: float) -> void:
             step_distance = 0.0
     landing = move_toward(landing, 0.0, delta * 0.55)
     body_mesh.position.y = -landing
+    body_mesh.recovering = fall_time > 0.0 and fall_time <= 0.35
     body_mesh.pose(pace, is_on_floor(), carrying_parcel or carrying_cartridge or carrying_case or carried_load_kg > 0.0, crouched, direction)
     if full_body_first_person:
         contacts.active = fall_time == 0.0
