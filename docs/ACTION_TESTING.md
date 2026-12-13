@@ -106,3 +106,7 @@ Append `-- ordinary encounter` to select presets. Set `REVOLUTION_BENCH_CAPTURE`
 Measured on Linux, AMD EPYC 9V74, Mesa 25.0.7 llvmpipe, Godot 4.7.2 Compatibility, 800 × 600 window with project render scale 0.75. The cloud CPU was shared with concurrent development jobs. This single run supports workload reproduction and draw-count comparisons. Hardware GPU timings and Windows play feel remain unverified.
 
 At the desk, **G** starts relay doubles. Elo brings his separately issued relay hoop from the courtyard and tags Lio when he reaches a clear signal path. The scoreboard identifies Elo’s contribution. Ren may continue sending signals, move away from a return, or withdraw at the desk. A checkpoint retains all three participant IDs, Elo’s score and the disabled receiver. A solo round excludes Elo from both scoring and its private history.
+
+### Isolated sunlight comparison
+
+Run the ordinary preset twice from the same camera. Set `REVOLUTION_BENCH_NO_SUN_SHADOWS=1` for the second run. On the same 800 × 600 llvmpipe setup, 120 sampled frames with shadows had median/P95 frame times of 26.00/34.33 ms and 485 draw calls. Disabling sun shadows yielded 25.21/41.33 ms and 273 calls. Median render CPU time changed from 22.53 to 21.17 ms. The high-percentile result did not justify changing the lighting default.

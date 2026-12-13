@@ -19,3 +19,5 @@ The action track runs alongside M3 and later society milestones. Each increment 
 | A12 | Campaign integration and balancing. |
 
 Foundry now exercises A1 clearance and directional locomotion, A3 impairment and recovery, A4 cooperative incidents, A5 physical falls, A6 local crew and early A8 furniture damage. Each remains open for broader content and interactive acceptance. See the [development checklist](DEVELOPMENT_CYCLE.md).
+
+Echo Court adds solo and team practice encounters to A4, with two camera perspectives, equipment cycling, an autonomous opponent and a persistent teammate. A5 now recovers from measured landing poses. A6 exercises routed activity, interruption and local representation activation. A8 shares fixture damage and repair with Velin. Larger autonomous encounters, richer contextual motion and interactive acceptance remain open. [Cycle checklist](DEVELOPMENT_CYCLE.md#living-characters-cycle)

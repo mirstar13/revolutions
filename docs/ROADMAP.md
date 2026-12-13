@@ -144,3 +144,5 @@ Visible clinic, quay and assembly outcomes move local public support in small re
 The physical repair counter sells finite stock through the same inventory and credit rules as other item transfers. Its offer appears in the journal and reflects the fixture's merchant, price and actual remaining stock. Buyer and seller can later recall their transaction in a courtyard conversation. [Inventory checks](TESTING.md#quarter-inventory)
 
 M3.1 introduces two charter-governed associations in Foundry. New Velin campaigns use versioned resident profiles, service attribution and inventory title. See the [cycle checklist](DEVELOPMENT_CYCLE.md).
+
+M3.2 now exercises runtime chapter founding, concurrent elected and appointed offices, delegated permissions, and autonomous stock inspections. Version 3 social projections have an independent historical reconstruction check. The active action track brings measured condition and persistent material damage into Velin. [Implementation status and remaining acceptance checks](DEVELOPMENT_CYCLE.md#living-characters-cycle)

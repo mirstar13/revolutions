@@ -64,6 +64,9 @@ func measure(preset: String) -> void:
                 rig.set_appearance(index)
                 rig.set_workwear(index % 3 == 0, index % 4 == 0)
                 rig.pose(1.0 if index % 2 == 0 else 0.0)
+    if OS.has_environment("REVOLUTION_BENCH_NO_SUN_SHADOWS"):
+        for light in scene.find_children("*", "DirectionalLight3D", true, false):
+            light.shadow_enabled = false
     var camera := Camera3D.new()
     scene.add_child(camera)
     camera.position = Vector3(0, 3.1, 15.6)
@@ -72,6 +75,7 @@ func measure(preset: String) -> void:
     RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
     for frame in WARMUP:
         await RenderingServer.frame_post_draw
+    var render_cpu_ms: Array[float] = []
     var frame_ms: Array[float] = []
     var physics_ms: Array[float] = []
     var gpu_ms: Array[float] = []
@@ -82,6 +86,9 @@ func measure(preset: String) -> void:
         frame_ms.append((now - previous) / 1000.0)
         previous = now
         physics_ms.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+        var render_cpu := RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid())
+        if render_cpu > 0:
+            render_cpu_ms.append(render_cpu)
         var gpu := RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
         if gpu > 0.0:
             gpu_ms.append(gpu)
@@ -94,6 +101,8 @@ func measure(preset: String) -> void:
         "preset": preset, "draws": DRAWS, "warmup": WARMUP, "window": str(DisplayServer.window_get_size()),
         "cpu": OS.get_processor_name(), "renderer": RenderingServer.get_video_adapter_name(),
         "frame_ms": distribution(frame_ms), "physics_ms": distribution(physics_ms),
+        "render_cpu_ms": distribution(render_cpu_ms) if not render_cpu_ms.is_empty() else null,
+        "sun_shadows": not OS.has_environment("REVOLUTION_BENCH_NO_SUN_SHADOWS"),
         "gpu_ms": distribution(gpu_ms) if not gpu_ms.is_empty() else null,
         "draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
         "active_physics_bodies": Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS),
