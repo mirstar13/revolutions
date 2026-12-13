@@ -48,6 +48,14 @@ function eventTitle(event) {
   if (kind === "AssociationChanged") {
     const action = fields.action;
     if (typeof action === "string") return { Found: "Association founded", Join: "Joined association", Leave: "Left association", Revoke: "Revoked admissions delegation" }[action];
+    if ("Constitute" in action) return `Founded chapter of ${factionNames.get(action.Constitute.template)}`;
+    if ("Inspect" in action) return `Counted ${action.Inspect.stock} local supplies`;
+    if ("Office" in action) {
+      const duty = action.Office.action;
+      if (typeof duty === "string") return duty === "Certify" ? "Certified stock inspection" : "Revoked office delegation";
+      const [method, person] = Object.entries(duty)[0];
+      return `${{ Appoint: "Appointed", Vote: "Voted for", Delegate: "Delegated office duty to", Commission: "Assigned stock inspection to" }[method]} ${personNames.get(person)}`;
+    }
     if ("SetAdmissions" in action) return action.SetAdmissions ? "Opened admissions" : "Closed admissions";
     const [operation, target] = Object.entries(action)[0];
     return `${{ Appoint: "Appointed", Vote: "Voted for", Delegate: "Delegated admissions to" }[operation]} ${personNames.get(target)}`;
@@ -122,6 +130,19 @@ function legendProfile(type, subject) {
     facts.unshift(["Status", charter.phase], ["Position", charter.position], ["Selection", charter.selection],
       ["Holder", personNames.get(charter.holder) ?? "Vacant"], ["Deputy for admissions", personNames.get(charter.delegate) ?? "Vacant"],
       ["Term ends", charter.term_end ?? "—"], ["Admissions", charter.admissions_open ? "Open" : "Closed"]);
+    if (charter.template) facts.push(["Founding template", factionNames.get(charter.template)]);
+    for (const office of charter.offices ?? []) {
+      facts.push([office.name, [office.selection, label(office.responsibility), personNames.get(office.holder) ?? "Vacant",
+        office.deputy ? `Deputy ${personNames.get(office.deputy)}` : null, office.term_end ? `Until day ${office.term_end}` : null].filter(Boolean).join(" · ")]);
+    }
+    if (charter.objective) {
+      const task = charter.inspection;
+      facts.push(["Stock inspection", [
+        institutionNames.get(charter.objective.institution), task?.certified ? "Certified" : task ? "In progress" : "Pending assignment",
+        `${task?.visits ?? 0}/${charter.objective.visits} visits`, task ? personNames.get(task.worker) : null,
+        task?.stock != null ? `Last count ${task.stock}` : null,
+      ].filter(Boolean).join(" · ")]);
+    }
   }
   if (type === "person" && subject.initial_beliefs) {
     facts.push(["Initial beliefs", showPositions(subject.initial_beliefs)], ["Current beliefs", showPositions(subject.profile.beliefs)]);

@@ -1,0 +1,29 @@
+organization = { id = 11, name = "Workshop Survey Association" }
+location = 3
+eligible = [2, 4, 6, 8]
+selection = "Appointment"
+position = "Membership coordinator"
+term_days = 7
+activation_day = 1
+
+[program]
+version = 1
+branch_name = "Receiving Chapter"
+branch_limit = 2
+founding_quorum = 3
+capacity = 4
+objective = { institution = 2, minimum_stock = 3, visits = 2 }
+
+[[program.offices]]
+id = 1
+name = "Survey convener"
+selection = "Appointment"
+responsibility = "CommissionInspection"
+term_days = 16
+
+[[program.offices]]
+id = 2
+name = "Accounts reviewer"
+selection = "Majority"
+responsibility = "CertifyInspection"
+term_days = 20

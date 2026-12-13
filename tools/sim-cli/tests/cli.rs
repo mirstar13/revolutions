@@ -334,3 +334,67 @@ fn developer_report_preserves_campaign_text_and_large_quantities() {
     good(&["replay", "--save", save]);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn registry_report_shows_runtime_charters_offices_and_completed_work() {
+    let root = std::env::temp_dir().join(format!(
+        "revolutions-registry-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&root).unwrap();
+    let save = root.join("registry.db");
+    let page = root.join("report.html");
+    let scenario = fixture();
+    let charter = scenario.with_file_name("velin_inspection_charter.toml");
+    let run = good(&[
+        "run",
+        "--scenario",
+        scenario.to_str().unwrap(),
+        "--association-charter",
+        charter.to_str().unwrap(),
+        "--seed",
+        "19",
+        "--days",
+        "60",
+        "--save",
+        save.to_str().unwrap(),
+    ]);
+    let result: serde_json::Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(
+        result["digest"],
+        "0716df9993ec18717c4fd10960eb18b065b856ebc882518ba1d109e239049985"
+    );
+    good(&["replay", "--save", save.to_str().unwrap()]);
+    good(&[
+        "developer-report",
+        "--save",
+        save.to_str().unwrap(),
+        "--out",
+        page.to_str().unwrap(),
+    ]);
+    let html = std::fs::read_to_string(page).unwrap();
+    let data = html
+        .split_once("id=\"campaign-data\">")
+        .unwrap()
+        .1
+        .split_once("</script>")
+        .unwrap()
+        .0;
+    let report: serde_json::Value = serde_json::from_str(data).unwrap();
+    let charters = report["snapshot"]["associations"].as_array().unwrap();
+    assert_eq!(charters.len(), 3);
+    for (index, entry) in charters.iter().enumerate() {
+        assert_eq!(entry["organization"], 11 + index);
+        if index > 0 {
+            assert_eq!(entry["template"], 11);
+        }
+        assert_eq!(entry["inspection"]["certified"], true);
+        assert_eq!(entry["inspection"]["visits"], 2);
+        assert_eq!(entry["offices"][0]["selection"], "Appointment");
+        assert_eq!(entry["offices"][1]["selection"], "Majority");
+        assert_ne!(entry["offices"][0]["holder"], entry["offices"][1]["holder"]);
+    }
+    assert!(html.contains("Stock inspection") && html.contains("Founding template"));
+    std::fs::remove_dir_all(root).unwrap();
+}

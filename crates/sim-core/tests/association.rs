@@ -109,3 +109,130 @@ fn majority_requires_distinct_voters_and_both_offices_succeed_autonomously() {
     )));
     assert_eq!(w.replay().unwrap(), w);
 }
+
+fn programmed_world() -> World {
+    let mut scenario =
+        Scenario::parse(include_str!("../../../scenarios/industrial_district.toml")).unwrap();
+    scenario.charters.push(
+        AssociationCharter::parse(include_str!(
+            "../../../scenarios/velin_inspection_charter.toml"
+        ))
+        .unwrap(),
+    );
+    World::new(scenario, 19).unwrap()
+}
+
+#[test]
+fn allocated_chapters_archive_and_reject_reuse() {
+    let mut w = programmed_world();
+    act(&mut w, 11, 2, CharterAction::Found).unwrap();
+    let form = CharterAction::Constitute {
+        template: OrgId(11),
+    };
+    assert!(act(&mut w, 12, 2, form).is_err());
+    act(&mut w, 11, 4, CharterAction::Join).unwrap();
+    act(&mut w, 11, 6, CharterAction::Join).unwrap();
+    assert_eq!(w.next_organization_id().unwrap(), OrgId(12));
+    let before = w.clone();
+    assert!(act(&mut w, 13, 2, form).is_err());
+    assert!(act(&mut w, 12, 8, form).is_err());
+    assert_eq!(w, before);
+    act(&mut w, 12, 2, form).unwrap();
+    act(&mut w, 12, 2, CharterAction::Leave).unwrap();
+    assert!(act(&mut w, 12, 2, form).is_err());
+    assert!(act(&mut w, 12, 4, CharterAction::Join).is_err());
+    act(&mut w, 13, 4, form).unwrap();
+    assert!(act(&mut w, 14, 2, form).is_err());
+    let saved = World::from_snapshot(&w.canonical_bytes().unwrap()).unwrap();
+    let view = saved.snapshot(ViewContext::Developer).unwrap();
+    let archive = view
+        .associations
+        .iter()
+        .find(|a| a.organization == OrgId(12))
+        .unwrap();
+    assert_eq!(archive.template, Some(OrgId(11)));
+    assert_eq!(archive.phase, CooperativePhase::Dissolved);
+    assert_eq!(saved.replay().unwrap(), w);
+}
+
+#[test]
+fn simultaneous_offices_limit_exercise_to_the_delegated_power() {
+    let mut w = programmed_world();
+    let org = 11;
+    act(&mut w, org, 2, CharterAction::Found).unwrap();
+    for actor in [4, 6] {
+        act(&mut w, org, actor, CharterAction::Join).unwrap();
+    }
+    let office = |id, action| CharterAction::Office {
+        office: OfficeId(id),
+        action,
+    };
+    act(
+        &mut w,
+        org,
+        2,
+        office(1, OfficeAction::Appoint(PersonId(4))),
+    )
+    .unwrap();
+    for actor in [2, 6] {
+        act(
+            &mut w,
+            org,
+            actor,
+            office(2, OfficeAction::Vote(PersonId(6))),
+        )
+        .unwrap();
+    }
+    assert!(
+        act(
+            &mut w,
+            org,
+            6,
+            office(1, OfficeAction::Commission(PersonId(6)))
+        )
+        .is_err()
+    );
+    act(
+        &mut w,
+        org,
+        4,
+        office(1, OfficeAction::Delegate(PersonId(2))),
+    )
+    .unwrap();
+    assert!(act(&mut w, org, 2, office(2, OfficeAction::Certify)).is_err());
+    act(
+        &mut w,
+        org,
+        2,
+        office(1, OfficeAction::Commission(PersonId(6))),
+    )
+    .unwrap();
+    let before = w.clone();
+    assert!(act(&mut w, org, 6, CharterAction::Inspect { stock: 13 }).is_err());
+    assert!(act(&mut w, org, 4, CharterAction::Inspect { stock: 12 }).is_err());
+    assert_eq!(w, before);
+    act(&mut w, org, 6, CharterAction::Inspect { stock: 12 }).unwrap();
+    assert!(act(&mut w, org, 6, CharterAction::Inspect { stock: 12 }).is_err());
+    assert!(act(&mut w, org, 6, office(2, OfficeAction::Certify)).is_err());
+    w.advance(1).unwrap();
+    let stock = w
+        .snapshot(ViewContext::Developer)
+        .unwrap()
+        .institutions
+        .iter()
+        .find(|i| i.id == InstitutionId(2))
+        .unwrap()
+        .stock;
+    act(&mut w, org, 6, CharterAction::Inspect { stock }).unwrap();
+    act(&mut w, org, 6, office(2, OfficeAction::Certify)).unwrap();
+    assert!(
+        act(
+            &mut w,
+            org,
+            2,
+            office(1, OfficeAction::Commission(PersonId(2)))
+        )
+        .is_err()
+    );
+    assert_eq!(w.replay().unwrap(), w);
+}

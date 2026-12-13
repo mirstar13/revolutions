@@ -123,6 +123,9 @@ struct NewWorld {
     /// Add a cooperative registry with autonomous founding and recruitment.
     #[arg(long, requires = "quarter")]
     cooperative_charter: Option<PathBuf>,
+    /// Add a reserved charter and its optional runtime chapter program.
+    #[arg(long)]
+    association_charter: Option<PathBuf>,
     /// Let visible service outcomes change public support.
     #[arg(long)]
     public_sentiment: Option<PathBuf>,
@@ -199,6 +202,14 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
         let content = std::fs::read_to_string(path)
             .map_err(|error| format!("read lending charter: {error}"))?;
         scenario = scenario.with_lending_charter(LendingCharter::parse(&content)?)?;
+    }
+    if let Some(path) = &options.association_charter {
+        let content = std::fs::read_to_string(path)
+            .map_err(|error| format!("read association charter: {error}"))?;
+        scenario
+            .charters
+            .push(sim_core::AssociationCharter::parse(&content)?);
+        scenario.validate()?;
     }
     if let Some(path) = &options.cooperative_charter {
         let content = std::fs::read_to_string(path)

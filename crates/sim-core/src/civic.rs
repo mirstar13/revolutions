@@ -271,12 +271,7 @@ impl World {
         organization: OrgId,
         join: bool,
     ) -> Result<EventKind> {
-        if self
-            .scenario
-            .charters
-            .iter()
-            .any(|c| c.organization.id == organization)
-        {
+        if self.registry_charter(organization).is_some() {
             return Err("use the association registry".into());
         }
         if self

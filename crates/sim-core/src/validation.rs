@@ -300,10 +300,11 @@ impl World {
             .iter()
             .map(|org| (org.id, org.clone()))
             .collect();
-        for c in &self.scenario.charters {
-            if self.registry.contains_key(&c.organization.id) {
-                expected_organizations.insert(c.organization.id, c.organization.clone());
-            }
+        for &id in self.registry.keys() {
+            let template = self
+                .registry_charter(id)
+                .ok_or("unknown association template in registry")?;
+            expected_organizations.insert(id, template.organization_for(id)?);
         }
         let cooperative_id = self.scenario.cooperative_charter.as_ref().map(|charter| {
             let org = &charter.organization;
@@ -533,11 +534,7 @@ impl World {
                 }
                 Command::Join { organization } | Command::Leave { organization }
                     if Some(organization) == cooperative_id
-                        || self
-                            .scenario
-                            .charters
-                            .iter()
-                            .any(|c| c.organization.id == organization) =>
+                        || self.registry_charter(organization).is_some() =>
                 {
                     return Err("organization membership bypasses its registry".into());
                 }

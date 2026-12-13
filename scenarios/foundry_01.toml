@@ -230,3 +230,25 @@ activation_day = 2
 version = 3
 residents = []
 platforms = [{ organization = 102, positions = { local_autonomy = 5, worker_representation = 45, public_services = 20 } }]
+
+[charters.program]
+version = 1
+branch_name = "Receiving Chapter"
+branch_limit = 2
+founding_quorum = 3
+capacity = 3
+objective = { institution = 102, minimum_stock = 3, visits = 2 }
+
+[[charters.program.offices]]
+id = 1
+name = "Survey convener"
+selection = "Appointment"
+responsibility = "CommissionInspection"
+term_days = 16
+
+[[charters.program.offices]]
+id = 2
+name = "Accounts reviewer"
+selection = "Majority"
+responsibility = "CertifyInspection"
+term_days = 20
