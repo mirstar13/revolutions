@@ -50,6 +50,8 @@ pub struct ItemLayout {
     pub name: String,
     pub initial_container: ContainerId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issued_to: Option<PersonId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<PersonId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub organization_owner: Option<OrgId>,
@@ -65,6 +67,7 @@ pub struct InventoryLayout {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ItemPlace {
+    Issued(PersonId),
     Stored(ContainerId),
     Carried(PersonId),
 }
@@ -125,6 +128,8 @@ pub struct SaleView {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct InventoryView {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub issued: Vec<ItemView>,
     pub carried: Option<ItemView>,
     pub containers: Vec<ContainerView>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -186,6 +191,14 @@ impl InventoryLayout {
                 || !items.insert(item.id)
                 || item.name.trim().is_empty()
                 || !containers.contains(&item.initial_container)
+                || item.issued_to.is_some_and(|id| {
+                    self.version < 2
+                        || !scenario.people.iter().any(|p| p.id == id && p.active)
+                        || self
+                            .containers
+                            .iter()
+                            .any(|c| c.id == item.initial_container && c.sale.is_some())
+                })
                 || item.organization_owner.is_some_and(|id| {
                     self.version < 2
                         || item.owner.is_some()
@@ -209,7 +222,7 @@ impl InventoryLayout {
             let count = self
                 .items
                 .iter()
-                .filter(|item| item.initial_container == container.id)
+                .filter(|item| item.issued_to.is_none() && item.initial_container == container.id)
                 .count();
             if count > usize::from(container.capacity) {
                 return Err("initial inventory exceeds container capacity".into());
@@ -252,7 +265,13 @@ impl InventoryState {
             places: layout
                 .items
                 .iter()
-                .map(|item| (item.id, ItemPlace::Stored(item.initial_container)))
+                .map(|item| {
+                    (
+                        item.id,
+                        item.issued_to
+                            .map_or(ItemPlace::Stored(item.initial_container), ItemPlace::Issued),
+                    )
+                })
                 .collect(),
         }
     }
@@ -309,6 +328,13 @@ impl InventoryState {
 }
 
 impl World {
+    pub fn item_is_issued(&self, actor: PersonId, item: ItemId) -> bool {
+        self.inventory
+            .as_ref()
+            .and_then(|state| state.places.get(&item))
+            == Some(&ItemPlace::Issued(actor))
+    }
+
     fn inventory_access(
         &self,
         container: &ContainerLayout,
@@ -360,6 +386,14 @@ impl World {
         if !self.inventory_access(container, actor, public_lending) && !returning {
             return Err("inventory container unavailable to this actor".into());
         }
+        if let Some(layout) = &self.scenario.spatial
+            && layout.district == container.location
+            && (layout.room_at(container.location, container.at).is_none()
+                || layout.room_at(container.location, at)
+                    != layout.room_at(container.location, container.at))
+        {
+            return Err("inventory contact requires the same district and room".into());
+        }
         at.require_contact(container.at, container.contact.radius())?;
         Ok(container)
     }
@@ -387,6 +421,18 @@ impl World {
                     .is_some_and(|state| state.opens_at(self.tick)),
             )?
             .clone();
+        if self
+            .scenario
+            .spatial
+            .as_ref()
+            .is_some_and(|layout| layout.district == container.location)
+            && self
+                .people
+                .get(&actor)
+                .is_none_or(|p| p.location != container.location)
+        {
+            return Err("actor outside inventory district".into());
+        }
         self.inventory
             .as_mut()
             .ok_or("inventory unavailable")?
@@ -490,6 +536,12 @@ impl World {
             })
             .collect();
         Some(InventoryView {
+            issued: layout
+                .items
+                .iter()
+                .filter(|item| actor.is_some_and(|id| self.item_is_issued(id, item.id)))
+                .map(item_view)
+                .collect(),
             carried,
             containers,
             developer_items: actor

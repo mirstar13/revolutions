@@ -70,7 +70,7 @@ fn exertion_is_private_location_bound_and_replayed_per_person() {
     use sim_core::{ActivityContact, Entity, EventKind, YardPoint};
     let mut source = Scenario::parse(include_str!("../../../scenarios/foundry_01.toml")).unwrap();
     let stations = source.exertion.unwrap();
-    let (actor, visitor, remote) = (PersonId(101), PersonId(102), PersonId(104));
+    let (actor, visitor, remote) = (PersonId(101), PersonId(102), PersonId(111));
     source
         .people
         .iter_mut()
@@ -184,4 +184,63 @@ fn bounded_activity_gradually_recovers_and_impairment_requires_aid() {
             .unwrap()
             .contains("\"conditions\"")
     );
+}
+
+#[test]
+fn issued_equipment_is_private_and_retains_organizational_title() {
+    let source = Scenario::parse(include_str!("../../../scenarios/foundry_01.toml")).unwrap();
+    let inventory =
+        InventoryLayout::parse(include_str!("../../../scenarios/foundry_01_inventory.toml"))
+            .unwrap();
+    let world = World::new(source.with_inventory(inventory).unwrap(), 1).unwrap();
+    let actor = PersonId(101);
+    let issued = world
+        .snapshot(ViewContext::Actor(actor))
+        .unwrap()
+        .inventory
+        .unwrap()
+        .issued;
+    assert_eq!(issued.len(), 2);
+    for item in issued {
+        assert_eq!(item.organization_owner, Some(sim_core::OrgId(101)));
+        assert!(world.item_is_issued(actor, item.id));
+        assert!(!world.item_is_issued(PersonId(102), item.id));
+    }
+    assert_eq!(
+        World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap(),
+        world
+    );
+}
+
+#[test]
+fn room_boundary_rejects_reaching_through_the_workshop_wall() {
+    let source = Scenario::parse(include_str!("../../../scenarios/foundry_01.toml")).unwrap();
+    let mut inventory =
+        InventoryLayout::parse(include_str!("../../../scenarios/foundry_01_inventory.toml"))
+            .unwrap();
+    inventory.containers[0].at.x = -920;
+    let mut world = World::new(source.with_inventory(inventory).unwrap(), 1).unwrap();
+    let before = world.clone();
+    let actor = world.player_controller();
+    let command = Command::Inventory {
+        transfer: InventoryTransfer {
+            action: InventoryAction::Take,
+            item: ItemId(101),
+            container: ContainerId(101),
+        },
+        at: sim_core::YardPoint { x: -895, z: -430 },
+    };
+    assert!(
+        world
+            .submit(
+                actor,
+                Envelope {
+                    id: world.next_command_id(),
+                    actor: actor.character,
+                    command
+                }
+            )
+            .is_err()
+    );
+    assert_eq!(before, world);
 }
