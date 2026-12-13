@@ -104,3 +104,5 @@ Append `-- ordinary encounter` to select presets. Set `REVOLUTION_BENCH_CAPTURE`
 | crowd64 | 55.09 / 79.93 | 0.81 / 4.03 | 44.64 / 65.53 | 1711 | 3 / 4 | 53.1 / 18.3 |
 
 Measured on Linux, AMD EPYC 9V74, Mesa 25.0.7 llvmpipe, Godot 4.7.2 Compatibility, 800 × 600 window with project render scale 0.75. The cloud CPU was shared with concurrent development jobs. This single run supports workload reproduction and draw-count comparisons. Hardware GPU timings and Windows play feel remain unverified.
+
+At the desk, **G** starts relay doubles. Elo brings his separately issued relay hoop from the courtyard and tags Lio when he reaches a clear signal path. The scoreboard identifies Elo’s contribution. Ren may continue sending signals, move away from a return, or withdraw at the desk. A checkpoint retains all three participant IDs, Elo’s score and the disabled receiver. A solo round excludes Elo from both scoring and its private history.

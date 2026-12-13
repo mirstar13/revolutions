@@ -104,6 +104,74 @@ fn signals_require_issued_equipment_matching_round_and_bounded_contacts() {
         )
         .unwrap();
     }
+    assert!(world.character_condition(player).unwrap().incapacitated());
     let restored = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
     assert_eq!(world, restored.replay().unwrap());
+}
+
+#[test]
+fn team_round_has_an_issued_partner_and_private_three_person_history() {
+    let source = Scenario::parse(include_str!("../../../scenarios/foundry_01.toml"))
+        .unwrap()
+        .with_inventory(
+            InventoryLayout::parse(include_str!("../../../scenarios/foundry_01_inventory.toml"))
+                .unwrap(),
+        )
+        .unwrap();
+    let mut world = World::new(source, 1).unwrap();
+    let player = world.player_controller().character;
+    let def = world
+        .encounter_views(player)
+        .unwrap()
+        .into_iter()
+        .find(|r| r.definition.signal.is_some())
+        .unwrap()
+        .definition
+        .clone();
+    let partner = def.signal.unwrap().partner.unwrap();
+    let play = |world: &mut World, action, at| {
+        world.submit(
+            world.player_controller(),
+            Envelope {
+                id: world.next_command_id(),
+                actor: player,
+                command: Command::Encounter {
+                    encounter: def.id,
+                    action,
+                    at,
+                },
+            },
+        )
+    };
+    let score = |w: &World| {
+        w.encounter_views(player)
+            .unwrap()
+            .into_iter()
+            .find_map(|r| r.score)
+            .unwrap()
+    };
+    play(&mut world, EncounterAction::Begin, def.desk).unwrap();
+    let tag = |round, beat| EncounterAction::Tag {
+        round,
+        beat,
+        emitter: partner.emitter,
+        recipient: def.helper,
+    };
+    let solo = score(&world).round;
+    assert!(play(&mut world, tag(solo, 1), def.station).is_err());
+    play(&mut world, EncounterAction::Abandon, def.desk).unwrap();
+    play(&mut world, EncounterAction::BeginRelay, def.desk).unwrap();
+    let round = score(&world).round;
+    for beat in 1..=3 {
+        play(&mut world, tag(round, beat), def.station).unwrap();
+    }
+    let result = score(&world);
+    assert_eq!(result.disabled_receiver, Some(def.helper));
+    assert_eq!(result.partner_hits, 3);
+    let event = world.events().last().unwrap();
+    assert_eq!(event.participants, [player, def.helper, partner.person]);
+    assert!(event.audience.allows(partner.person));
+    assert!(!event.audience.allows(PersonId(105)));
+    let restored = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    assert_eq!(restored.replay().unwrap(), world);
 }

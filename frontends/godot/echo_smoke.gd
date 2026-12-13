@@ -47,6 +47,10 @@ func _run() -> void:
     await frames(12)
     var court = scene.echo_court
     var pawn = scene.pawn
+    if court == null or court.row.is_empty():
+        check(false, "Echo court initialized")
+        quit(1)
+        return
     var desk: Vector3 = scene.crew.point(court.row.definition.desk)
     pawn.reset_at(desk + Vector3.BACK * 0.6)
     await frames(6)
@@ -88,6 +92,24 @@ func _run() -> void:
     check(court.active and int(court.row.score.round) != first and court.row.score.rival_hits == 0, "E reopens a fresh bounded round for the same people")
     await key(KEY_H)
     check(not court.active and court.row.phase == "Abandon", "Player can withdraw voluntarily")
+    await key(KEY_G)
+    check(court.active and court.row.score.doubles, "G starts a team relay using a separate registered participant")
+    var teammate_id: int = court.row.definition.signal.partner.person
+    var partner_body: CharacterBody3D = scene.crew.workers[teammate_id].body
+    var previous_at := partner_body.global_position
+    await frames(190)
+    check(partner_body.global_position.distance_to(previous_at) > 1.0, "The assigned resident crosses the yard to support the team")
+    for n in 190:
+        if court.row.score.partner_hits > 0: break
+        await frames(1)
+    check(court.row.score.partner_hits > 0 and scene.crew.workers[teammate_id].body == partner_body, "Same resident contributes an independently scored tag")
+    await capture("echo-doubles")
+    scene._checkpoint()
+    var team_digest: String = scene.state.digest
+    await key(KEY_H)
+    check(not court.active, "Group can withdraw")
+    scene._restore()
+    check(court.active and court.row.score.doubles and scene.state.digest == team_digest, "Group score and identities restore exactly")
     check(JSON.parse_string(scene.bridge.verify_replay()).ok, "Arcade contacts and repeat rounds replay exactly")
     scene.queue_free()
     await process_frame

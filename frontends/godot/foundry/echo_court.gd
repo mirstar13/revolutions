@@ -16,7 +16,8 @@ var echo_at := Vector3.ZERO
 var warning := MeshInstance3D.new()
 var outbound := Feedback.new()
 var inbound := Feedback.new()
-var rival_recover := 0.0
+var relay := Feedback.new()
+var relay_time := 0.0
 signal contact(encounter: int, round_id: int, beat: int, receiver: int, emitter: int)
 var issued: Array[int] = []
 var slot := 0
@@ -42,6 +43,7 @@ func cycle_cell() -> void:
 func _ready() -> void:
     add_child(outbound)
     add_child(inbound)
+    add_child(relay)
     var halo := TorusMesh.new()
     halo.inner_radius = 0.72
     halo.outer_radius = 0.84
@@ -59,6 +61,7 @@ func _ready() -> void:
 func reduced(value: bool) -> void:
     outbound.set_reduced_effects(value)
     inbound.set_reduced_effects(value)
+    relay.set_reduced_effects(value)
 
 func rival() -> CharacterBody3D:
     return null if row.is_empty() else crew.workers[int(row.definition.helper)].body as CharacterBody3D
@@ -78,11 +81,17 @@ func sync(state: Dictionary) -> void:
         for item: Dictionary in state.inventory.get("issued", []):
             if row.definition.signal.emitters.has(item.id):
                 issued.append(int(item.id))
+    crew.relay_partner = int(row.definition.signal.partner.person) if active and row.score.doubles else 0
+    if crew.relay_partner:
+        crew.relay_goal = crew.point(row.definition.station) + Vector3(-1.85, 0, 0.65)
+    else:
+        relay.unequip()
     if active and (not was_active or old_round != int(row.score.round)):
         cells = [3, 2]
         slot = 0 if issued.has(int(row.definition.signal.emitters[0])) else 1
         cycling = 0.0
         charge = 0.0
+        relay_time = 0.0
         cooldown = 0.0
         outbound.equip(pawn)
         _display_cell()
@@ -108,6 +117,8 @@ func score_text() -> String:
     if complete():
         return "Round complete · %s receiver disabled" % (row.helper_name if int(row.score.player_hits) >= int(row.definition.signal.shields) else "Your")
     var equipment := "Cycling %.1f s" % cycling if cycling > 0 else "%s · %d/%d" % [EMITTER_NAMES[slot], cells[slot], CAPACITY[slot]]
+    if row.score.doubles:
+        equipment += " · Partner %d" % int(row.score.partner_hits)
     return "Echo court   %d–%d   ·   %s" % [int(row.score.player_hits), int(row.score.rival_hits), equipment]
 
 func _clear(origin: Vector3, end: Vector3) -> bool:
@@ -135,9 +146,11 @@ func fire() -> bool:
         _score(int(row.definition.helper))
     return true
 
-func _score(receiver: int) -> void:
+func _score(receiver: int, from_partner := false) -> void:
     var ordinal := 1 + int(row.score.player_hits) + int(row.score.rival_hits)
     var emitter := int(row.definition.signal.rival_emitter) if receiver == local_id else int(row.definition.signal.emitters[slot])
+    if from_partner:
+        emitter = int(row.definition.signal.partner.emitter)
     contact.emit(int(row.definition.id), int(row.score.round), ordinal, receiver, emitter)
     if complete():
         if receiver == local_id:
@@ -146,7 +159,7 @@ func _score(receiver: int) -> void:
             var worker: Dictionary = crew.workers[int(row.definition.helper)]
             if worker.body != null:
                 worker.figure.start_fall(worker.body)
-                rival_recover = 1.45
+
 
 func _release_aim() -> void:
     if is_instance_valid(aimed_camera):
@@ -166,15 +179,23 @@ func tick(delta: float) -> void:
             aimed_camera = camera
             original_fov = camera.fov
         camera.fov = move_toward(camera.fov, original_fov * 0.78, delta * 110.0)
-    if rival_recover > 0.0:
-        rival_recover = maxf(rival_recover - delta, 0.0)
-        if rival_recover == 0.0 and rival() != null:
-            crew.workers[int(row.definition.helper)].figure.stop_fall()
     if not active or not in_court() or rival() == null:
         warning.hide()
         charge = 0.0
         return
     var opponent := rival()
+    if row.score.doubles:
+        var teammate := crew.workers[crew.relay_partner].body as CharacterBody3D
+        if teammate != null:
+            relay.equip(teammate)
+            relay_time += delta
+            var start := teammate.global_position + Vector3.UP * 1.18
+            var target := opponent.global_position + Vector3.UP * 1.18
+            if relay_time >= 2.8 and start.distance_to(target) <= 7.0 and _clear(start, target):
+                relay_time = 0.0
+                relay.pulse(start, target, true)
+                _score(int(row.definition.helper), true)
+                if not active: return
     inbound.equip(opponent)
     outbound.mount_receiver(opponent)
     cooldown = maxf(0.0, cooldown - delta)

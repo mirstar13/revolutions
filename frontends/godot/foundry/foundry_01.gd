@@ -237,6 +237,8 @@ func _physics_process(delta: float) -> void:
             last_target = interactions.target()
             if pending == &"use":
                 _use_contact(last_target)
+            elif pending == &"relay":
+                _try_encounter("G")
             elif pending == &"incident_alternate":
                 _try_encounter("H")
             elif pending == &"grip":
@@ -282,12 +284,15 @@ func _process(delta: float) -> void:
 func set_condition(value: int) -> void:
     condition = clampi(value, 0, 1)
     pawn.movement_factor = minf(0.64 if condition else 1.0, float(state.mobility) / 100.0)
-    pawn.step_height = 0.0 if state.condition.impairment else 0.30
-    pawn.condition_allows_sprint = not state.condition.impairment and state.condition.fatigue < 90
-    pawn.condition_allows_jump = not state.condition.impairment
+    var down := int(state.condition.get("shock", 0)) >= 90
+    pawn.step_height = 0.0 if down or state.condition.impairment else 0.30
+    pawn.condition_allows_sprint = not down and not state.condition.impairment and state.condition.fatigue < 90
+    pawn.condition_allows_jump = not down and not state.condition.impairment
 
 func _condition_label() -> String:
     var actual := "Winded" if state.winded else "Ready"
+    if int(state.condition.get("shock", 0)) >= 90:
+        return "Incapacitated · remain still for recovery"
     if state.condition.impairment:
         actual = "Restricted  ·  visit first aid"
     elif state.condition.strain > 0:
@@ -484,6 +489,8 @@ func _try_encounter(key: String) -> bool:
     var contact := crew.contact(interactions, key)
     if contact.is_empty():
         return false
+    if key == "G" and contact.action != "BeginRelay":
+        return false
     if key == "H" and contact.action not in ["Interrupt", "Abandon"]:
         return false
     if contact.action == "Talk":
@@ -621,6 +628,7 @@ func _unhandled_input(event: InputEvent) -> void:
         match event.physical_keycode:
             KEY_V: pawn.set_third_person(not pawn.third_person)
             KEY_ESCAPE: set_panel(true)
+            KEY_G: pending = &"relay"
             KEY_H: pending = &"incident_alternate"
             KEY_E: pending = &"use"
             KEY_Q:

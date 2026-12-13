@@ -5,7 +5,18 @@ use std::collections::BTreeSet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct RelayPartner {
+    pub person: PersonId,
+    pub emitter: ItemId,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SignalRules {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub restore_receivers: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partner: Option<RelayPartner>,
     pub emitters: [ItemId; 2],
     pub rival_emitter: ItemId,
     pub shields: u8,
@@ -16,6 +27,8 @@ pub struct SignalRules {
 #[derive(Debug, Default, Clone, Copy, Serialize)]
 pub struct SignalScore {
     pub round: u32,
+    pub doubles: bool,
+    pub partner_hits: u8,
     pub disabled_receiver: Option<PersonId>,
     pub player_hits: u8,
     pub rival_hits: u8,
@@ -85,6 +98,7 @@ pub enum EncounterAction {
         emitter: ItemId,
     },
     Begin,
+    BeginRelay,
     Assist,
     Delegate,
     Assign,
@@ -127,7 +141,10 @@ impl EncounterAction {
         at: YardPoint,
     ) -> Result<()> {
         if let Some(rules) = def.signal {
-            let active = matches!(prior, Some(Self::Begin | Self::Tag { .. }));
+            let active = matches!(
+                prior,
+                Some(Self::Begin | Self::BeginRelay | Self::Tag { .. })
+            );
             match self {
                 Self::Tag {
                     round,
@@ -135,16 +152,24 @@ impl EncounterAction {
                     recipient,
                     emitter,
                 } if active && round == score.round => {
+                    let partner_tag =
+                        score.doubles && rules.partner.is_some_and(|p| p.emitter == emitter);
                     if (recipient == actor && emitter != rules.rival_emitter)
-                        || (recipient != actor && !rules.emitters.contains(&emitter))
+                        || (recipient != actor
+                            && !rules.emitters.contains(&emitter)
+                            && !partner_tag)
                     {
                         return Err("invalid signal source".into());
                     }
                     at.require_contact(def.station, i64::from(rules.radius_cm))?;
                     score.register(rules, beat, recipient, actor, def.helper)?;
+                    score.partner_hits += u8::from(partner_tag);
                     return Ok(());
                 }
-                Self::Begin
+                Self::BeginRelay if rules.partner.is_none() => {
+                    return Err("no partner assigned".into());
+                }
+                Self::Begin | Self::BeginRelay
                     if prior.is_none() || prior == Some(Self::Abandon) || score.finished(rules) => {
                 }
                 Self::Abandon if active && !score.finished(rules) => (),
@@ -166,7 +191,7 @@ impl EncounterAction {
     fn accepts(self, previous: Option<Self>, route_len: usize) -> bool {
         use EncounterAction::*;
         match self {
-            Tag { .. } => false,
+            Tag { .. } | BeginRelay => false,
             Begin => previous.is_none(),
             Assign => route_len > 0 && matches!(previous, Some(Begin | Resume)),
             Waypoint(n) => {
@@ -226,6 +251,18 @@ impl Scenario {
                         || !(300..=1000).contains(&r.radius_cm)
                         || !def.station.near(def.desk, i64::from(r.radius_cm))
                 })
+                || def.signal.and_then(|s| s.partner).is_some_and(|p| {
+                    p.person == def.helper
+                        || !self
+                            .encounters
+                            .iter()
+                            .any(|d| d.helper == p.person && d.location == def.location)
+                        || self.inventory.as_ref().is_some_and(|l| {
+                            !l.items
+                                .iter()
+                                .any(|i| i.id == p.emitter && i.issued_to == Some(p.person))
+                        })
+                })
                 || !def.contact.valid()
                 || def.desk.near(def.station, 2 * def.contact.radius())
                 || [&def.name, &def.briefing, &def.task]
@@ -275,8 +312,16 @@ impl World {
                     EncounterAction::Tag { recipient, .. } if recipient == actor => {
                         score.rival_hits += 1
                     }
-                    EncounterAction::Tag { .. } => score.player_hits += 1,
-                    EncounterAction::Begin => {
+                    EncounterAction::Tag { emitter, .. } => {
+                        score.player_hits += 1;
+                        score.partner_hits += u8::from(
+                            def.signal
+                                .and_then(|s| s.partner)
+                                .is_some_and(|p| p.emitter == emitter),
+                        );
+                    }
+                    EncounterAction::Begin | EncounterAction::BeginRelay => {
+                        score.doubles = action == EncounterAction::BeginRelay;
                         score.round = event.id.0;
                         break;
                     }
@@ -383,7 +428,7 @@ impl World {
         id: EncounterId,
         action: EncounterAction,
         at: YardPoint,
-    ) -> Result<(PersonId, Option<EventId>)> {
+    ) -> Result<(PersonId, Option<PersonId>, Option<EventId>)> {
         let def = self
             .scenario
             .encounters
@@ -391,19 +436,74 @@ impl World {
             .find(|d| d.id == id)
             .ok_or("unknown incident")?;
         let previous = self.latest_encounter(def);
+        let signal = def.signal;
+        let mut score = if signal.is_some() {
+            self.signal_score(def, actor.id)
+        } else {
+            SignalScore::default()
+        };
+        let partner = signal.and_then(|s| s.partner);
+        let team = action == EncounterAction::BeginRelay
+            || (action != EncounterAction::Begin && score.doubles);
+        let participant = partner.filter(|_| team);
+        if participant.is_some_and(|p| {
+            p.person == actor.id
+                || self
+                    .people
+                    .get(&p.person)
+                    .is_none_or(|a| !a.active || a.location != actor.location)
+        }) {
+            return Err("partner unavailable".into());
+        }
+        if action == EncounterAction::Begin
+            && self.scenario.encounters.iter().any(|other| {
+                other.signal.is_some_and(|rules| {
+                    rules.partner.is_some_and(|p| p.person == def.helper)
+                        && self.latest_encounter(other).is_some_and(|(event, phase)| {
+                            let score = self.signal_score(other, event.participants[0]);
+                            phase != EncounterAction::Abandon
+                                && score.doubles
+                                && !score.finished(rules)
+                        })
+                })
+            })
+        {
+            return Err("helper is assigned to a relay".into());
+        }
+        if action == EncounterAction::BeginRelay {
+            let busy = self
+                .scenario
+                .encounters
+                .iter()
+                .filter(|d| Some(d.helper) == participant.map(|p| p.person))
+                .filter_map(|d| self.latest_encounter(d))
+                .any(|(_, phase)| {
+                    matches!(
+                        phase,
+                        EncounterAction::Begin
+                            | EncounterAction::Resume
+                            | EncounterAction::Assign
+                            | EncounterAction::Waypoint(_)
+                    )
+                });
+            if busy {
+                return Err("partner is on another assignment".into());
+            }
+        }
         if let EncounterAction::Tag {
             emitter, recipient, ..
         } = action
-            && !self.item_is_issued(
-                if recipient == actor.id {
-                    def.helper
-                } else {
-                    actor.id
-                },
-                emitter,
-            )
         {
-            return Err("emitter not issued to actor".into());
+            let owner = if recipient == actor.id {
+                def.helper
+            } else {
+                participant
+                    .filter(|p| p.emitter == emitter)
+                    .map_or(actor.id, |p| p.person)
+            };
+            if !self.item_is_issued(owner, emitter) {
+                return Err("emitter not issued to participant".into());
+            }
         }
         if actor.location != def.location
             || actor.id == def.helper
@@ -420,13 +520,12 @@ impl World {
         {
             return Err("incident unavailable for this participant or condition".into());
         }
-        let mut score = if def.signal.is_some() {
-            self.signal_score(def, actor.id)
-        } else {
-            SignalScore::default()
-        };
         action.check(def, previous.map(|(_, a)| a), &mut score, actor.id, at)?;
-        Ok((def.helper, previous.map(|(e, _)| e.id)))
+        Ok((
+            def.helper,
+            participant.map(|p| p.person),
+            previous.map(|(e, _)| e.id),
+        ))
     }
 
     /// One observed route point per strategic day while a task is delegated.
@@ -528,19 +627,26 @@ impl World {
                 .find(|d| d.id == encounter)
                 .ok_or("incident content missing")?;
             let actor = input.envelope.actor;
+            let score: &mut SignalScore = scores.entry(encounter).or_default();
+            let team = action == EncounterAction::BeginRelay
+                || (action != EncounterAction::Begin && score.doubles);
+            let partner = def.signal.and_then(|s| s.partner).filter(|_| team);
+            let mut participants = vec![actor, def.helper];
+            participants.extend(partner.map(|p| p.person));
             if let EncounterAction::Tag {
                 emitter, recipient, ..
             } = action
-                && !self.item_is_issued(
-                    if recipient == actor {
-                        def.helper
-                    } else {
-                        actor
-                    },
-                    emitter,
-                )
             {
-                return Err("invalid historical signal issue".into());
+                let owner = if recipient == actor {
+                    def.helper
+                } else {
+                    partner
+                        .filter(|p| p.emitter == emitter)
+                        .map_or(actor, |p| p.person)
+                };
+                if !self.item_is_issued(owner, emitter) {
+                    return Err("invalid historical signal issue".into());
+                }
             }
             let prior = previous.get(&encounter).copied();
             let e = events.next().ok_or("missing incident event")?;
@@ -560,17 +666,20 @@ impl World {
                 || e.location != def.location
                 || e.tick != input.tick
                 || e.kind != (EventKind::EncounterChanged { encounter, action })
-                || e.participants != [actor, def.helper]
-                || e.audience != Audience::Restricted([actor, def.helper].into())
+                || e.participants != participants
+                || e.audience != Audience::Restricted(participants.into_iter().collect())
                 || !e.causes.iter().copied().eq(prior.map(|(_, _, id)| id))
             {
                 return Err("invalid incident history".into());
             }
-            if def.signal.is_some() && action == EncounterAction::Begin {
+            if def.signal.is_some()
+                && matches!(action, EncounterAction::Begin | EncounterAction::BeginRelay)
+            {
                 scores.insert(
                     encounter,
                     SignalScore {
                         round: e.id.0,
+                        doubles: team,
                         ..Default::default()
                     },
                 );

@@ -44,3 +44,10 @@ name = "Echo hoop"
 initial_container = 101
 issued_to = 104
 organization_owner = 101
+
+[[items]]
+id = 154
+name = "Relay hoop"
+initial_container = 101
+issued_to = 102
+organization_owner = 101

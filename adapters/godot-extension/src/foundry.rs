@@ -117,6 +117,7 @@ impl FoundryBridge {
             use sim_core::EncounterAction::*;
             let action = match action.to_string().as_str() {
                 "Begin" => Begin,
+                "BeginRelay" => BeginRelay,
                 "Assist" => Assist,
                 "Assign" => Assign,
                 "Interrupt" => Interrupt,

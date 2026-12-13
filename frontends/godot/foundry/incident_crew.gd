@@ -8,6 +8,8 @@ var physical: Interactions
 const Lamp := preload("res://assets/industrial/models/relay_worklight.glb")
 const Monitor := preload("res://assets/industrial/models/terminal_monitor.glb")
 
+var relay_partner := 0
+var relay_goal := Vector3.ZERO
 var workers: Dictionary
 var entries: Array
 
@@ -121,7 +123,9 @@ func _physics_process(delta: float) -> void:
         var field: bool = row.helper_duty in ["Inspect", "Assist", "Dispatched"]
         var duty := "field" if field else "desk"
         var dispatched: bool = row.helper_duty == "Dispatched"
-        if dispatched:
+        if relay_partner == int(spec.helper):
+            duty = "echo partner"
+        elif dispatched:
             duty = "route/%d" % int(row.next_waypoint)
         var actor_pos := physical.pawn.position
         var here: Vector3 = worker.at if worker.body == null else worker.body.position
@@ -136,12 +140,14 @@ func _physics_process(delta: float) -> void:
         var figure := worker.figure as Figure
         var kit := physical.props.get(StringName("crew.%d.kit" % int(spec.helper))) as RigidBody3D
         if worker.goal != duty:
-            worker.path = _route(spec, body.position, field) if not dispatched else PackedVector3Array()
+            worker.path = _route(spec, body.position, field) if not dispatched and relay_partner != int(spec.helper) else PackedVector3Array()
             worker.detour = PackedVector3Array()
             worker.goal = duty
             worker.stall = 0.0
         var destination := point(spec.station if field else spec.desk) + Vector3.RIGHT * 0.65
-        if dispatched and row.next_waypoint < spec.route.size():
+        if relay_partner == int(spec.helper):
+            destination = relay_goal
+        elif dispatched and row.next_waypoint < spec.route.size():
             destination = point(spec.route[int(row.next_waypoint)])
         if row.phase != "Assign":
             worker.dwell = 0.0
@@ -173,7 +179,7 @@ func _physics_process(delta: float) -> void:
             worker.stall = 0.0
         if moving:
             body.rotation.y = lerp_angle(body.rotation.y, atan2(direction.x, direction.z), minf(delta * 6.0, 1.0))
-        var carry: bool = (moving or row.helper_duty == "Assist") and kit != null and kit != physical.held and kit != physical.stored and kit.global_position.distance_to(body.global_position) < 1.65
+        var carry: bool = (moving or row.helper_duty == "Assist") and relay_partner != int(spec.helper) and kit != null and kit != physical.held and kit != physical.stored and kit.global_position.distance_to(body.global_position) < 1.65
         figure.pose(Vector2(body.velocity.x, body.velocity.z).length(), true, carry)
         if carry:
             var grip := body.to_global(Vector3(0.28, 0.84, 0.26))
@@ -192,9 +198,9 @@ func contact(interactions: Node, key: String) -> Dictionary:
             if not desk:
                 continue
             if row.phase == null:
-                return {"id": int(spec.id), "action":"Begin", "hint":"E  Begin echo court round", "briefing":spec.briefing}
+                return {"id": int(spec.id), "action":"BeginRelay" if key == "G" else "Begin", "hint":"E  Solo    G  Relay doubles", "briefing":spec.briefing}
             if row.phase == "Abandon" or maxi(int(row.score.player_hits), int(row.score.rival_hits)) >= int(spec.signal.shields):
-                return {"id":int(spec.id), "action":"Begin", "hint":"E  Start another echo round", "briefing":spec.briefing}
+                return {"id":int(spec.id), "action":"BeginRelay" if key == "G" else "Begin", "hint":"E  Solo rematch    G  Relay doubles", "briefing":spec.briefing}
             return {"id":int(spec.id), "action":"Abandon" if key == "H" else "", "hint":"H  Withdraw from round", "briefing":""}
         var action := ""
         var hint := ""

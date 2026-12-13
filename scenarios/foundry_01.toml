@@ -19,7 +19,7 @@ location = 101
 work = { x = -530, z = -821 }
 rest = { x = -820, z = 370 }
 contact = { radius_cm = 145 }
-condition = { severity = 1, min = { x = -1700, z = -1585 }, max = { x = 1700, z = 1760 }, aid = { x = 1030, z = -500 } }
+condition = { receiver_shock = true, severity = 1, min = { x = -1700, z = -1585 }, max = { x = 1700, z = 1760 }, aid = { x = 1030, z = -500 } }
 
 [[furniture]]
 id = "hall.load_bench"
@@ -267,7 +267,7 @@ task = "Play the echo round"
 desk = { x = 660, z = 1190 }
 station = { x = 680, z = 800 }
 contact = { radius_cm = 145 }
-signal = { emitters = [151,152], rival_emitter = 153, shields = 3, radius_cm = 590 }
+signal = { restore_receivers = true, emitters = [151,152], rival_emitter = 153, partner = { person = 102, emitter = 154 }, shields = 3, radius_cm = 590 }
 
 [spatial]
 region = "foundry.range"

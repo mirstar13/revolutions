@@ -520,9 +520,11 @@ impl World {
                 action,
                 at,
             } => {
-                let (helper, previous) = self.encounter_contact(&actor, encounter, action, at)?;
-                self.record_incident_effort(action, actor.id, helper);
+                let (helper, partner, previous) =
+                    self.encounter_contact(&actor, encounter, action, at)?;
+                self.record_incident_effort(action, actor.id, encounter)?;
                 people.push(helper);
+                people.extend(partner);
                 causes.extend(previous);
                 audience = Audience::Restricted(people.iter().copied().collect());
                 EventKind::EncounterChanged { encounter, action }

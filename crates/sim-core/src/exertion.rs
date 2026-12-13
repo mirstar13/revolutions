@@ -29,6 +29,8 @@ pub struct ConditionPolicy {
     pub max: YardPoint,
     pub aid: YardPoint,
     pub severity: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub receiver_shock: bool,
 }
 
 impl ConditionPolicy {
@@ -45,34 +47,54 @@ pub struct CharacterCondition {
     pub stress: u8,
     pub strain: u8,
     pub impairment: bool,
+    #[serde(default, skip_serializing_if = "no_shock")]
+    pub shock: u8,
     pub since: u64,
 }
 
+fn no_shock(value: &u8) -> bool {
+    *value == 0
+}
+
 impl CharacterCondition {
+    pub fn incapacitated(self) -> bool {
+        self.shock >= 90
+    }
     fn on_day(mut self, tick: u64) -> Self {
         let days = tick.saturating_sub(self.since).min(100) as u8;
         self.fatigue = self.fatigue.saturating_sub(days.saturating_mul(20));
         self.stress = self.stress.saturating_sub(days.saturating_mul(12));
         self.strain = self.strain.saturating_sub(days.saturating_mul(8));
+        if days > 0 {
+            self.shock = 0;
+        }
         self.since = tick;
         self
     }
 
     pub fn mobility_percent(self) -> u8 {
+        if self.incapacitated() {
+            return 0;
+        }
         100 - (self.fatigue / 2 + self.strain / 4 + if self.impairment { 15 } else { 0 }).min(65)
     }
 
     fn change(&mut self, policy: ConditionPolicy, action: ActivityContact) -> Result<()> {
         let old = *self;
         match action {
-            ActivityContact::Work if self.fatigue < 70 && !self.impairment => self.fatigue = 72,
+            ActivityContact::Work
+                if self.fatigue < 70 && !self.impairment && !self.incapacitated() =>
+            {
+                self.fatigue = 72
+            }
             ActivityContact::Rest => {
+                self.shock = 0;
                 self.fatigue = 0;
                 self.stress /= 2;
             }
             ActivityContact::Sprint {
                 distance_cm: 1200..=1400,
-            } if !self.impairment && self.fatigue < 90 => {
+            } if !self.impairment && self.fatigue < 90 && !self.incapacitated() => {
                 self.fatigue = self.fatigue.saturating_add(12 * policy.severity).min(100);
             }
             ActivityContact::Landing {
@@ -83,10 +105,12 @@ impl CharacterCondition {
                 self.impairment |= self.strain >= 60;
             }
             ActivityContact::Recover { seconds: 8 } => {
+                self.shock = self.shock.saturating_sub(50);
                 self.fatigue = self.fatigue.saturating_sub(4);
                 self.stress = self.stress.saturating_sub(2);
             }
             ActivityContact::FirstAid => {
+                self.shock = 0;
                 self.impairment = false;
                 self.strain /= 2;
             }
@@ -103,11 +127,70 @@ fn incident_effort(
     states: &mut BTreeMap<PersonId, CharacterCondition>,
     actor: PersonId,
     tick: u64,
-    severity: u8,
+    policy: ConditionPolicy,
+    action: EncounterAction,
 ) {
     let mut current = states.get(&actor).copied().unwrap_or_default().on_day(tick);
-    current.fatigue = current.fatigue.saturating_add(12 * severity).min(100);
+    current.fatigue = current
+        .fatigue
+        .saturating_add(12 * policy.severity)
+        .min(100);
+    if policy.receiver_shock && matches!(action, EncounterAction::Tag { .. }) {
+        current.shock = current.shock.saturating_add(30 * policy.severity).min(100);
+        current.stress = current.stress.saturating_add(5 * policy.severity).min(100);
+    }
     states.insert(actor, current);
+}
+
+fn apply_incident_condition(
+    states: &mut BTreeMap<PersonId, CharacterCondition>,
+    actor: PersonId,
+    tick: u64,
+    policy: ConditionPolicy,
+    def: &EncounterDefinition,
+    action: EncounterAction,
+) -> Result<()> {
+    if let Some(rules) = def.signal {
+        if rules.restore_receivers
+            && matches!(action, EncounterAction::Begin | EncounterAction::BeginRelay)
+        {
+            let partner = rules
+                .partner
+                .filter(|_| action == EncounterAction::BeginRelay)
+                .map(|p| p.person);
+            for id in [Some(actor), Some(def.helper), partner]
+                .into_iter()
+                .flatten()
+            {
+                if let Some(state) = states.get_mut(&id) {
+                    state.shock = 0;
+                }
+            }
+        }
+        if let EncounterAction::Tag {
+            recipient, emitter, ..
+        } = action
+        {
+            let sender = if recipient == actor {
+                def.helper
+            } else {
+                rules
+                    .partner
+                    .filter(|p| p.emitter == emitter)
+                    .map_or(actor, |p| p.person)
+            };
+            if states
+                .get(&sender)
+                .is_some_and(|s| s.on_day(tick).incapacitated())
+            {
+                return Err("receiver overload prevents emission".into());
+            }
+        }
+    }
+    if let Some(worker) = action.worker(actor, def.helper) {
+        incident_effort(states, worker, tick, policy, action);
+    }
+    Ok(())
 }
 
 impl ExertionStations {
@@ -206,13 +289,18 @@ impl World {
         &mut self,
         action: EncounterAction,
         actor: PersonId,
-        helper: PersonId,
-    ) {
-        if let Some(policy) = self.scenario.exertion.and_then(|s| s.condition)
-            && let Some(worker) = action.worker(actor, helper)
-        {
-            incident_effort(&mut self.conditions, worker, self.tick, policy.severity);
+        id: EncounterId,
+    ) -> Result<()> {
+        if let Some(policy) = self.scenario.exertion.and_then(|s| s.condition) {
+            let def = self
+                .scenario
+                .encounters
+                .iter()
+                .find(|def| def.id == id)
+                .ok_or("missing encounter definition")?;
+            apply_incident_condition(&mut self.conditions, actor, self.tick, policy, def, action)?;
         }
+        Ok(())
     }
 
     pub(crate) fn exertion_contact(
@@ -265,9 +353,15 @@ impl World {
                     .encounters
                     .iter()
                     .find(|def| def.id == encounter)
-                && let Some(worker) = action.worker(input.envelope.actor, def.helper)
             {
-                incident_effort(&mut conditions, worker, input.tick, policy.severity);
+                apply_incident_condition(
+                    &mut conditions,
+                    input.envelope.actor,
+                    input.tick,
+                    policy,
+                    def,
+                    action,
+                )?;
             }
             let Command::ActivityContact { action, at } = input.envelope.command else {
                 continue;
