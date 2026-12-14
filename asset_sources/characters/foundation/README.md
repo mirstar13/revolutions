@@ -1,0 +1,3 @@
+# Ren · Salt House fitting
+
+Base derived from [MakeHuman](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data) at a8bc2d54ff0ac92e78ff71431b1023eda42bf482. The body, eye and tights groups in 3dobjs/base.obj, the targets listed in base.py and rigs/default_weights.mhw are CC0. See LICENSE.ASSETS.md. Credit Manuel Bastioni, Data Collection AB, Joel Palmius, Jonas Hauquier and MakeHuman contributors. No MakeHuman application code is included. Set MH_DATA to the absolute path of that revision's makehuman/data. Run Blender 4.3.2 from this directory with `blender -b -P build.py -- clay` for Form.blend and the four anatomical plates. Keep +Y forward and Z up in metres.
