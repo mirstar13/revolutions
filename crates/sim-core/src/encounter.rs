@@ -343,6 +343,50 @@ impl World {
         Ok(())
     }
 
+    fn seal_encounter(&self, fixture: &str) -> Option<&EncounterDefinition> {
+        self.scenario
+            .encounters
+            .iter()
+            .find(|def| def.exit_fixture.as_deref() == Some(fixture))
+    }
+
+    fn check_seal(
+        &self,
+        def: Option<&EncounterDefinition>,
+        actor: PersonId,
+        action: FurnitureAction,
+        prior: Option<(PersonId, EncounterAction)>,
+    ) -> Result<()> {
+        match (def, action) {
+            (Some(d), FurnitureAction::Induction { item, from })
+                if prior.is_some_and(|(owner, phase)| {
+                    owner == actor
+                        && matches!(phase, EncounterAction::Begin | EncounterAction::Repelled)
+                }) && d.inductors.is_some_and(|pair| pair[0] == item)
+                    && self.item_is_issued(actor, item) =>
+            {
+                from.require_contact(d.station, 1600)
+            }
+            (Some(_), _) | (None, FurnitureAction::Induction { .. }) => {
+                Err("fixture cannot receive this discharge".into())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    pub(crate) fn check_fixture_source(
+        &self,
+        id: &str,
+        actor: PersonId,
+        action: FurnitureAction,
+    ) -> Result<()> {
+        let def = self.seal_encounter(id);
+        let prior = def
+            .and_then(|d| self.latest_encounter(d))
+            .map(|(e, phase)| (e.participants[0], phase));
+        self.check_seal(def, actor, action, prior)
+    }
+
     fn latest_encounter(&self, def: &EncounterDefinition) -> Option<(&Event, EncounterAction)> {
         self.history
             .people
@@ -682,6 +726,11 @@ impl World {
             .filter(|e| matches!(e.kind, EventKind::EncounterChanged { .. }));
         for input in &self.accepted {
             if let Command::Furniture { ref id, action, .. } = input.envelope.command {
+                let def = self.seal_encounter(id);
+                let prior = def
+                    .and_then(|d| previous.get(&d.id))
+                    .map(|(actor, phase, _)| (*actor, *phase));
+                self.check_seal(def, input.envelope.actor, action, prior)?;
                 if action == FurnitureAction::Rebuild {
                     damaged.remove(id);
                 } else {

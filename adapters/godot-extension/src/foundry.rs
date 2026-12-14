@@ -249,6 +249,33 @@ impl FoundryBridge {
     }
 
     #[func]
+    fn discharge_seal(&mut self, id: GString, item: u32, from: Vector2i, hit: Vector2i) -> GString {
+        response((|| {
+            let world = self.world.as_mut().ok_or("start a shift")?;
+            let controller = world.player_controller();
+            world.submit(
+                controller,
+                Envelope {
+                    id: world.next_command_id(),
+                    actor: controller.character,
+                    command: Command::Furniture {
+                        id: id.to_string(),
+                        action: sim_core::FurnitureAction::Induction {
+                            item: ItemId(item),
+                            from: YardPoint {
+                                x: from.x,
+                                z: from.y,
+                            },
+                        },
+                        at: YardPoint { x: hit.x, z: hit.y },
+                    },
+                },
+            )?;
+            self.view()
+        })())
+    }
+
+    #[func]
     fn change_furniture(
         &mut self,
         id: GString,

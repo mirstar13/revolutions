@@ -52,6 +52,7 @@ struct Fixtures {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum FurnitureAction {
     LoadTest,
+    Induction { item: ItemId, from: YardPoint },
     Impact { speed_cm_s: u16 },
     Rebuild,
 }
@@ -60,7 +61,7 @@ impl FurnitureAction {
     fn broken(self, threshold: u16) -> Result<bool> {
         match self {
             Self::Rebuild => Ok(false),
-            Self::LoadTest => Ok(true),
+            Self::LoadTest | Self::Induction { .. } => Ok(true),
             Self::Impact { speed_cm_s } if (threshold..=5000).contains(&speed_cm_s) => Ok(true),
             Self::Impact { .. } => Err("impact outside fixture damage range".into()),
         }

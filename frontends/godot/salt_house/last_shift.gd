@@ -314,7 +314,9 @@ func fire() -> void:
             guard.get_child(0).start_fall(guard,Vector3(0.35,0,-0.7))
             say("Mara   /   The rail! Break the seal.")
     elif hit.get("collider") == rail and not rail.broken:
-        if receive(bridge.change_furniture(rail.instance_id,"impact",650,roundi(end.x*100),roundi(end.z*100))):
+        var origin := Vector2i(roundi(pawn.position.x*100),roundi(pawn.position.z*100))
+        var contact := Vector2i(roundi(end.x*100),roundi(end.z*100))
+        if receive(bridge.discharge_seal(rail.instance_id,state.encounters[0].definition.inductors[0],origin,contact)):
             rail.set_broken(true,true)
             burst.discharge(end,rail.fragments+debris_cases,cam)
             collapse(end)

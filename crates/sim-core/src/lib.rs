@@ -535,6 +535,7 @@ impl World {
                 EventKind::ExertionChanged { action }
             }
             Command::Furniture { id, action, at } => {
+                self.check_fixture_source(&id, actor.id, action)?;
                 self.change_furniture(actor.location, &id, action, at)?;
                 EventKind::FurnitureChanged { id, action }
             }

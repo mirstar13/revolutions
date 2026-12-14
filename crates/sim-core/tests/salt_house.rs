@@ -57,12 +57,31 @@ fn shift_outcomes_preserve_witness_condition_barrier_and_command_order() {
     submit(&mut world, encounter(Repelled, def.desk)).unwrap();
     let intact = world.clone();
     assert!(submit(&mut world, encounter(Escaped, def.station)).is_err());
+    for item in [def.inductors.unwrap()[1], ItemId(0)] {
+        assert!(
+            submit(
+                &mut world,
+                Command::Furniture {
+                    id: def.exit_fixture.clone().unwrap(),
+                    action: FurnitureAction::Induction {
+                        item,
+                        from: def.desk
+                    },
+                    at: def.station
+                }
+            )
+            .is_err()
+        );
+    }
     assert_eq!(world, intact);
     submit(
         &mut world,
         Command::Furniture {
             id: def.exit_fixture.clone().unwrap(),
-            action: FurnitureAction::Impact { speed_cm_s: 650 },
+            action: FurnitureAction::Induction {
+                item: def.inductors.unwrap()[0],
+                from: def.desk,
+            },
             at: def.station,
         },
     )
