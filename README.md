@@ -4,6 +4,30 @@ An offline Rust simulation and a playable Godot district. Velin connects the Ser
 
 M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 institutions; autonomous affiliations, staffed production/services, conserved accounts and local stock, scheduled deliveries, an actual delayed shipment with contradictory reports, one independently resolved opportunity, an abstract territorial transition, indexed history, SQLite snapshots and exact replay. The same Rust core runs from CLI and Godot without duplicated GDScript rules.
 
+## Last Shift at Salt House · Action Vertical Slice 01
+
+Play as Ren Vale at Velin's tidal intake. The Quay Patrol has sealed Mara Tern inside the pump house. Cross the loading slip, confront the marshal, break the intake rail and call Mara through. If the marshal catches Ren in a discharge, Mara remains behind the barrier. Both outcomes enter the simulation's history.
+
+### Windows launch
+
+Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. From a new PowerShell window:
+
+```powershell
+git clone --branch action-vertical-slice --single-branch https://github.com/mirstar13/revolutions.git
+cd revolutions
+rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
+cargo +1.100.1-x86_64-pc-windows-msvc build --locked -p godot-extension
+$godot = (Get-Command Godot_v4.7.2-stable_win64_console.exe).Source
+py -3 tools/prepare-godot.py --godot $godot
+& $godot --path frontends/godot res://salt_house/last_shift.tscn
+```
+
+With a prepared Linux checkout, run `godot --path frontends/godot res://salt_house/last_shift.tscn`. The campaign and Echo Court retain their existing entry points.
+
+**Controls.** WASD moves, Shift runs, Ctrl crouches, Space jumps and the mouse looks. Left-click fires the Kestrel. V switches cameras. E calls Mara through the broken rail from the intake. Esc opens save, load, restart, large captions and reduced effects. F1 shows the current phase, command count and replay result. Shift saves use a dedicated SQLite file in Godot's user data directory.
+
+[Recording and screenshots](docs/SALT_HOUSE.md) · [Action specifications](docs/ACTION_DESIGN.md)
+
 ## Requirements
 
 Validated on Linux x86_64 with Rust **1.100.1** (pinned in `rust-toolchain.toml`), GCC **14.2.0**, Godot **4.7.2**, godot-rust **0.5.6** (`api-4-7`), and rusqlite **0.43.0** with bundled SQLite. Cargo.lock pins transitive dependencies. Rust/C compiler/linker are required for the CLI and SQLite; Godot/GPU are not. Godot is required only to run the frontend. Initial Cargo downloads need crates.io access; ordinary runtime does not download anything or use API keys.
