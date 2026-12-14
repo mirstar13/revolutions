@@ -1,5 +1,6 @@
 /target/
 *.db
+__pycache__/
 *.db-shm
 *.db-wal
 /frontends/godot/.godot/

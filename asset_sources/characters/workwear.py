@@ -188,12 +188,12 @@ def workwear(rig):
     belt.object(rig, materials, "UtilityBelt")
 
 
-def clips(rig):
+def clips(rig, refine=None, extra=()):
     rig.animation_data_create()
-    for name in ("Idle", "Walk", "CarryIdle", "Carry", "Jump", "Run", "Crouch", "CrouchWalk", "Sidestep", "SignalReady", "SignalPulse", "InductorReady", "InductorWalk", "InductorKick", "RiseProne", "RiseSupine"):
+    for name in ("Idle", "Walk", "CarryIdle", "Carry", "Jump", "Run", "Crouch", "CrouchWalk", "Sidestep", "SignalReady", "SignalPulse", "InductorReady", "InductorWalk", "InductorKick", "RiseProne", "RiseSupine") + extra:
         action = bpy.data.actions.new(name)
         rig.animation_data.action = action
-        for frame in range(0, 25, 4):
+        for frame in range(0, 25, 2 if refine else 4):
             phase = tau * frame / 24
             for joint in rig.pose.bones:
                 joint.rotation_euler = (0, 0, 0)
@@ -259,6 +259,8 @@ def clips(rig):
                     joints["Thigh." + side].rotation_euler.x = sign * 0.28
                     joints["Shin." + side].rotation_euler.x = -0.45
                     joints["UpperArm." + side].rotation_euler.x = 0.55
+            if refine:
+                refine(joints, name, phase)
             for joint in rig.pose.bones:
                 joint.keyframe_insert("rotation_euler", frame=frame)
                 joint.keyframe_insert("location", frame=frame)
