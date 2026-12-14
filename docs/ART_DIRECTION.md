@@ -52,3 +52,9 @@ The Beta Decay references guide proportion, faceted silhouettes and readable tex
 Ren's short tobacco jacket sits over knitwear. Mara wears a petrol-blue work suit and a canvas bib. Orra's dark uniform has an extended skirt and a high collar. Separate pocket flaps, hems, cuffs and headwear where they affect the outline. Put stitching, shallow creases and abrasion in the atlas. Reserve high contrast for closures and edges that receive wear. Use nearest sampling at close range. Inspect the back of each coat and the inside of a bent elbow.
 
 For firearms, borrow the external design language of worn wood furniture and blued steel, or coated alloy and moulded polymer. Keep models solid, original and readable in side silhouette. Use the same exterior mesh in both cameras. Rust continues to own issued possessions and recorded outcomes.
+
+## Ren V2 review standard
+
+Start from an adult silhouette with room for the pelvis to shift between planted feet. Check a neutral turn before painting. Follow the brow, lids, nostril wings and mouth with edge loops. Read the ear and jaw in profile and check that the nape continues into the collar. Preserve an identifiable face in flat light. Use separate temple paint and actual eye geometry. Keep the angular outline of individual locks while varying their direction and length.
+
+Fit a closed underlayer first. Give the open jacket an inside edge and let the hem and cuffs stand off the layer beneath. Spend geometry on the collar, pocket flaps, elbow compression and ankle break. Check the seated waist, raised armholes and wrists against the actual props. Compare a clean orthographic turn with an ungraded capture from the playable camera. Use [Ren V2](CHARACTER_FOUNDATION_V2.md) for the review process. Resolve the outstanding movement and contact issues before rolling this fitting out to other residents.

@@ -4,18 +4,18 @@ An offline Rust simulation and a playable Godot district. Velin connects the Ser
 
 M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 institutions; autonomous affiliations, staffed production/services, conserved accounts and local stock, scheduled deliveries, an actual delayed shipment with contradictory reports, one independently resolved opportunity, an abstract territorial transition, indexed history, SQLite snapshots and exact replay. The same Rust core runs from CLI and Godot without duplicated GDScript rules.
 
-## Last Shift at Salt House · Character Art Cycle
+## Last Shift at Salt House · Character Foundation V2
 
 Play as Ren Vale at Velin's tidal intake. The Quay Patrol has sealed Mara Tern inside the pump house. Cross the loading slip, confront the marshal, break the intake rail and call Mara through. If the marshal catches Ren in a discharge, Mara remains behind the barrier. Both outcomes enter the simulation's history.
 
-Ren, Mara and Orra use the shared Salt House wardrobe. Press **V** to switch cameras and **F** to lift or set down a nearby tool case. [Character sheets, recording and verification](docs/CHARACTER_ART_CYCLE.md)
+Ren uses the extended humanoid rig. Mara and Orra retain their original fittings. In third person, use the bracket keys for distance and Page Up or Page Down for height. Press **V** to switch cameras and **F** to lift or set down a nearby tool case. [Character sheets, recording and verification](docs/CHARACTER_FOUNDATION_V2.md)
 
 ### Windows launch
 
 Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. From a new PowerShell window:
 
 ```powershell
-git clone --branch character-art-cycle --single-branch https://github.com/mirstar13/revolutions.git
+git clone --branch character-foundation-v2 --single-branch https://github.com/mirstar13/revolutions.git
 cd revolutions
 rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
 cargo +1.100.1-x86_64-pc-windows-msvc build --locked -p godot-extension
@@ -28,7 +28,7 @@ With a prepared Linux checkout, run `godot --path frontends/godot res://salt_hou
 
 **Controls.** WASD moves, Shift runs, Ctrl crouches, Space jumps and the mouse looks. Left-click fires Ren's issued carbine. V switches cameras. E calls Mara through the broken rail from the intake. Esc opens save, load, restart, large captions and reduced effects. F1 shows the current phase, command count and replay result. Shift saves use a dedicated SQLite file in Godot's user data directory.
 
-[Recording and screenshots](docs/CHARACTER_ART_CYCLE.md) · [Action specifications](docs/ACTION_DESIGN.md)
+[Recording and screenshots](docs/CHARACTER_FOUNDATION_V2.md) · [Action specifications](docs/ACTION_DESIGN.md)
 
 ## Requirements
 

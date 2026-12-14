@@ -63,8 +63,11 @@ func click() -> void:
 func review_angle(angle:float) -> void:
     var arm:SpringArm3D = scene.pawn.chase_arm
     var start := arm.rotation.y
+    var pitch:float = scene.pawn.head.rotation.x
     for i in 32:
-        arm.rotation.y = lerpf(start,angle,smoothstep(0,31,i))
+        var t := smoothstep(0,31,i)
+        scene.pawn.head.rotation.x = lerpf(pitch,0.0,t)
+        arm.rotation.y = lerpf(start,angle,t)
         await frames(1)
 
 func run() -> void:
@@ -202,6 +205,19 @@ func run() -> void:
         await frames(1)
         if scene.pawn.body_mesh.recovering: saw_recovery = true
     check(saw_recovery and scene.pawn.fall_time == 0,"articulated player recovery")
+    if not capture.is_empty():
+        scene.pawn.reset_at(Vector3(0,0.02,6.8))
+        scene.camera_mode(true)
+        await frames(25)
+        Input.action_press("yard_left")
+        await frames(18)
+        Input.action_release("yard_left")
+        Input.action_press("yard_run")
+        Input.action_press("yard_forward")
+        await frames(52)
+        Input.action_release("yard_forward")
+        Input.action_release("yard_run")
+        await frames(24)
     var save_path := OS.get_environment("SALT_TEST_SAVE")
     var temporary := save_path.is_empty()
     if temporary: save_path = OS.get_temp_dir()+"/salt-smoke-"+str(OS.get_process_id())+".sqlite"
