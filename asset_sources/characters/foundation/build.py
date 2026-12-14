@@ -68,3 +68,79 @@ def clay():
     render("base",[0,pi/2,pi,pi/4])
     bpy.ops.wm.save_as_mainfile(filepath=str(here/'Form.blend'),compress=True)
 if 'clay' in sys.argv:clay()
+
+sys.path.insert(0,str(here.parent/'salt'))
+import residents as old
+import workwear
+def textile():
+    m=workwear.material('Salt canvas',(.42,.3,.2))
+    t=m.node_tree.nodes.new('ShaderNodeTexImage')
+    t.image=bpy.data.images.load(str(here/'RenV2.png'))
+    t.image.pack()
+    t.interpolation='Closest'
+    m.node_tree.links.new(t.outputs['Color'],m.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
+    return m
+
+def map_uv(ob,fn):
+    mesh=ob.data
+    mesh.materials.append(mat)
+    layer=mesh.uv_layers.new(name="Cut")
+    for p in mesh.polygons:
+        for i in p.loop_indices:
+            u,t=fn(*mesh.vertices[mesh.loops[i].vertex_index].co,p.center)
+            layer.data[i].uv=(u/512,1-t/512)
+
+def portrait(x,y,z,c):
+    h=np.interp(z,[1.49,1.518,1.561,1.582,1.593,1.63,1.647,1.707],[432,374,307,271,251,198,177,73])
+    if c.z<1.522 or c.y<-.008 or (c.y<.044 and c.z<1.579):return 52+x*257,433-(z-1.48)*122
+    if c.y<.069 or abs(c.x)>.064:
+        return np.clip(312+(y-.025)*830,291,368),np.clip(h*.49+4,52,174)
+    return 126-810*x,h*.5
+
+def skin(ob,fn):
+    for i,vert in enumerate(ob.data.vertices):
+        for name,w in fn(*vert.co).items():
+            if w<=0:continue
+            g=ob.vertex_groups.get(name) or ob.vertex_groups.new(name=name)
+            g.add([i],w,'REPLACE')
+    ob.parent=rig
+    ob.modifiers.new('Deform','ARMATURE').object=rig
+
+def face():
+    for i in np.unique(groups["body"]):
+        x,y,z=v[i]
+        if y>.086 and 1.63<z<1.65:
+            v[i,2]-=.0032*exp(-((abs(x)-.03)/.017)**4-((z-1.637)/.006)**2)
+    head,_=part("FaceAndHair",[f for f in groups['body'] if min(v[f,2])>1.449 and max(abs(v[f,0]))<.121])
+    map_uv(head,portrait)
+    skin(head,lambda x,y,z:old.joint(z,1.535,.06,'Neck','Head'))
+    eye,_=part("Eyes",groups['helper-l-eye']+groups['helper-r-eye'])
+    map_uv(eye,lambda x,y,z,c:(468+(abs(x)-.03)*1600,88-(z-1.633)*1600))
+    skin(eye,lambda *p:{'Head':1})
+    locks=old.Panel('Crop',rig,mat)
+    hair=(384,256,128,128)
+    locks.shell([(1.636,.078,.061,0,-.009),(1.669,.082,.107,0,.017),(1.708,.076,.102,0,.018),(1.742,.054,.072,0,.021),(1.756,.022,.035,0,.025)],'Head',hair,28)
+    for i,(x,y,z) in enumerate(locks.points[:28]):
+        a=tau*i/28-pi
+        locks.points[i]=(x,y+.045*max(0,cos(a)),z+.054*cos(a)+.008*sin(4*a))
+    def lock(path,r):
+        rows=[(z,r*w,r*w*.84,x,y) for (x,y,z),w in zip(path,[.07,.71,1,.6])]
+        locks.shell(rows,'Head',hair,7)
+    for i in range(-4,5):
+        x=i*.015
+        z=1.682-.012*sin(i*1.6)-.019*(i==1)+.003*i
+        y=.129-.035*(i/4)**2
+        lock([(x+.009*sin(i+1),y,z),(x-.002,y+.004,z+.026),(x-.016,y-.017,1.737-abs(i)*.005+.006*sin(i*4)),(x-.005,.052,1.758-abs(i)*.005+.006*cos(i*2))],.021+.005*sin(4*i))
+    for s in (-1,1):
+        for i in range(7):
+            y=.059-.021*i
+            x=s*(.077-.002*(i-2)**2)
+            z=1.606+.031*sin(i*.88)
+            lock([(x,y,z),(x*1.04,y-.012,z+.04),(x*.95,y-.009,1.688),(x*.73,y+.019,1.724)],.016)
+    locks.finish()
+
+if 'clay' not in sys.argv:
+    rig=workwear.armature()
+    mat=textile()
+    face()
+    if 'face' in sys.argv:render('face',[0,pi/4,pi/2],1.626,.31,390,410,.026)

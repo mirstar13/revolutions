@@ -214,5 +214,6 @@ def resident(index):
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE/(name+".blend")),compress=True)
     bpy.ops.export_scene.gltf(filepath=str(OUT/(name+".glb")),export_animation_mode="NLA_TRACKS",export_force_sampling=True)
 
-for index in range(4):
-    resident(index)
+if __name__ == "__main__":
+    for index in range(4):
+        resident(index)
