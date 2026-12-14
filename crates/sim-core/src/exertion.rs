@@ -135,6 +135,10 @@ fn incident_effort(
         .fatigue
         .saturating_add(12 * policy.severity)
         .min(100);
+    if matches!(action, EncounterAction::Repelled | EncounterAction::Overrun) {
+        current.strain = current.strain.saturating_add(32).min(100);
+        current.stress = current.stress.saturating_add(40).min(100);
+    }
     if policy.receiver_shock && matches!(action, EncounterAction::Tag { .. }) {
         current.shock = current.shock.saturating_add(30 * policy.severity).min(100);
         current.stress = current.stress.saturating_add(5 * policy.severity).min(100);

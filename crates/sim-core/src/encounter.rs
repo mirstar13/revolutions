@@ -87,6 +87,10 @@ pub struct EncounterDefinition {
     pub requires_load: Option<ItemId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signal: Option<SignalRules>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub witness: Option<PersonId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_fixture: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,6 +103,9 @@ pub enum EncounterAction {
     },
     Begin,
     BeginRelay,
+    Repelled,
+    Overrun,
+    Escaped,
     Assist,
     Delegate,
     Assign,
@@ -127,7 +134,8 @@ impl EncounterAction {
         match self {
             Self::Tag { recipient, .. } => Some(recipient),
             Self::Assist => Some(actor),
-            Self::Delegate => Some(helper),
+            Self::Overrun => Some(actor),
+            Self::Repelled | Self::Delegate => Some(helper),
             _ => None,
         }
     }
@@ -140,6 +148,18 @@ impl EncounterAction {
         actor: PersonId,
         at: YardPoint,
     ) -> Result<()> {
+        if def.exit_fixture.is_some() {
+            return match (prior, self) {
+                (None, Self::Begin) => at.require_contact(def.desk, def.contact.radius()),
+                (Some(Self::Begin), Self::Repelled | Self::Overrun) => {
+                    at.require_contact(def.station, 1600)
+                }
+                (Some(Self::Repelled), Self::Escaped) => {
+                    at.require_contact(def.station, def.contact.radius())
+                }
+                _ => Err("pump house transition unavailable".into()),
+            };
+        }
         if let Some(rules) = def.signal {
             let active = matches!(
                 prior,
@@ -191,7 +211,7 @@ impl EncounterAction {
     fn accepts(self, previous: Option<Self>, route_len: usize) -> bool {
         use EncounterAction::*;
         match self {
-            Tag { .. } | BeginRelay => false,
+            Repelled | Overrun | Escaped | Tag { .. } | BeginRelay => false,
             Begin => previous.is_none(),
             Assign => route_len > 0 && matches!(previous, Some(Begin | Resume)),
             Waypoint(n) => {
@@ -262,6 +282,20 @@ impl Scenario {
                                 .iter()
                                 .any(|i| i.id == p.emitter && i.issued_to == Some(p.person))
                         })
+                })
+                || def.exit_fixture.is_some() != def.witness.is_some()
+                || def.exit_fixture.as_ref().is_some_and(|id| {
+                    def.signal.is_some()
+                        || !self.furniture.iter().any(|f| {
+                            f.id == *id && f.location == def.location && f.at == def.station
+                        })
+                })
+                || def.witness.is_some_and(|id| {
+                    id == def.helper
+                        || !self
+                            .people
+                            .iter()
+                            .any(|p| p.id == id && p.location == def.location)
                 })
                 || !def.contact.valid()
                 || def.desk.near(def.station, 2 * def.contact.radius())
@@ -505,6 +539,23 @@ impl World {
                 return Err("emitter not issued to participant".into());
             }
         }
+        if action == EncounterAction::Escaped
+            && !def
+                .exit_fixture
+                .as_ref()
+                .is_some_and(|id| self.broken_furniture.contains(id))
+        {
+            return Err("the exit is sealed".into());
+        }
+        if def.witness.is_some_and(|id| {
+            id == actor.id
+                || self
+                    .people
+                    .get(&id)
+                    .is_none_or(|p| !p.active || p.location != actor.location)
+        }) {
+            return Err("shift worker unavailable".into());
+        }
         if actor.location != def.location
             || actor.id == def.helper
             || self
@@ -523,7 +574,7 @@ impl World {
         action.check(def, previous.map(|(_, a)| a), &mut score, actor.id, at)?;
         Ok((
             def.helper,
-            participant.map(|p| p.person),
+            participant.map(|p| p.person).or(def.witness),
             previous.map(|(e, _)| e.id),
         ))
     }
@@ -589,6 +640,7 @@ impl World {
 
     pub(crate) fn validate_encounter_history(&self) -> Result<()> {
         let mut previous = BTreeMap::new();
+        let mut damaged = BTreeSet::new();
         let mut loads = BTreeMap::new();
         let mut scores = BTreeMap::new();
         let mut events = self
@@ -596,6 +648,13 @@ impl World {
             .iter()
             .filter(|e| matches!(e.kind, EventKind::EncounterChanged { .. }));
         for input in &self.accepted {
+            if let Command::Furniture { ref id, action, .. } = input.envelope.command {
+                if action == FurnitureAction::Rebuild {
+                    damaged.remove(id);
+                } else {
+                    damaged.insert(id.clone());
+                }
+            }
             if let Command::Inventory { transfer, .. } = input.envelope.command
                 && self
                     .scenario
@@ -632,7 +691,7 @@ impl World {
                 || (action != EncounterAction::Begin && score.doubles);
             let partner = def.signal.and_then(|s| s.partner).filter(|_| team);
             let mut participants = vec![actor, def.helper];
-            participants.extend(partner.map(|p| p.person));
+            participants.extend(partner.map(|p| p.person).or(def.witness));
             if let EncounterAction::Tag {
                 emitter, recipient, ..
             } = action
@@ -657,7 +716,12 @@ impl World {
                 actor,
                 at,
             )?;
-            if prior.is_some_and(|(owner, _, _)| owner != actor)
+            if action == EncounterAction::Escaped
+                && !def
+                    .exit_fixture
+                    .as_ref()
+                    .is_some_and(|id| damaged.contains(id))
+                || prior.is_some_and(|(owner, _, _)| owner != actor)
                 || (action == EncounterAction::Begin
                     && def
                         .requires_load

@@ -69,6 +69,41 @@ impl FoundryBridge {
 #[godot_api]
 impl FoundryBridge {
     #[func]
+    fn start_salt_house(&mut self) -> GString {
+        response((|| {
+            let mut world = World::new(
+                Scenario::parse(include_str!("../../../scenarios/salt_house.toml"))?,
+                1,
+            )?;
+            world.bind_local_player()?;
+            self.world = Some(world);
+            self.checkpoint = None;
+            self.view()
+        })())
+    }
+
+    #[func]
+    fn save_shift(&self, path: GString) -> GString {
+        response((|| {
+            sim_store::save(path.to_string(), self.world()?)?;
+            self.view()
+        })())
+    }
+
+    #[func]
+    fn load_shift(&mut self, path: GString) -> GString {
+        response((|| {
+            let world = sim_store::load(path.to_string())?;
+            if self.world()?.content_digest()? != world.content_digest()? {
+                return Err("different shift content".into());
+            }
+            self.world = Some(world);
+            self.checkpoint = None;
+            self.view()
+        })())
+    }
+
+    #[func]
     fn reset_session(&mut self) -> GString {
         response((|| {
             self.world = Some(new_world()?);
@@ -117,6 +152,9 @@ impl FoundryBridge {
             use sim_core::EncounterAction::*;
             let action = match action.to_string().as_str() {
                 "Begin" => Begin,
+                "Repelled" => Repelled,
+                "Overrun" => Overrun,
+                "Escaped" => Escaped,
                 "BeginRelay" => BeginRelay,
                 "Assist" => Assist,
                 "Assign" => Assign,
