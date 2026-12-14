@@ -23,6 +23,16 @@ func check(ok:bool,what:String) -> void:
         failed = true
         push_error(what)
 
+func check_grip() -> void:
+    var rig: Skeleton3D = scene.pawn.body_mesh.skeleton
+    for side in [-1,1]:
+        var idx := rig.find_bone("Forearm.L" if side < 0 else "Forearm.R")
+        var palm := Vector3(side*0.269,0.890,-0.009)
+        var pose := rig.get_bone_global_pose(idx)*rig.get_bone_global_rest(idx).affine_inverse()
+        var at: Vector3 = scene.held.to_local(rig.to_global(pose*palm))
+        var socket := Vector3(-0.027,0.005,-0.074) if side < 0 else Vector3(0.029,-0.021,0.052)
+        check(at.distance_to(socket)<0.025,"palm reaches the carbine grip")
+
 func aim(point:Vector3) -> void:
     var pawn:CharacterBody3D = scene.pawn
     for i in 5:
@@ -53,6 +63,7 @@ func run() -> void:
     scene = load("res://salt_house/last_shift.tscn").instantiate()
     root.add_child(scene)
     await frames(16)
+    scene.pawn.contacts.modification_processed.connect(check_grip,CONNECT_ONE_SHOT)
     check(scene.phase=="Begin","shift did not begin")
     check(not scene.menu.visible and not scene.diagnostics.visible,"visible developer overlay")
     await shot("01-loading-slip")

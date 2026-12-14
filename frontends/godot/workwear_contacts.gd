@@ -68,15 +68,20 @@ func _process_modification_with_delta(_delta: float) -> void:
         var lower := skeleton.get_bone_global_pose(elbow).origin
         var side_sign := -1.0 if i == 0 else 1.0
         var target := skeleton.to_local(grip.to_global(Vector3(side_sign * minf(grip_size.x * 0.45, 0.25), 0.0, grip_size.z * 0.42)))
+        var lower_length := 0.21
+        var local_reach := Vector3.UP*lower_length
         if asymmetric_grip:
-            var socket := Vector3(0.022,-0.028,0.076) if i == 1 else Vector3(-0.027,-0.015,-0.16)
+            var socket := Vector3(0.029,-0.021,0.052) if i == 1 else Vector3(-0.027,0.005,-0.074)
             target = skeleton.to_local(grip.to_global(socket))
+            var rest_palm := Vector3(side_sign*0.269,0.890,-0.009)
+            local_reach = skeleton.get_bone_global_rest(elbow).affine_inverse()*rest_palm
+            lower_length = local_reach.length()
         var axis := upper.direction_to(target)
-        var distance := clampf(upper.distance_to(target), 0.09, 0.44)
         var upper_length := upper.distance_to(lower)
-        var along := (upper_length * upper_length - 0.21 * 0.21 + distance * distance) / (2.0 * distance)
+        var distance := clampf(upper.distance_to(target),0.09,upper_length+lower_length-0.001)
+        var along := (upper_length*upper_length-lower_length*lower_length+distance*distance)/(2.0*distance)
         var bend := Vector3(side_sign * 0.3, -1.0, 0.0).slide(axis).normalized()
         var middle := upper + axis * along + bend * sqrt(maxf(0, upper_length * upper_length - along * along))
-        _aim(skeleton, shoulder, lower - upper, middle - upper, 0.90)
+        _aim(skeleton, shoulder, lower - upper, middle - upper, 1.0 if asymmetric_grip else 0.90)
         var pose := skeleton.get_bone_global_pose(elbow)
-        _aim(skeleton, elbow, pose.basis.y, target - pose.origin, 0.90)
+        _aim(skeleton, elbow, pose.basis*local_reach, target - pose.origin, 1.0 if asymmetric_grip else 0.90)

@@ -69,7 +69,7 @@ func _ready() -> void:
     pawn.foot_contact.connect(func(surface:StringName, strength:float): audio.play_contact(pawn.position,surface,strength))
     pawn.head.position.z = -0.07
     pawn.head.add_child(held)
-    held.position = Vector3(0.13,-0.155,-0.32)
+    held.position = Vector3(0.09,-0.15,-0.29)
     held.rotation.y = 0.045
     pawn.body_mesh.inductor_equipped = true
     handling.pawn = pawn
@@ -378,7 +378,7 @@ func _physics_process(dt:float) -> void:
         elif phase == "Overrun": caption.text = "The intake is under curfew.   Esc   •   Shift menu"
     recovery = maxf(0,recovery-dt)
     heat = maxf(0,heat-dt)
-    held.position.z = -0.32 + 0.045*pow(recovery/0.33,2)
+    held.position.z = -0.29 + 0.045*pow(recovery/0.33,2)
     var figure:Figure = guard.get_child(0)
     if phase == "Begin":
         patrol_clock += dt

@@ -35,7 +35,7 @@ func texture_storage(subject: Node3D) -> void:
             textures[tex.get_rid()] = true
             var img := tex.get_image()
             print(tex.resource_path," ",img.get_width(),"x",img.get_height(),
-                    " format ",Image.get_format_name(img.get_format())," mipmaps ",img.has_mipmaps(),
+                    " format ",img.get_format()," mipmaps ",img.has_mipmaps(),
                     " bytes ",img.get_data_size())
 
 func photo(label: String, height: float, span: float) -> void:
