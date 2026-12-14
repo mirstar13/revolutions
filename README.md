@@ -4,9 +4,11 @@ An offline Rust simulation and a playable Godot district. Velin connects the Ser
 
 M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 institutions; autonomous affiliations, staffed production/services, conserved accounts and local stock, scheduled deliveries, an actual delayed shipment with contradictory reports, one independently resolved opportunity, an abstract territorial transition, indexed history, SQLite snapshots and exact replay. The same Rust core runs from CLI and Godot without duplicated GDScript rules.
 
-## Last Shift at Salt House · Action Vertical Slice 01
+## Last Shift at Salt House · Character Art Cycle
 
 Play as Ren Vale at Velin's tidal intake. The Quay Patrol has sealed Mara Tern inside the pump house. Cross the loading slip, confront the marshal, break the intake rail and call Mara through. If the marshal catches Ren in a discharge, Mara remains behind the barrier. Both outcomes enter the simulation's history.
+
+Ren, Mara and Orra use the shared Salt House wardrobe. Press **V** to switch cameras and **F** to lift or set down a nearby tool case. [Character sheets, recording and verification](docs/CHARACTER_ART_CYCLE.md)
 
 ### Windows launch
 
@@ -24,9 +26,9 @@ py -3 tools/prepare-godot.py --godot $godot
 
 With a prepared Linux checkout, run `godot --path frontends/godot res://salt_house/last_shift.tscn`. The campaign and Echo Court retain their existing entry points.
 
-**Controls.** WASD moves, Shift runs, Ctrl crouches, Space jumps and the mouse looks. Left-click fires the Kestrel. V switches cameras. E calls Mara through the broken rail from the intake. Esc opens save, load, restart, large captions and reduced effects. F1 shows the current phase, command count and replay result. Shift saves use a dedicated SQLite file in Godot's user data directory.
+**Controls.** WASD moves, Shift runs, Ctrl crouches, Space jumps and the mouse looks. Left-click fires Ren's issued carbine. V switches cameras. E calls Mara through the broken rail from the intake. Esc opens save, load, restart, large captions and reduced effects. F1 shows the current phase, command count and replay result. Shift saves use a dedicated SQLite file in Godot's user data directory.
 
-[Recording and screenshots](docs/SALT_HOUSE.md) · [Action specifications](docs/ACTION_DESIGN.md)
+[Recording and screenshots](docs/CHARACTER_ART_CYCLE.md) · [Action specifications](docs/ACTION_DESIGN.md)
 
 ## Requirements
 

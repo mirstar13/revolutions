@@ -1,4 +1,6 @@
-# Last Shift at Salt House
+# Last Shift at Salt House · reviewed action slice
+
+This page records the reviewed action slice at `a2d4a471`. The character-art branch keeps its scenario and adds new character meshes, equipment exteriors, shared hand placement and a tool-case interaction. [Current character presentation and measurements](CHARACTER_ART_CYCLE.md)
 
 Ren enters the loading slip while Mara calls from the sealed intake. Patrol marshal Orra crosses the pump floor with an issued Custodian arc inductor. The marshal's wind-up marks the floor where the discharge will land. Ren can move clear, use the doorway for cover or interrupt Orra with the Kestrel. Two confirmed discharges can stagger and repel the marshal. A direct strike breaks the steel intake seal and throws the rail sections and nearby tool cases. Mara waits for Ren to call her through. The other ending leaves Ren injured and the intake under curfew.
 
