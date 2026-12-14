@@ -13,7 +13,7 @@ Play as Ren Vale at Velin's tidal intake. The Quay Patrol has sealed Mara Tern i
 Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. From a new PowerShell window:
 
 ```powershell
-git clone --branch action-vertical-slice --single-branch https://github.com/mirstar13/revolutions.git
+git clone --branch character-art-cycle --single-branch https://github.com/mirstar13/revolutions.git
 cd revolutions
 rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
 cargo +1.100.1-x86_64-pc-windows-msvc build --locked -p godot-extension

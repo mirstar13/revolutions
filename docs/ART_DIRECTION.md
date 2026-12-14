@@ -44,3 +44,11 @@ Faction appearance is public scenario data. The yard shows the controller’s of
 ## Scripted prop models
 
 Use Sculta for rigid props, furniture, machinery and modular architecture with repeatable dimensions and materials. Use Blender for rigged characters, skeletal animation and organic geometry. Godot consumes the exported glTF scenes. Keep the editable source and export settings with the model. The Godot scene owns placement and collision, and the simulation owns object custody. [Velin model sources](../asset_sources/README.md)
+
+## Salt House character and equipment standard
+
+The Beta Decay references guide proportion, faceted silhouettes and readable texels. Keep Velin faces, tailoring and equipment original. Judge the figures at eye height under broad neutral light before grading the pump floor. A nose needs a bridge and a projecting tip in profile. The jaw should narrow into a separate neck. Paint eyelids, brow ridges, lip separation, beard shadow and age into diffuse UVs. Keep highlights broad enough that lit cheeks retain skin colour.
+
+Ren's short tobacco jacket sits over knitwear. Mara wears a petrol-blue work suit and a canvas bib. Orra's dark uniform has an extended skirt and a high collar. Separate pocket flaps, hems, cuffs and headwear where they affect the outline. Put stitching, shallow creases and abrasion in the atlas. Reserve high contrast for closures and edges that receive wear. Use nearest sampling at close range. Inspect the back of each coat and the inside of a bent elbow.
+
+For firearms, borrow the external design language of worn wood furniture and blued steel, or coated alloy and moulded polymer. Keep models solid, original and readable in side silhouette. Use the same exterior mesh in both cameras. Rust continues to own issued possessions and recorded outcomes.
