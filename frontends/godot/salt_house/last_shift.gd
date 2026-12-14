@@ -262,7 +262,7 @@ func ray(a:Vector3,b:Vector3,exclude:Array[RID]) -> Dictionary:
 
 func flash_line(a:Vector3,b:Vector3,color:String) -> void:
     if reduced or a.distance_squared_to(b)<0.001: return
-    var line := room.pipe(a,b,0.025,room.paint(color))
+    var line := room.pipe(a,b,0.009,room.paint(color))
     var tween := create_tween()
     tween.tween_interval(0.09)
     tween.tween_callback(line.queue_free)
@@ -300,7 +300,8 @@ func fire() -> void:
     end = aim.get("position",end)
     var hit := ray(muzzle,end+(end-muzzle).normalized()*0.06,[pawn.get_rid()])
     end = hit.get("position",end)
-    flash_line(muzzle-pawn.global_basis.z*0.5,end,"#f8ceb1")
+    var barrel: Node3D = held if pawn.third_person else view_model
+    flash_line(barrel.to_global(Vector3(0,0.01,-0.34)),end,"#f8ceb1")
     recovery = 0.33
     pawn.body_mesh.animate_signal()
     play_cue(muzzle,preload("induction.wav"),-10)
