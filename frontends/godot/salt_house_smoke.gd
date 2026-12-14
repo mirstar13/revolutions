@@ -1,0 +1,147 @@
+extends SceneTree
+## Drives the playable pawn and its camera rays through a complete rescue.
+var scene: Node3D
+var capture := OS.get_environment("SALT_CAPTURE")
+var fixed_view := OS.get_environment("SALT_VIEW")
+var failed := false
+var sample: Array[float] = []
+
+func _initialize() -> void:
+    run.call_deferred()
+
+func frames(count:int) -> void:
+    for i in count:
+        await physics_frame
+
+func shot(name:String) -> void:
+    if capture.is_empty(): return
+    await RenderingServer.frame_post_draw
+    check(root.get_texture().get_image().save_png(capture+"/"+name+".png")==OK,"write "+name)
+
+func check(ok:bool,what:String) -> void:
+    if not ok:
+        failed = true
+        push_error(what)
+
+func aim(point:Vector3) -> void:
+    var pawn:CharacterBody3D = scene.pawn
+    for i in 5:
+        var camera := root.get_camera_3d()
+        var dir := (point-camera.global_position).normalized()
+        var desired := atan2(-dir.x,-dir.z)
+        pawn.rotation.y = desired
+        pawn.head.rotation.x += asin(dir.y)-asin(-camera.global_basis.z.y)
+        await frames(1)
+
+func press_key(key:Key) -> void:
+    var e := InputEventKey.new()
+    e.keycode = key
+    e.pressed = true
+    root.push_input(e,true)
+    e.pressed = false
+    root.push_input(e,true)
+
+func click() -> void:
+    var e := InputEventMouseButton.new()
+    e.button_index = MOUSE_BUTTON_LEFT
+    e.pressed = true
+    root.push_input(e,true)
+    e.pressed = false
+    root.push_input(e,true)
+
+func run() -> void:
+    scene = load("res://salt_house/last_shift.tscn").instantiate()
+    root.add_child(scene)
+    await frames(16)
+    check(scene.phase=="Begin","shift did not begin")
+    check(not scene.menu.visible and not scene.diagnostics.visible,"visible developer overlay")
+    await shot("01-loading-slip")
+    if not capture.is_empty():
+        var previous_pos:Vector3 = scene.pawn.position
+        scene.pawn.reset_at(Vector3(-5.3,0.02,11.3))
+        await aim(Vector3(0,2.4,1.8))
+        await shot("00-tidal-works")
+        scene.pawn.reset_at(previous_pos)
+    if not capture.is_empty():
+        var previous := Time.get_ticks_usec()
+        for i in 90:
+            await RenderingServer.frame_post_draw
+            var now := Time.get_ticks_usec()
+            sample.append((now-previous)/1000.0)
+            previous = now
+        sample.sort()
+        print("90 draws median/P95 ms ",sample[45]," / ",sample[85]," calls ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+    if fixed_view != "first": press_key(KEY_V)
+    Input.action_press("yard_forward")
+    await frames(82)
+    Input.action_release("yard_forward")
+    await frames(6)
+    await shot("02-third-person")
+    await aim(scene.guard.position+Vector3.UP*0.98)
+    click()
+    check(scene.stagger==1,"third-person aimed hit")
+    await frames(22)
+    if fixed_view.is_empty(): press_key(KEY_V)
+    await aim(scene.guard.position+Vector3.UP*0.96)
+    click()
+    check(scene.phase=="Repelled","first-person aimed hit")
+    await frames(4)
+    await shot("03-pump-floor")
+    scene.pawn.rotation.y = 0
+    scene.pawn.head.rotation.x = 0
+    Input.action_press("yard_forward")
+    await frames(72)
+    Input.action_release("yard_forward")
+    await frames(8)
+    await aim(scene.rail.position)
+    click()
+    check(scene.rail.broken,"barrier remains closed")
+    await frames(2)
+    await shot("04-seal-burst")
+    scene.pawn.rotation.y = 0
+    scene.pawn.head.rotation.x = 0
+    Input.action_press("yard_forward")
+    await frames(18)
+    Input.action_release("yard_forward")
+    await frames(7)
+    await aim(scene.worker.position+Vector3.UP*1.53)
+    await shot("05-shift-worker")
+    press_key(KEY_E)
+    check(scene.phase=="Escaped","worker did not escape at exit")
+    if fixed_view.is_empty(): press_key(KEY_V)
+    for i in 76:
+        await aim(scene.worker.position+Vector3.UP)
+        await frames(1)
+    await aim(scene.worker.position+Vector3.UP)
+    await shot("06-aftermath")
+    check(not scene.walking_out and scene.worker.position.z > 3.8,"worker did not reach the slip")
+    var save_path := OS.get_environment("SALT_TEST_SAVE")
+    var temporary := save_path.is_empty()
+    if temporary: save_path = OS.get_temp_dir()+"/salt-smoke-"+str(OS.get_process_id())+".sqlite"
+    var stored:Dictionary = JSON.parse_string(scene.bridge.save_shift(save_path))
+    check(stored.ok,"SQLite save")
+    var fresh:Object = ClassDB.instantiate(&"FoundryBridge")
+    fresh.start_salt_house()
+    var restored:Dictionary = JSON.parse_string(fresh.load_shift(save_path))
+    check(restored.ok and restored.value.digest==stored.value.digest and restored.value.furniture[0].broken,"SQLite restore")
+    var replay:Dictionary = JSON.parse_string(fresh.verify_replay())
+    check(replay.ok and replay.value.encounters[0].phase=="Escaped","native replay")
+    if DisplayServer.get_name() == "headless":
+        var blocked: Object = ClassDB.instantiate(&"FoundryBridge")
+        blocked.reset_session()
+        check(not JSON.parse_string(blocked.load_shift(save_path)).ok,"Foundry opened a shift save")
+        var original := scene
+        scene = load("res://salt_house/last_shift.tscn").instantiate()
+        root.remove_child(original)
+        original.queue_free()
+        root.add_child(scene)
+        await frames(4)
+        scene.pawn.reset_at(Vector3(0,0.02,0))
+        await frames(320)
+        check(scene.phase=="Overrun" and not scene.pawn.movement_enabled,"marshal failed to hold the intake")
+        check(scene.receive(scene.bridge.load_shift(save_path)),"restore through active scene")
+        scene.project_state()
+        check(scene.phase=="Escaped" and scene.rail.broken and scene.pawn.movement_enabled,"restored visual aftermath")
+    if temporary: DirAccess.remove_absolute(save_path)
+    print("Salt House finished; phase ",scene.phase," digest ",scene.state.digest)
+    quit(1 if failed else 0)

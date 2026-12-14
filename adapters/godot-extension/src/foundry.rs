@@ -12,6 +12,7 @@ use sim_core::{
 struct FoundryBridge {
     world: Option<World>,
     checkpoint: Option<Vec<u8>>,
+    shift_session: bool,
     base: Base<RefCounted>,
 }
 
@@ -21,6 +22,7 @@ impl IRefCounted for FoundryBridge {
         Self {
             world: None,
             checkpoint: None,
+            shift_session: false,
             base,
         }
     }
@@ -77,6 +79,7 @@ impl FoundryBridge {
             )?;
             world.bind_local_player()?;
             self.world = Some(world);
+            self.shift_session = true;
             self.checkpoint = None;
             self.view()
         })())
@@ -85,7 +88,17 @@ impl FoundryBridge {
     #[func]
     fn save_shift(&self, path: GString) -> GString {
         response((|| {
-            sim_store::save(path.to_string(), self.world()?)?;
+            if !self.shift_session {
+                return Err("start a Salt House shift first".into());
+            }
+            let path = path.to_string();
+            let world = self.world()?;
+            if std::path::Path::new(&path).exists()
+                && sim_store::load(&path)?.content_digest()? != world.content_digest()?
+            {
+                return Err("existing save belongs to different content".into());
+            }
+            sim_store::save(path, world)?;
             self.view()
         })())
     }
@@ -93,6 +106,9 @@ impl FoundryBridge {
     #[func]
     fn load_shift(&mut self, path: GString) -> GString {
         response((|| {
+            if !self.shift_session {
+                return Err("start a Salt House shift first".into());
+            }
             let world = sim_store::load(path.to_string())?;
             if self.world()?.content_digest()? != world.content_digest()? {
                 return Err("different shift content".into());
@@ -107,6 +123,7 @@ impl FoundryBridge {
     fn reset_session(&mut self) -> GString {
         response((|| {
             self.world = Some(new_world()?);
+            self.shift_session = false;
             self.checkpoint = None;
             self.view()
         })())

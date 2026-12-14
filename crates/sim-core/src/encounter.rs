@@ -91,6 +91,8 @@ pub struct EncounterDefinition {
     pub witness: Option<PersonId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_fixture: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inductors: Option<[ItemId; 2]>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -284,6 +286,15 @@ impl Scenario {
                         })
                 })
                 || def.exit_fixture.is_some() != def.witness.is_some()
+                || def.exit_fixture.is_some() != def.inductors.is_some()
+                || def.inductors.is_some_and(|ids| {
+                    ids[0] == ids[1]
+                        || !ids.iter().all(|id| {
+                            self.inventory.as_ref().is_some_and(|l| {
+                                l.items.iter().any(|i| i.id == *id && i.issued_to.is_some())
+                            })
+                        })
+                })
                 || def.exit_fixture.as_ref().is_some_and(|id| {
                     def.signal.is_some()
                         || !self.furniture.iter().any(|f| {
@@ -311,6 +322,25 @@ impl Scenario {
 }
 
 impl World {
+    fn check_inductor(
+        &self,
+        def: &EncounterDefinition,
+        actor: PersonId,
+        action: EncounterAction,
+    ) -> Result<()> {
+        if let Some([player, marshal]) = def.inductors {
+            let issued = match action {
+                EncounterAction::Repelled => self.item_is_issued(actor, player),
+                EncounterAction::Overrun => self.item_is_issued(def.helper, marshal),
+                _ => true,
+            };
+            if !issued {
+                return Err("inductor not issued to participant".into());
+            }
+        }
+        Ok(())
+    }
+
     fn latest_encounter(&self, def: &EncounterDefinition) -> Option<(&Event, EncounterAction)> {
         self.history
             .people
@@ -469,6 +499,7 @@ impl World {
             .iter()
             .find(|d| d.id == id)
             .ok_or("unknown incident")?;
+        self.check_inductor(def, actor.id, action)?;
         let previous = self.latest_encounter(def);
         let signal = def.signal;
         let mut score = if signal.is_some() {
@@ -707,6 +738,7 @@ impl World {
                     return Err("invalid historical signal issue".into());
                 }
             }
+            self.check_inductor(def, actor, action)?;
             let prior = previous.get(&encounter).copied();
             let e = events.next().ok_or("missing incident event")?;
             action.check(

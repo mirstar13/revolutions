@@ -80,3 +80,13 @@ python3 asset_sources/foundry/signal_tones.py
 ```
 
 The workwear source includes a third spectacle-wearing head, idle and signaling poses for the hoop game, and separate prone and supine rise clips. Godot samples the physical chest orientation after settling and blends the corresponding clip into the same skeleton.
+
+## Salt House
+
+The Salt House masonry, ribbed sheet, curfew notice and two discharge sounds are original procedural assets. Rebuild the PNGs with Python 3, Pillow and DejaVu Sans Bold installed. The WAV generator uses the Python standard library. The fork inductor, header tank, instrument panel and pump-house architecture use metre-scale Godot geometry in the scene source. The shift uses the shared workwear Blender export.
+
+```sh
+python3 asset_sources/salt_house/surfaces.py
+python3 asset_sources/salt_house/discharge.py
+blender -b --factory-startup --python-exit-code 1 -P asset_sources/characters/workwear.py
+```

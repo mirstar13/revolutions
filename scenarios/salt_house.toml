@@ -117,6 +117,7 @@ desk = { x = 0, z = 750 }
 station = { x = 0, z = -540 }
 contact = { radius_cm = 240 }
 exit_fixture = "sluice.seal"
+inductors = [211, 212]
 [[people]]
 id = 104
 name = "Lio Marsh"
@@ -198,3 +199,28 @@ balance = 0
 memberships = [101]
 employment = 102
 
+
+[inventory]
+version = 2
+[[inventory.containers]]
+id = 241
+name = "Quartermaster's cabinet"
+location = 101
+at = { x = 600, z = -800 }
+capacity = 2
+contact = { radius_cm = 120 }
+access = { Personal = { resident = 102 } }
+
+[[inventory.items]]
+id = 211
+name = "Kestrel fork inductor"
+initial_container = 241
+owner = 101
+issued_to = 101
+
+[[inventory.items]]
+id = 212
+name = "Custodian arc inductor"
+initial_container = 241
+organization_owner = 103
+issued_to = 102

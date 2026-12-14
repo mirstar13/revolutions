@@ -19,7 +19,7 @@ func _ready() -> void:
         voices.append(voice)
 
 func play_contact(at: Vector3, profile: StringName, strength: float, pitch := 1.0) -> void:
-    if strength < 0.18 or AudioServer.get_driver_name() == "Dummy":
+    if strength < 0.18 or (AudioServer.get_driver_name() == "Dummy" and Engine.get_write_movie_path().is_empty()):
         return
     var voice := voices[voice_index]
     voice_index = (voice_index + 1) % voices.size()

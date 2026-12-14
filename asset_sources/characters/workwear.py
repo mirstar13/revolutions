@@ -96,6 +96,7 @@ def armature():
 
 def workwear(rig):
     mesh = FigureMesh()
+    trousers = FigureMesh()
     head = FigureMesh()
     vest = FigureMesh()
     belt = FigureMesh()
@@ -110,7 +111,7 @@ def workwear(rig):
         material("Ochre canvas", (0.52, 0.32, 0.15)),
         material("Utility webbing", (0.24, 0.21, 0.16)),
     ]
-    mesh.section("Hips", fabric, [(0, 0, 0.87, 0.195, 0.104), (0, 0, 1.00, 0.19, 0.108)])
+    trousers.section("Hips", fabric, [(0, 0, 0.87, 0.195, 0.104), (0, 0, 1.00, 0.19, 0.108)])
     mesh.section("Chest", coat, [(0, 0, 0.965, 0.192, 0.106), (0, 0, 1.29, 0.218, 0.128), (0, 0, 1.38, 0.218, 0.105), (0, 0, 1.42, 0.107, 0.079)])
     mesh.section("Chest", hair, [(0, 0.02, 1.375, 0.106, 0.081), (0, 0.015, 1.435, 0.088, 0.066)])
     mesh.section("Chest", hair, [(0, 0.107, 1.03, 0.009, 0.011), (0, 0.121, 1.31, 0.009, 0.01), (0, 0.097, 1.381, 0.008, 0.01)], 4)
@@ -123,18 +124,33 @@ def workwear(rig):
         mesh.section("UpperArm." + side, coat, [(sign * 0.257, 0, 1.12, 0.065, 0.081), (sign * 0.226, 0, 1.37, 0.084, 0.091), (sign * 0.215, 0, 1.40, 0.071, 0.073)])
         mesh.section("Forearm." + side, coat, [(sign * 0.262, 0, 0.938, 0.050, 0.058), (sign * 0.258, 0, 1.152, 0.064, 0.081)])
         mesh.section("Forearm." + side, skin, [(sign * 0.262, 0.014, 0.859, 0.039, 0.043), (sign * 0.262, 0, 0.952, 0.046, 0.050)])
-        mesh.section("Thigh." + side, fabric, [(sign * 0.111, 0.009, 0.505, 0.074, 0.075), (sign * 0.108, 0, 0.965, 0.093, 0.097)])
-        mesh.section("Shin." + side, fabric, [(sign * 0.111, 0, 0.128, 0.061, 0.067), (sign * 0.111, 0.015, 0.541, 0.072, 0.077)])
-        mesh.section("Foot." + side, leather, [(sign * 0.111, 0.048, 0.0, 0.078, 0.137), (sign * 0.111, 0.042, 0.067, 0.077, 0.125), (sign * 0.111, -0.005, 0.173, 0.065, 0.073)])
+        trousers.section("Thigh." + side, fabric, [(sign * 0.111, 0.009, 0.505, 0.074, 0.075), (sign * 0.108, 0, 0.965, 0.093, 0.097)])
+        trousers.section("Shin." + side, fabric, [(sign * 0.111, 0, 0.128, 0.061, 0.067), (sign * 0.111, 0.015, 0.541, 0.072, 0.077)])
+        trousers.section("Foot." + side, leather, [(sign * 0.111, 0.048, 0.0, 0.078, 0.137), (sign * 0.111, 0.042, 0.067, 0.077, 0.125), (sign * 0.111, -0.005, 0.173, 0.065, 0.073)])
     vest.section("Chest", canvas, [
         (0, 0.006, 1.034, 0.222, 0.127),
         (0, 0.006, 1.267, 0.234, 0.145),
         (0, 0.006, 1.361, 0.231, 0.121),
         (0, 0.006, 1.389, 0.117, 0.100),
     ])
+    for side in (-1, 1):
+        # Box pleats, flap edges and brass studs separate the vest from the sleeves.
+        x = side * 0.115
+        vest.section("Chest", webbing, [(x,0.122,1.12,0.064,0.011),(x,0.129,1.22,0.065,0.014)],4)
+        vest.section("Chest", canvas, [(x,0.14,1.195,0.068,0.012),(x,0.14,1.225,0.070,0.012)],4)
+        vest.section("Chest", pin, [(x,0.152,1.201,0.009,0.006),(x,0.152,1.214,0.009,0.006)],6)
+        vest.section("Chest", webbing, [(side*0.165,0.081,1.286,0.019,0.014),(side*0.134,0.073,1.382,0.018,0.012)],4)
+        mesh.section("UpperArm."+("L" if side < 0 else "R"),webbing,[(side*0.245,0,1.196,0.076,0.087),(side*0.242,0,1.217,0.077,0.089)])
+    vest.section("Chest", leather, [(0,0.121,1.04,0.01,0.012),(0,0.143,1.268,0.01,0.013),(0,0.104,1.38,0.01,0.013)],4)
     belt.section("Hips", webbing, [(0, 0, 0.914, 0.205, 0.113), (0, 0, 0.966, 0.204, 0.114)])
     belt.section("Hips", webbing, [(0.131, 0.082, 0.881, 0.062, 0.048), (0.131, 0.082, 0.979, 0.065, 0.048)], 4)
     mesh.object(rig, materials, "Workwear")
+    trousers.object(rig, materials, "TrousersAndBoots")
+    # Lip, lower eyelids and ears catch the side light on the pump floor.
+    head.section("Head", leather, [(0, 0.109, 1.487, 0.031, 0.005), (0, 0.111, 1.492, 0.027, 0.005)], 6)
+    for side in (-1, 1):
+        head.section("Head", skin, [(side * 0.123, 0, 1.52, 0.015, 0.017), (side * 0.132, 0, 1.561, 0.019, 0.024), (side * 0.128, 0, 1.577, 0.014, 0.018)], 6)
+        head.section("Head", webbing, [(side * 0.055, 0.106, 1.58, 0.027, 0.009), (side * 0.055, 0.104, 1.586, 0.021, 0.008)], 5)
     head.object(rig, materials, "FaceAndHair")
     # Second head has a broader jaw, tied hair and a worn service cap.
     broad = FigureMesh()
@@ -145,6 +161,11 @@ def workwear(rig):
     broad.section("Head", skin, [(0, 0.111, 1.505, 0.028, 0.027), (0, 0.102, 1.558, 0.023, 0.021)], 4)
     for sign in (-1, 1):
         broad.section("Head", hair, [(sign * 0.058, 0.104, 1.558, 0.021, 0.012), (sign * 0.058, 0.105, 1.571, 0.018, 0.012)], 4)
+    # Lip, lower eyelids and ears catch the side light on the pump floor.
+    broad.section("Head", leather, [(0, 0.109, 1.487, 0.031, 0.005), (0, 0.111, 1.492, 0.027, 0.005)], 6)
+    for side in (-1, 1):
+        broad.section("Head", skin, [(side * 0.123, 0, 1.52, 0.015, 0.017), (side * 0.132, 0, 1.561, 0.019, 0.024), (side * 0.128, 0, 1.577, 0.014, 0.018)], 6)
+        broad.section("Head", webbing, [(side * 0.055, 0.106, 1.58, 0.027, 0.009), (side * 0.055, 0.104, 1.586, 0.021, 0.008)], 5)
     broad.object(rig, materials, "ServiceCapHead")
     # Narrow face and swept-back hair; geometric spectacle rims read in profile.
     optician = FigureMesh()
@@ -157,6 +178,11 @@ def workwear(rig):
         for x in (0.023, 0.086):
             optician.section("Head", webbing, [(sign * x, 0.105, 1.552, 0.005, 0.008), (sign * x, 0.105, 1.592, 0.005, 0.008)], 4)
         optician.section("Head", hair, [(sign * 0.054, 0.103, 1.567, 0.011, 0.011), (sign * 0.054, 0.103, 1.577, 0.011, 0.011)], 4)
+    # Lip, lower eyelids and ears catch the side light on the pump floor.
+    optician.section("Head", leather, [(0, 0.109, 1.487, 0.031, 0.005), (0, 0.111, 1.492, 0.027, 0.005)], 6)
+    for side in (-1, 1):
+        optician.section("Head", skin, [(side * 0.123, 0, 1.52, 0.015, 0.017), (side * 0.132, 0, 1.561, 0.019, 0.024), (side * 0.128, 0, 1.577, 0.014, 0.018)], 6)
+        optician.section("Head", webbing, [(side * 0.055, 0.106, 1.58, 0.027, 0.009), (side * 0.055, 0.104, 1.586, 0.021, 0.008)], 5)
     optician.object(rig, materials, "SpectacleHead")
     vest.object(rig, materials, "CanvasVest")
     belt.object(rig, materials, "UtilityBelt")

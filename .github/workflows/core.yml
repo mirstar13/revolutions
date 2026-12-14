@@ -42,7 +42,7 @@ jobs:
           export REVOLUTION_INVENTORY_SMOKE_SAVE="$RUNNER_TEMP/inventory.db"
           export REVOLUTION_LENDING_SMOKE_SAVE="$RUNNER_TEMP/lending.db"
           export REVOLUTION_COOPERATIVE_SMOKE_SAVE="$RUNNER_TEMP/cooperative.db"
-          bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke
+          bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_YARD_SMOKE_SAVE"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_QUAY_SMOKE_SAVE"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_QUARTER_SMOKE_SAVE"
@@ -79,7 +79,7 @@ jobs:
           $env:REVOLUTION_INVENTORY_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP inventory.db
           $env:REVOLUTION_LENDING_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP lending.db
           $env:REVOLUTION_COOPERATIVE_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP cooperative.db
-          foreach ($suite in @('smoke', 'yard_smoke', 'district_smoke', 'workshop_smoke', 'companion_smoke', 'civic_smoke', 'quay_smoke', 'quarter_smoke', 'inventory_smoke', 'lending_smoke', 'cooperative_smoke', 'fixture_smoke', 'foundry_smoke', 'motion_smoke', 'echo_smoke')) {
+          foreach ($suite in @('smoke', 'yard_smoke', 'district_smoke', 'workshop_smoke', 'companion_smoke', 'civic_smoke', 'quay_smoke', 'quarter_smoke', 'inventory_smoke', 'lending_smoke', 'cooperative_smoke', 'fixture_smoke', 'foundry_smoke', 'motion_smoke', 'echo_smoke', 'salt_house_smoke')) {
             $log = Join-Path $env:RUNNER_TEMP "$suite.log"
             godot --headless --fixed-fps 60 --path frontends/godot --script "$suite.gd" 2>&1 | Tee-Object -FilePath $log
             if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path $log -Pattern '^\s*(SCRIPT )?ERROR:')) {
