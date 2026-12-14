@@ -23,6 +23,25 @@ fn shift_outcomes_preserve_witness_condition_barrier_and_command_order() {
         at,
     };
     use EncounterAction::*;
+    for outsider in [def.witness.unwrap(), PersonId(104)] {
+        let before = world.clone();
+        let command = Envelope {
+            id: world.next_command_id(),
+            actor: outsider,
+            command: encounter(Begin, def.desk),
+        };
+        assert!(
+            world
+                .submit(
+                    Controller {
+                        character: outsider
+                    },
+                    command
+                )
+                .is_err()
+        );
+        assert_eq!(before, world);
+    }
     submit(&mut world, encounter(Begin, def.desk)).unwrap();
     let mut lost = world.clone();
     submit(&mut lost, encounter(Overrun, def.desk)).unwrap();
@@ -61,4 +80,12 @@ fn shift_outcomes_preserve_witness_condition_barrier_and_command_order() {
     let restored = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
     assert_eq!(world, restored);
     assert_eq!(world, restored.replay().unwrap());
+    world.advance(3).unwrap();
+    assert!(world.character_condition(def.helper).unwrap().strain > 0);
+    assert!(
+        world
+            .furniture_at(def.location)
+            .any(|(fixture, broken)| Some(&fixture.id) == def.exit_fixture.as_ref() && broken)
+    );
+    assert_eq!(world, world.replay().unwrap());
 }

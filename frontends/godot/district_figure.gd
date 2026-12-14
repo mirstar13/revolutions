@@ -3,7 +3,7 @@ extends Node3D
 
 const WorkwearPhysics := preload("res://workwear_physics.gd")
 const Model := preload("res://assets/characters/workwear.glb")
-const CLIPS := [&"Idle", &"Walk", &"CarryIdle", &"Carry", &"Jump", &"Run", &"Crouch", &"CrouchWalk", &"Sidestep", &"SignalReady", &"SignalPulse", &"RiseProne", &"RiseSupine"]
+const CLIPS := [&"Idle", &"Walk", &"CarryIdle", &"Carry", &"Jump", &"Run", &"Crouch", &"CrouchWalk", &"Sidestep", &"SignalReady", &"SignalPulse", &"InductorReady", &"InductorWalk", &"InductorKick", &"RiseProne", &"RiseSupine"]
 
 var figure := Model.instantiate() as Node3D
 var animator: AnimationPlayer
@@ -22,6 +22,7 @@ var service_head: MeshInstance3D
 var spectacle_head: MeshInstance3D
 var recovering := false
 var signal_equipped := false
+var inductor_equipped := false
 var signal_sweep := 0.0
 var vest: MeshInstance3D
 var belt: MeshInstance3D
@@ -83,6 +84,8 @@ func pose(speed: float, grounded := true, carrying := false, crouched := false, 
         clip = &"Carry" if moving else &"CarryIdle"
     if signal_equipped and not moving and not carrying:
         clip = &"SignalPulse" if signal_sweep > 0 else &"SignalReady"
+    if inductor_equipped and not carrying:
+        clip = &"InductorWalk" if moving else (&"InductorKick" if signal_sweep > 0 else &"InductorReady")
     if crouched:
         clip = &"CrouchWalk" if moving else &"Crouch"
     if not grounded:
@@ -92,12 +95,12 @@ func pose(speed: float, grounded := true, carrying := false, crouched := false, 
     if not animator.has_animation(clip):
         return
     if clip != motion:
-        animator.play(clip, 0.16)
+        animator.play(clip, 0.055 if clip == &"InductorKick" else 0.16)
         motion = clip
     animator.speed_scale = clampf(speed / 3.4, 0.25, 1.65) if moving and grounded else 1.0
     if recovering:
         animator.speed_scale = 1.0 / RISE_TIME
-    if clip == &"SignalPulse":
+    if clip in [&"SignalPulse", &"InductorKick"]:
         animator.speed_scale = 2.4
     if moving and grounded and (direction.y > 0.3 or (clip == &"Sidestep" and direction.x < 0.0)):
         animator.speed_scale *= -1.0

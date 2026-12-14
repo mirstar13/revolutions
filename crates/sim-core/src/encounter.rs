@@ -330,7 +330,9 @@ impl World {
     ) -> Result<()> {
         if let Some([player, marshal]) = def.inductors {
             let issued = match action {
-                EncounterAction::Repelled => self.item_is_issued(actor, player),
+                EncounterAction::Begin | EncounterAction::Repelled => {
+                    self.item_is_issued(actor, player)
+                }
                 EncounterAction::Overrun => self.item_is_issued(def.helper, marshal),
                 _ => true,
             };

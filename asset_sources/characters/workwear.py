@@ -190,7 +190,7 @@ def workwear(rig):
 
 def clips(rig):
     rig.animation_data_create()
-    for name in ("Idle", "Walk", "CarryIdle", "Carry", "Jump", "Run", "Crouch", "CrouchWalk", "Sidestep", "SignalReady", "SignalPulse", "RiseProne", "RiseSupine"):
+    for name in ("Idle", "Walk", "CarryIdle", "Carry", "Jump", "Run", "Crouch", "CrouchWalk", "Sidestep", "SignalReady", "SignalPulse", "InductorReady", "InductorWalk", "InductorKick", "RiseProne", "RiseSupine"):
         action = bpy.data.actions.new(name)
         rig.animation_data.action = action
         for frame in range(0, 25, 4):
@@ -202,7 +202,7 @@ def clips(rig):
             for sign, side in [(-1, "L"), (1, "R")]:
                 stride = sign * sin(phase)
                 joints = rig.pose.bones
-                if name in {"Walk", "Carry"}:
+                if name in {"Walk", "Carry", "InductorWalk"}:
                     joints["Thigh." + side].rotation_euler.x = stride * 0.40
                     joints["Shin." + side].rotation_euler.x = max(0, stride) * -0.55
                     joints["UpperArm." + side].rotation_euler.x = -stride * 0.35
@@ -226,6 +226,13 @@ def clips(rig):
                 if name in {"Carry", "CarryIdle"}:
                     joints["UpperArm." + side].rotation_euler.x = 0.42
                     joints["Forearm." + side].rotation_euler.x = 0.82
+                if name.startswith("Inductor"):
+                    kick = (1 - cos(phase)) * 0.5 if name == "InductorKick" else 0
+                    rock = 0.045 * stride if name == "InductorWalk" else 0
+                    joints["Chest"].rotation_euler.z = -0.07 + 0.02*sin(phase)
+                    joints["UpperArm."+side].rotation_euler.x = (1.11 if side=="R" else 1.04) + rock + 0.11*kick
+                    joints["UpperArm."+side].rotation_euler.z = -sign * (0.25 if side=="R" else 0.42)
+                    joints["Forearm."+side].rotation_euler.x = (0.61 if side=="R" else 0.76) + 0.19*kick
                 if name in {"SignalReady", "SignalPulse"}:
                     sweep = (1 - cos(phase)) * 0.5 if name == "SignalPulse" else 0
                     if side == "R":

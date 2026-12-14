@@ -16,6 +16,7 @@ var burst := preload("res://foundry/resonance_burst.gd").new()
 var guard: CharacterBody3D
 var worker: CharacterBody3D
 var held := Inductor.new()
+var marshal_fork := Inductor.new()
 var view_model := Inductor.new()
 var dot := Label.new()
 var caption := Label.new()
@@ -73,7 +74,7 @@ func _ready() -> void:
     worker = character(2,Color("#aca276"),Vector3(-0.74,0,-7.2))
     guard.set_meta("person_id",state.encounters[0].definition.helper)
     worker.set_meta("person_id",state.encounters[0].definition.witness)
-    mount(guard.get_child(0),Inductor.new())
+    mount(guard.get_child(0),marshal_fork)
     for i in 2:
         var case_body := preload("res://foundry/physical_prop.gd").new()
         case_body.configure(StringName("shift.case.%d" % i),preload("res://foundry/props.json").data.definitions[1],preload("res://assets/industrial/models/repair_tool_case.glb"))
@@ -122,7 +123,7 @@ func mount(figure: Figure, gun: Node3D) -> void:
     joint.add_child(gun)
     gun.position.y = 0.21
     gun.rotation.x = PI * 0.62
-    figure.signal_equipped = true
+    figure.inductor_equipped = true
 
 func camera_mode(third: bool) -> void:
     pawn.set_third_person(third)
@@ -232,7 +233,7 @@ func project_state() -> void:
     if figure.fall_time > 0: figure.stop_fall()
     guard.position = Vector3(0.8,0,-2.5) if phase == "Begin" or phase == "Overrun" else Vector3(3.2,0,-3.9)
     guard.rotation.y = PI
-    figure.signal_equipped = phase == "Begin"
+    figure.inductor_equipped = phase == "Begin"
     figure.pose(0,true,false,phase in ["Repelled","Escaped"])
     worker.position = Vector3(-1,0,4.4) if phase == "Escaped" else Vector3(-0.74,0,-7.2)
     pawn.reset_at(Vector3(0,0.02,7.5) if phase != "Escaped" else Vector3(0,0.02,-3.4))
@@ -326,6 +327,14 @@ func release_worker() -> void:
         walking_out = true
         say("Mara   /   I'll tell the morning shift who opened that door.",7)
 
+func _process(_delta:float) -> void:
+    if not is_instance_valid(guard): return
+    # Keep the bore on the sight line while the common rig carries the grip.
+    held.global_basis = pawn.head.global_basis.rotated(pawn.global_basis.x,0.12*recovery/0.33)
+    if phase == "Begin":
+        marshal_fork.global_basis = guard.global_basis
+    marshal_fork.visible = phase in ["Begin","Overrun"]
+
 func _physics_process(dt:float) -> void:
     if not is_instance_valid(guard) or pause_open: return
     message_time -= dt
@@ -370,7 +379,7 @@ func _physics_process(dt:float) -> void:
     else:
         warning_mark.hide()
         if phase in ["Repelled","Escaped"] and figure.fall_time == 0:
-            figure.signal_equipped = false
+            figure.inductor_equipped = false
             figure.pose(0,true,false,true)
     if phase == "Begin":
         var crouch_in_cover := heat>0 or warning

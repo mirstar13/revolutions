@@ -62,7 +62,8 @@ func run() -> void:
         await aim(Vector3(0,2.4,1.8))
         await shot("00-tidal-works")
         scene.pawn.reset_at(previous_pos)
-    if not capture.is_empty():
+    if OS.get_environment("SALT_BENCH") == "1":
+        for i in 30: await RenderingServer.frame_post_draw
         var previous := Time.get_ticks_usec()
         for i in 90:
             await RenderingServer.frame_post_draw
@@ -71,6 +72,9 @@ func run() -> void:
             previous = now
         sample.sort()
         print("90 draws median/P95 ms ",sample[45]," / ",sample[85]," calls ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+    if OS.get_environment("SALT_BENCH_ONLY") == "1":
+        quit(0)
+        return
     if fixed_view != "first": press_key(KEY_V)
     Input.action_press("yard_forward")
     await frames(82)
