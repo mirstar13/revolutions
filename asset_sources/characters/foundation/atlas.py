@@ -9,6 +9,10 @@ for i,rect in enumerate([(1450,85,1650,193),(1445,513,1644,643),(1462,733,1640,9
     tile=study.crop(rect).resize((128,128))
     atlas.paste(tile,(128*(i%4),256+128*(i//4)))
 ren=Image.open(here.parent/'salt/Ren.png')
+atlas.paste(ren.crop((256,0,384,128)),(0,256))
+atlas.paste(ren.crop((384,128,512,256)),(0,384))
+atlas.paste(study.crop((1530,381,1541,399)).resize((128,128)),(128,384))
+atlas.paste(ren.crop((384,0,512,128)),(256,256))
 atlas.paste(ren.crop((256,128,384,256)),(256,384))
 atlas.paste(ren.crop((384,384,512,512)),(384,384))
 from PIL import ImageDraw
