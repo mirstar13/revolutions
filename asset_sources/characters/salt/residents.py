@@ -12,9 +12,14 @@ OUT = ROOT / "frontends/godot/assets/characters"
 OUT.mkdir(exist_ok=True)
 NAMES = ["Ren","Mara","Orra","Rigger"]
 FACE = (0,0,192,192)
+SLEEVE = (0,192,192,64)
 FRONT = (0,256,256,256)
 CLOTH, DENIM, BOOT, SKIN, HAIR, CANVAS, METAL, RUBBER = [
     (256+i%2*128,i//2*128,128,128) for i in range(8)]
+
+SLOT = {**dict.fromkeys(["CordJacket","BibOveralls","WatchCoat","OilskinShirt"],"Outerwear"),
+        **dict.fromkeys(["WatchCap","SafetyHelmet"],"Headwear"),
+        **dict.fromkeys(["DutyBelt","ToolBelt"],"Belt")}
 
 def ring(z,w,d,x=0,y=0):
     return z,w,d,x,y
@@ -45,7 +50,15 @@ class Panel:
                 for col,row in [(i,k),(i+1,k),(i+1,k+1),(i,k+1)]:
                     a=(col/sides-.5)*tau
                     u=.5-.5*sin(a) if show else col/sides
+                    if front and not show:
+                        u=(col/sides+.25)*2 if col/sides <= .25 else (col/sides-.75)*2
                     v=(rows[-1][0]-rows[row][0])/(rows[-1][0]-rows[0][0])
+                    if show and front==FACE:
+                        # Keep the mapped jaw inside the painted chin contour;
+                        # the rectangular source includes hair beside the jaw.
+                        extent = min(.91,rows[row][1]/.114)
+                        u = .5+(u-.5)*extent
+                        v = .025+.903*v
                     coords.append((u,v))
                 face(ids,coords,front if show else tile)
         for k in (0,len(rows)-1):
@@ -68,6 +81,7 @@ class Panel:
             for name,value in weights.items():
                 group=obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
                 group.add([i],value,'REPLACE')
+        obj["wardrobe_slot"] = SLOT.get(self.name,self.name)
         obj.parent=self.rig
         obj.modifiers.new("Resident skin","ARMATURE").object=self.rig
         return obj
@@ -88,7 +102,7 @@ def resident(index):
     mat.node_tree.links.new(tex.outputs['Color'],mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
     def panel(label): return Panel(label,rig,mat)
     head=panel("FaceAndHair")
-    head.shell([ring(1.37,.063,.059),ring(1.50,.061,.061)],"Head",SKIN)
+    head.shell([ring(1.373,.071,.066),ring(1.451,.062,.059),ring(1.498,.061,.067,0,.002)],"Head",SKIN)
     # Ring landmarks follow painted chin, lip, nostril, eye and brow heights.
     def planes(z,a):
         nose=exp(-(a/.245)**2)*(.032*exp(-((z-1.566)/.018)**2)+.023*exp(-((z-1.588)/.035)**2))
@@ -107,10 +121,11 @@ def resident(index):
     head.finish()
     hair=panel("Hair")
     # Variable hairline dips behind ears and down to nape.
-    hair.shell([ring(1.59,.101,.108,0,-.008),ring(1.663,.101,.109,0,-.012),ring(1.699,.084,.093,0,-.016),ring(1.714,.044,.057,0,-.018)],"Head",HAIR,24)
+    hair.shell([ring(1.59,.101,.108,0,-.008),ring(1.663,.101,.109,0,-.012),ring(1.699,.084,.093,0,-.016),ring(1.713,.042,.054,0,-.018),ring(1.719,.016,.018,0,-.018)],"Head",HAIR,24)
     for i,(x,y,z) in enumerate(hair.points[:24]):
         a=(i/24-.5)*tau
-        hair.points[i]=(x,y,z+.064*cos(a)+.008*sin(3*a+index))
+        taper=1-.18*max(0,-cos(a))
+        hair.points[i]=(x*taper,y*taper,z+.061*cos(a)+.011*sin(3*a+index)-.008*cos(5*a))
     if index==1:
         hair.shell([ring(1.523,.038,.036,0,-.112),ring(1.565,.063,.058,0,-.113),ring(1.61,.045,.045,0,-.108)],"Head",HAIR)
     hair.finish()
@@ -123,11 +138,26 @@ def resident(index):
         hat=panel("SafetyHelmet")
         hat.shell([ring(1.636,.123,.138,0,.009),ring(1.649,.125,.141,0,.01),ring(1.654,.111,.12),ring(1.719,.103,.106),ring(1.75,.061,.073)],"Head",CANVAS)
         hat.finish()
-    torso=panel(["CordJacket","BibOveralls","WatchCoat","Oilskin"][index])
+    if index==3:
+        # A shirt beneath a removable quilted flotation vest. Inspect them
+        # independently in Blender; both follow the chest-to-hip blend.
+        vest=panel("QuiltedVest")
+        vest.shell([ring(.997,.196,.134),ring(1.035,.195,.136),ring(1.046,.188,.128),
+                    ring(1.109,.19,.139),ring(1.12,.182,.13),ring(1.19,.192,.142),
+                    ring(1.20,.185,.134),ring(1.272,.211,.152),ring(1.286,.205,.146),
+                    ring(1.345,.218,.14),ring(1.379,.193,.112),ring(1.403,.101,.082)],
+                   "Chest",CANVAS,20,weights=lambda z:joint(z,1.04,.22,"Hips","Chest"))
+        vest.finish()
+    if index==2:
+        collar=panel("StandingCollar")
+        collar.shell([ring(1.388,.099,.085),ring(1.439,.08,.075),
+                      ring(1.452,.076,.073)],"Chest",CLOTH,16)
+        collar.finish()
+    torso=panel(["CordJacket","BibOveralls","WatchCoat","OilskinShirt"][index])
     hem=[.935,.97,.79,.875][index]
     breadth=[1,.94,.98,1.06][index]
     torso.shell([ring(z,w*breadth,d,0,y) for z,w,d,y in [
-        (hem,.194,.126,0),(.98,.182,.113,0),(1.07,.15,.104,0),(1.19,.17,.12,0),
+        (hem,.223 if index==2 else .194,.149 if index==2 else .126,0),(.98,.195,.129,0),(1.07,.15,.104,0),(1.19,.17,.12,0),
         (1.29,.194,.13,.004),(1.358,.222,.114,-.004),(1.392,.185,.092,-.002),(1.427,.077,.068,.001)]],
         "Chest",CLOTH,20,FRONT,weights=lambda z:joint(z,1.04,.22,"Hips","Chest"))
     torso.finish()
@@ -143,23 +173,29 @@ def resident(index):
             gear.shell([ring(.982,.031,.011,0,.118),ring(1.009,.03,.012,0,.118)],"Hips",METAL,8)
         gear.finish()
     for s,side in [(-1,"L"),(1,"R")]:
-        def limb(rows): return [ring(z,w,d,s*x,y) for z,w,d,x,y in rows]
+        def limb(rows): return [ring(z,w*breadth,d,s*x,y) for z,w,d,x,y in rows]
         upper="UpperArm."+side
         fore="Forearm."+side
         sleeve=panel("Sleeve"+side)
         sleeve.shell(limb([(.934,.041,.045,.266,.008),(.96,.051,.056,.266,.004),(1.045,.056,.062,.27,0),
             (1.12,.062,.072,.258,-.007),(1.155,.061,.069,.258,0),(1.265,.071,.075,.246,0),(1.348,.078,.084,.216,0),(1.391,.053,.066,.202,0)]),
-            upper,CLOTH,14,weights=lambda z:joint(z,1.135,.11,fore,upper))
+            upper,SLEEVE,14,weights=lambda z:joint(z,1.135,.11,fore,upper))
         sleeve.finish()
         hand=panel("Hand"+side)
-        hand_tile=BOOT if index in (1,3) else SKIN
+        hand_tile=RUBBER if index in (1,3) else SKIN
         hand.shell(limb([(.861,.021,.033,.269,.006),(.881,.029,.041,.269,.008),(.916,.028,.04,.268,.009),(.946,.026,.03,.265,.005)]),fore,hand_tile,12)
         for f in range(4):
             y=(f-1.5)*.017+.008
             tip=.824+.008*abs(f-1)+(.009 if f==0 else 0)
             hand.shell(limb([(tip,.009,.007,.256,y),(.85,.011,.009,.268,y),(.883,.013,.01,.272,y)]),fore,hand_tile,8)
         hand.shell(limb([(.851,.011,.01,.248,.041),(.873,.016,.013,.249,.051),(.907,.018,.02,.262,.038)]),fore,hand_tile,8)
-        hand.finish()
+        palm=hand.finish()
+        palm.shape_key_add(name="Basis")
+        grip=palm.shape_key_add(name="Grip")
+        for point in grip.data:
+            depth=max(0,min(1,(.885-point.co.z)/.06))
+            point.co.x-=s*.041*depth
+            point.co.z+=.035*depth*depth
     legs=panel("TrousersAndBoots")
     legs.shell([ring(.862,.149,.095),ring(.923,.165,.108),ring(1.002,.155,.101)],"Hips",DENIM)
     boots=panel("Footwear")

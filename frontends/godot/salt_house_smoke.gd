@@ -57,6 +57,11 @@ func run() -> void:
     check(not scene.menu.visible and not scene.diagnostics.visible,"visible developer overlay")
     await shot("01-loading-slip")
     if not capture.is_empty():
+        scene.pawn.head.rotation.x = -1.29
+        await frames(6)
+        await shot("01-body")
+        scene.pawn.head.rotation.x = 0
+    if not capture.is_empty():
         var previous_pos:Vector3 = scene.pawn.position
         scene.pawn.reset_at(Vector3(-5.3,0.02,11.3))
         await aim(Vector3(0,2.4,1.8))
@@ -119,6 +124,30 @@ func run() -> void:
     await aim(scene.worker.position+Vector3.UP)
     await shot("06-aftermath")
     check(not scene.walking_out and scene.worker.position.z > 3.8,"worker did not reach the slip")
+    # Stage a repeatable camera at the surviving tool case after the rescue.
+    var case_body: RigidBody3D = scene.debris_cases[0]
+    var case_at := case_body.global_position
+    scene.pawn.reset_at(Vector3(case_at.x,0.02,case_at.z+1.35))
+    scene.camera_mode(false)
+    await frames(6)
+    await aim(case_body.global_position)
+    press_key(KEY_F)
+    check(scene.handling.held == case_body,"Ren can lift the tool case")
+    scene.pawn.head.rotation.x = -0.15
+    await frames(24)
+    scene.camera_mode(true)
+    check(scene.handling.held == case_body and not scene.held.visible,"view switch preserves the carried case")
+    Input.action_press("yard_back")
+    await frames(22)
+    Input.action_release("yard_back")
+    press_key(KEY_F)
+    check(scene.handling.held == null and scene.held.visible,"setting down restores issued equipment")
+    scene.pawn.begin_fall(Vector3.LEFT)
+    var saw_recovery := false
+    for i in 200:
+        await frames(1)
+        if scene.pawn.body_mesh.recovering: saw_recovery = true
+    check(saw_recovery and scene.pawn.fall_time == 0,"articulated player recovery")
     var save_path := OS.get_environment("SALT_TEST_SAVE")
     var temporary := save_path.is_empty()
     if temporary: save_path = OS.get_temp_dir()+"/salt-smoke-"+str(OS.get_process_id())+".sqlite"

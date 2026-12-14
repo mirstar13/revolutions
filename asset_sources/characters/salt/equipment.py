@@ -1,23 +1,17 @@
 """Original exterior-only prop profiles. Coordinates use the shared hand socket."""
 from pathlib import Path
-from math import sin,cos,tau
 import bpy
-from PIL import Image,ImageDraw
+from PIL import Image
 
 HERE=Path(__file__).resolve().parent
 OUT=HERE.parents[2]/"frontends/godot/assets/characters"
-swatches=Image.new("RGB",(256,128))
-for x in range(256):
-    for y in range(128):
-        k=y//32
-        base=[(107,70,43),(68,72,72),(54,57,51),(132,121,90)][k]
-        wave=sin(y*1.6+3*sin(x*.034)+sin(x*.07+y*.17))
-        value=(10*wave+4*sin(y*.83+sin(x*.03))) if k==0 else 2*wave
-        if k and y%32 in (1,30): value+=16*max(0,sin(x*.07))
-        swatches.putpixel((x,y),tuple(round(c+value) for c in base))
-draw=ImageDraw.Draw(swatches)
-for x in (43,48,53):
-    draw.line((x,46,x,49),fill=(150,146,129))
+paint=Image.open(HERE/"finish-paint.png").convert("RGB")
+swatches=Image.new("RGB",(256,256))
+half=paint.width//2
+for i in range(4):
+    x,y=i%2*half,i//2*half
+    patch=paint.crop((x,y,x+half,y+half)).resize((256,64),Image.Resampling.LANCZOS)
+    swatches.paste(patch,(0,i*64))
 swatches.save(HERE/"hardware.png")
 for modern,name in enumerate(["SlipCarbine","WatchCarbine"]):
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -73,5 +67,15 @@ for modern,name in enumerate(["SlipCarbine","WatchCarbine"]):
     plate("Rear sight",[(-.055,.081),(-.022,.081),(-.025,.10),(-.044,.10)],.011,1)
     for i,shape in enumerate([[(-.046,.028),(-.052,-.015),(-.045,-.022),(-.035,.027)],[(-.048,-.022),(.028,-.022),(.036,-.013),(-.049,-.014)],[(.026,-.018),(.04,.032),(.032,.032),(.018,-.015)]]):
         plate("Guard rim",shape,.008,1)
+    bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE/(name+".blend")),compress=True)
+    # Keep separate editable profiles in the .blend. Batch the static runtime
+    # exterior by material, after applying each profile's edge bevel.
+    solids=list(bpy.context.scene.objects)
+    for obj in solids:
+        bpy.context.view_layer.objects.active=obj
+        bpy.ops.object.modifier_apply(modifier="Edge wear")
+        obj.select_set(True)
+    bpy.ops.object.join()
+    bpy.context.object.name=name
     bpy.ops.export_scene.gltf(filepath=str(OUT/(name+".glb")))

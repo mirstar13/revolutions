@@ -25,6 +25,8 @@ var recovering := false
 var signal_equipped := false
 var inductor_equipped := false
 var signal_sweep := 0.0
+var grasp := -1.0
+var hands: Array[MeshInstance3D] = []
 var vest: MeshInstance3D
 var belt: MeshInstance3D
 
@@ -38,6 +40,8 @@ func _ready() -> void:
     regular_head = figure.find_child("FaceAndHair", true, false) as MeshInstance3D
     vest = figure.find_child("CanvasVest", true, false) as MeshInstance3D
     belt = figure.find_child("UtilityBelt", true, false) as MeshInstance3D
+    for hand: MeshInstance3D in figure.find_children("Hand*","MeshInstance3D",true,false):
+        if hand.find_blend_shape_by_name("Grip") >= 0: hands.append(hand)
     set_appearance(0)
     for face: MeshInstance3D in [regular_head, service_head, spectacle_head]:
         if face == null: continue
@@ -57,6 +61,12 @@ func _ready() -> void:
     set_physics_process(false)
     set_process(false)
     pose(0.0)
+
+func set_grasp(amount: float) -> void:
+    if is_equal_approx(amount,grasp): return
+    grasp = amount
+    for hand in hands:
+        hand.set_blend_shape_value(hand.find_blend_shape_by_name("Grip"),amount)
 
 func set_workwear(canvas_vest: bool, utility_belt: bool) -> void:
     if vest != null:
@@ -87,7 +97,7 @@ func pose(speed: float, grounded := true, carrying := false, crouched := false, 
         clip = &"Carry" if moving else &"CarryIdle"
     if signal_equipped and not moving and not carrying:
         clip = &"SignalPulse" if signal_sweep > 0 else &"SignalReady"
-    if inductor_equipped and not carrying:
+    if inductor_equipped and not carrying and (presentation == Model or clip not in [&"Run", &"Sidestep"]):
         clip = &"InductorWalk" if moving else (&"InductorKick" if signal_sweep > 0 else &"InductorReady")
     if crouched:
         clip = &"CrouchWalk" if moving else &"Crouch"
@@ -98,9 +108,19 @@ func pose(speed: float, grounded := true, carrying := false, crouched := false, 
     if not animator.has_animation(clip):
         return
     if clip != motion:
+        var cycle := animator.current_animation_position if animator.is_playing() else 0.0
+        var strides := [&"Walk",&"Run",&"Sidestep",&"InductorWalk",&"CrouchWalk",&"Carry"]
         animator.play(clip, 0.055 if clip == &"InductorKick" else 0.16)
+        if presentation != Model and clip in strides and motion in strides:
+            animator.seek(fmod(cycle,animator.current_animation_length),true)
         motion = clip
     animator.speed_scale = clampf(speed / 3.4, 0.25, 1.65) if moving and grounded else 1.0
+    if presentation != Model:
+        if moving and grounded:
+            var stride_length := 2.15 if clip == &"Run" else 1.50
+            animator.speed_scale = clampf(speed/stride_length,0.35,3.2)
+        elif clip in [&"Idle",&"CarryIdle"]:
+            animator.speed_scale = 0.32
     if recovering:
         animator.speed_scale = 1.0 / RISE_TIME
     if clip in [&"SignalPulse", &"InductorKick"]:

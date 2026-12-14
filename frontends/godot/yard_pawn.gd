@@ -150,8 +150,14 @@ func _physics_process(delta: float) -> void:
         contacts.active = fall_time == 0.0
         for i in 2:
             var origin := to_global(Vector3(-0.11 if i == 0 else 0.11, 0.35, 0.0))
+            if contacts.plant_feet:
+                var bone := body_mesh.skeleton.find_bone("Foot.L" if i == 0 else "Foot.R")
+                var ankle := body_mesh.skeleton.to_global(body_mesh.skeleton.get_bone_global_pose(bone).origin)
+                origin = Vector3(ankle.x,global_position.y+0.35,ankle.z)
             var ray := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 0.55, collision_mask, [get_rid()])
             var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+            if contacts.plant_feet:
+                contacts.floor_heights[i] = hit.position.y if not hit.is_empty() and is_on_floor() else -INF
             contacts.floor_normals[i] = hit.get("normal", Vector3.UP)
     if foot_contacts_enabled and is_on_floor() and pace > 0.15:
         step_distance += pace * delta

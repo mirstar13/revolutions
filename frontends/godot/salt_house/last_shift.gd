@@ -17,8 +17,9 @@ var burst := preload("res://foundry/resonance_burst.gd").new()
 var guard: CharacterBody3D
 var worker: CharacterBody3D
 var held := SlipCarbine.instantiate() as Node3D
+var guard_grip := preload("res://workwear_contacts.gd").new()
 var marshal_fork := WatchCarbine.instantiate() as Node3D
-var view_model := SlipCarbine.instantiate() as Node3D
+var handling := preload("res://foundry/physical_interactions.gd").new()
 var dot := Label.new()
 var caption := Label.new()
 var menu := VBoxContainer.new()
@@ -56,6 +57,7 @@ func _ready() -> void:
     if not receive(bridge.start_salt_house()): return
     pawn.full_body_first_person = true
     pawn.foot_contacts_enabled = true
+    pawn.contacts.plant_feet = true
     pawn.collision_layer = 2
     pawn.collision_mask = 5
     pawn.body_mesh.presentation = preload("res://assets/characters/Ren.glb")
@@ -65,16 +67,25 @@ func _ready() -> void:
     pawn.chase_arm.spring_length = 2.85
     pawn.reset_at(Vector3(0,0.02,7.5))
     pawn.foot_contact.connect(func(surface:StringName, strength:float): audio.play_contact(pawn.position,surface,strength))
-    mount(pawn.body_mesh,held)
-    pawn.eyes.add_child(view_model)
-    view_model.position = Vector3(0.16,-0.175,-0.24)
-    view_model.rotation.y = 0.045
+    pawn.head.position.z = -0.07
+    pawn.head.add_child(held)
+    held.position = Vector3(0.13,-0.155,-0.32)
+    held.rotation.y = 0.045
+    pawn.body_mesh.inductor_equipped = true
+    handling.pawn = pawn
+    add_child(handling)
+    handling.add_child(handling.audio)
     camera_mode(false)
     guard = character(preload("res://assets/characters/Orra.glb"),Vector3(0.8,0,-2.5))
     worker = character(preload("res://assets/characters/Mara.glb"),Vector3(-0.74,0,-7.2))
     guard.set_meta("person_id",state.encounters[0].definition.helper)
     worker.set_meta("person_id",state.encounters[0].definition.witness)
-    mount(guard.get_child(0),marshal_fork)
+    var guard_figure: Figure = guard.get_child(0)
+    mount(guard_figure,marshal_fork)
+    guard_figure.skeleton.add_child(guard_grip)
+    guard_grip.grip = marshal_fork
+    guard_grip.asymmetric_grip = true
+    guard_grip.support_hand_only = true
     for i in 2:
         var case_body := preload("res://foundry/physical_prop.gd").new()
         case_body.configure(StringName("shift.case.%d" % i),preload("res://foundry/props.json").data.definitions[1],preload("res://assets/industrial/models/repair_tool_case.glb"))
@@ -121,17 +132,32 @@ func mount(figure: Figure, gun: Node3D) -> void:
     gun.position.y = 0.21
     gun.rotation.x = PI * 0.62
     figure.inductor_equipped = true
+    figure.set_grasp(0.88)
 
 func camera_mode(third: bool) -> void:
     pawn.set_third_person(third)
-    pawn.contacts.grip = null if third else view_model
-    pawn.contacts.asymmetric_grip = not third
-    held.visible = third
-    view_model.visible = not third
     # Hide the player's animated upper body from the near lens only.
     for mesh in pawn.body_mesh.figure.find_children("*","MeshInstance3D",true,false):
         mesh.set_layer_mask_value(1,mesh.name in [&"TrousersAndBoots",&"Footwear"] or mesh.name.begins_with("Hand") or mesh.name.begins_with("Sleeve"))
         mesh.set_layer_mask_value(2,true)
+
+func update_grip() -> void:
+    var on_weapon := handling.held == null
+    held.visible = on_weapon and pawn.fall_time == 0
+    pawn.body_mesh.inductor_equipped = on_weapon
+    pawn.body_mesh.set_grasp(0.9 if on_weapon else 0.62)
+    pawn.contacts.asymmetric_grip = on_weapon
+    pawn.contacts.grip = held if on_weapon else handling.held
+
+func handle_case() -> void:
+    if pawn.fall_time > 0 or not pawn.movement_enabled: return
+    if handling.held != null:
+        handling.release()
+    else:
+        var target := handling.target()
+        if target in debris_cases:
+            handling.grab(target)
+    update_grip()
 
 func _interface() -> void:
     var layer := CanvasLayer.new()
@@ -154,7 +180,7 @@ func _interface() -> void:
         b.pressed.connect(spec[1])
         menu.add_child(b)
     var guide := Label.new()
-    guide.text = "Slip carbine\nClick  Fire     V  View     E  Call through\nWASD  Move     Shift  Run     Ctrl  Crouch"
+    guide.text = "Slip carbine\nF  Lift / set down case     Click  Fire     V  View     E  Call through\nWASD  Move     Shift  Run     Ctrl  Crouch"
     guide.add_theme_constant_override("outline_size",5)
     menu.add_child(guide)
     menu.hide()
@@ -219,6 +245,8 @@ func load_shift() -> void:
         say("Shift restored.")
 
 func project_state() -> void:
+    handling.release()
+    update_grip()
     rail.set_broken(state.furniture[0].broken,false)
     rail.clear_fragments()
     walking_out = false
@@ -249,6 +277,8 @@ func _unhandled_input(e:InputEvent) -> void:
                 if diagnostics.visible:
                     var replay: Dictionary = JSON.parse_string(bridge.verify_replay())
                     diagnostics.text = "Shift %s   ·   %s commands   ·   Replay %s" % [phase,state.commands,replay.ok]
+            KEY_F:
+                if not pause_open: handle_case()
             KEY_V:
                 if not pause_open: camera_mode(not pawn.third_person)
             KEY_E:
@@ -291,7 +321,7 @@ func collapse(at:Vector3) -> void:
         t.chain().tween_callback(chip.queue_free)
 
 func fire() -> void:
-    if pause_open or recovery > 0 or phase in ["Escaped","Overrun"]: return
+    if handling.held != null or pawn.fall_time > 0 or pause_open or recovery > 0 or phase in ["Escaped","Overrun"]: return
     var cam := get_viewport().get_camera_3d()
     var a := cam.global_position
     var end := a-cam.global_basis.z*30
@@ -300,8 +330,7 @@ func fire() -> void:
     end = aim.get("position",end)
     var hit := ray(muzzle,end+(end-muzzle).normalized()*0.06,[pawn.get_rid()])
     end = hit.get("position",end)
-    var barrel: Node3D = held if pawn.third_person else view_model
-    flash_line(barrel.to_global(Vector3(0,0.01,-0.34)),end,"#f8ceb1")
+    flash_line(held.to_global(Vector3(0,0.01,-0.34)),end,"#f8ceb1")
     recovery = 0.33
     pawn.body_mesh.animate_signal()
     play_cue(muzzle,preload("induction.wav"),-10)
@@ -331,9 +360,12 @@ func release_worker() -> void:
 func _process(_delta:float) -> void:
     if not is_instance_valid(guard): return
     # Keep the bore on the sight line while the common rig carries the grip.
-    held.global_basis = pawn.head.global_basis.rotated(pawn.global_basis.x,0.12*recovery/0.33)
+    if pawn.fall_time > 0 and handling.held != null: handling.release()
+    update_grip()
+    held.rotation.x = 0.12*recovery/0.33
     if phase == "Begin":
         marshal_fork.global_basis = guard.global_basis
+    guard_grip.active = phase == "Begin" and guard.get_child(0).fall_time == 0
     marshal_fork.visible = phase in ["Begin","Overrun"]
 
 func _physics_process(dt:float) -> void:
@@ -346,7 +378,7 @@ func _physics_process(dt:float) -> void:
         elif phase == "Overrun": caption.text = "The intake is under curfew.   Esc   •   Shift menu"
     recovery = maxf(0,recovery-dt)
     heat = maxf(0,heat-dt)
-    view_model.position.z = -0.24 + 0.045*pow(recovery/0.33,2)
+    held.position.z = -0.32 + 0.045*pow(recovery/0.33,2)
     var figure:Figure = guard.get_child(0)
     if phase == "Begin":
         patrol_clock += dt
