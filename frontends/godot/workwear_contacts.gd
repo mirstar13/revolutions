@@ -1,6 +1,7 @@
 extends SkeletonModifier3D
 ## Presentation-only targets, sampled by the owning pawn in its physics step.
 var grip: Node3D
+var asymmetric_grip := false
 var grip_size := Vector3.ZERO
 var floor_normals: Array[Vector3] = [Vector3.UP, Vector3.UP]
 
@@ -27,6 +28,9 @@ func _process_modification_with_delta(_delta: float) -> void:
         var lower := skeleton.get_bone_global_pose(elbow).origin
         var side_sign := -1.0 if i == 0 else 1.0
         var target := skeleton.to_local(grip.to_global(Vector3(side_sign * minf(grip_size.x * 0.45, 0.25), 0.0, grip_size.z * 0.42)))
+        if asymmetric_grip:
+            var socket := Vector3(0.022,-0.028,0.076) if i == 1 else Vector3(-0.027,-0.015,-0.16)
+            target = skeleton.to_local(grip.to_global(socket))
         var axis := upper.direction_to(target)
         var distance := clampf(upper.distance_to(target), 0.09, 0.44)
         var upper_length := upper.distance_to(lower)

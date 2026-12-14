@@ -5,7 +5,8 @@ const WorkwearPhysics := preload("res://workwear_physics.gd")
 const Model := preload("res://assets/characters/workwear.glb")
 const CLIPS := [&"Idle", &"Walk", &"CarryIdle", &"Carry", &"Jump", &"Run", &"Crouch", &"CrouchWalk", &"Sidestep", &"SignalReady", &"SignalPulse", &"InductorReady", &"InductorWalk", &"InductorKick", &"RiseProne", &"RiseSupine"]
 
-var figure := Model.instantiate() as Node3D
+var presentation: PackedScene = Model
+var figure: Node3D
 var animator: AnimationPlayer
 var skeleton: Skeleton3D
 var motion: StringName = &""
@@ -28,6 +29,7 @@ var vest: MeshInstance3D
 var belt: MeshInstance3D
 
 func _ready() -> void:
+    figure = presentation.instantiate() as Node3D
     add_child(figure)
     animator = figure.find_child("AnimationPlayer", true, false) as AnimationPlayer
     skeleton = figure.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
@@ -38,6 +40,7 @@ func _ready() -> void:
     belt = figure.find_child("UtilityBelt", true, false) as MeshInstance3D
     set_appearance(0)
     for face: MeshInstance3D in [regular_head, service_head, spectacle_head]:
+        if face == null: continue
         face.set_layer_mask_value(1, false)
         face.set_layer_mask_value(2, true)
     set_workwear(false, false)
@@ -117,6 +120,7 @@ func animate_signal() -> void:
         animator.seek(0, true)
 
 func set_appearance(variant: int) -> void:
+    if service_head == null or spectacle_head == null: return
     regular_head.visible = variant % 3 == 0
     service_head.visible = variant % 3 == 1
     spectacle_head.visible = variant % 3 == 2

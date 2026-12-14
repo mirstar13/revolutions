@@ -202,6 +202,10 @@ def clips(rig):
             for sign, side in [(-1, "L"), (1, "R")]:
                 stride = sign * sin(phase)
                 joints = rig.pose.bones
+                if name in {"Idle", "CarryIdle"}:
+                    joints["Chest"].rotation_euler.x = 0.018 + 0.011*cos(phase)
+                    joints["Head"].rotation_euler.z = -0.014*sin(phase)
+                    joints["Forearm." + side].rotation_euler.x = 0.13 + sign*0.04
                 if name in {"Walk", "Carry", "InductorWalk"}:
                     joints["Thigh." + side].rotation_euler.x = stride * 0.40
                     joints["Shin." + side].rotation_euler.x = max(0, stride) * -0.55

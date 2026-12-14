@@ -2,7 +2,8 @@ extends Node3D
 
 const Pawn = preload("res://yard_pawn.gd")
 const Figure = preload("res://district_figure.gd")
-const Inductor = preload("inductor.gd")
+const SlipCarbine = preload("res://assets/characters/SlipCarbine.glb")
+const WatchCarbine = preload("res://assets/characters/WatchCarbine.glb")
 const Room = preload("pump_house.gd")
 const SAVE := "user://salt-house.sqlite"
 var bridge: Object
@@ -15,9 +16,9 @@ var audio := preload("res://foundry/contact_audio.gd").new()
 var burst := preload("res://foundry/resonance_burst.gd").new()
 var guard: CharacterBody3D
 var worker: CharacterBody3D
-var held := Inductor.new()
-var marshal_fork := Inductor.new()
-var view_model := Inductor.new()
+var held := SlipCarbine.instantiate() as Node3D
+var marshal_fork := WatchCarbine.instantiate() as Node3D
+var view_model := SlipCarbine.instantiate() as Node3D
 var dot := Label.new()
 var caption := Label.new()
 var menu := VBoxContainer.new()
@@ -57,21 +58,20 @@ func _ready() -> void:
     pawn.foot_contacts_enabled = true
     pawn.collision_layer = 2
     pawn.collision_mask = 5
+    pawn.body_mesh.presentation = preload("res://assets/characters/Ren.glb")
     add_child(pawn)
+    pawn.chase_arm.position = Vector3(0.35,0.12,0)
+    pawn.chase_arm.rotation.x = -0.10
+    pawn.chase_arm.spring_length = 2.85
     pawn.reset_at(Vector3(0,0.02,7.5))
     pawn.foot_contact.connect(func(surface:StringName, strength:float): audio.play_contact(pawn.position,surface,strength))
-    pawn.body_mesh.set_coat(Color("#6d7160"))
-    pawn.body_mesh.set_workwear(false,true)
     mount(pawn.body_mesh,held)
     pawn.eyes.add_child(view_model)
-    view_model.position = Vector3(0.20,-0.18,-0.42)
-    view_model.rotation.y = 0.065
-    view_model.part(Vector3(0.082,0.068,0.12),Vector3(0,-0.09,0.09),Color("#67533f"))
-    view_model.part(Vector3(0.09,0.08,0.24),Vector3(0.01,-0.11,0.22),Color("#535e50"))
-    view_model.scale = Vector3.ONE*0.78
+    view_model.position = Vector3(0.16,-0.175,-0.24)
+    view_model.rotation.y = 0.045
     camera_mode(false)
-    guard = character(1,Color("#4f5c64"),Vector3(0.8,0,-2.5))
-    worker = character(2,Color("#aca276"),Vector3(-0.74,0,-7.2))
+    guard = character(preload("res://assets/characters/Orra.glb"),Vector3(0.8,0,-2.5))
+    worker = character(preload("res://assets/characters/Mara.glb"),Vector3(-0.74,0,-7.2))
     guard.set_meta("person_id",state.encounters[0].definition.helper)
     worker.set_meta("person_id",state.encounters[0].definition.witness)
     mount(guard.get_child(0),marshal_fork)
@@ -93,11 +93,12 @@ func _ready() -> void:
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     say("Mara   /   They sealed us in. I'm behind the intake rail.",7)
 
-func character(variant:int,coat:Color,at:Vector3) -> CharacterBody3D:
+func character(model:PackedScene,at:Vector3) -> CharacterBody3D:
     var npc := CharacterBody3D.new()
     npc.collision_layer = 4
     npc.collision_mask = 1
     var figure := Figure.new()
+    figure.presentation = model
     npc.add_child(figure)
     var c := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
@@ -109,11 +110,7 @@ func character(variant:int,coat:Color,at:Vector3) -> CharacterBody3D:
     add_child(npc)
     npc.position = at
     npc.rotation.y = PI
-    figure.set_appearance(variant)
-    figure.set_coat(coat)
-    figure.set_workwear(variant==2,variant==1)
-    for face in [figure.regular_head,figure.service_head,figure.spectacle_head]:
-        face.set_layer_mask_value(1,true)
+    figure.regular_head.set_layer_mask_value(1,true)
     return npc
 
 func mount(figure: Figure, gun: Node3D) -> void:
@@ -127,11 +124,13 @@ func mount(figure: Figure, gun: Node3D) -> void:
 
 func camera_mode(third: bool) -> void:
     pawn.set_third_person(third)
+    pawn.contacts.grip = null if third else view_model
+    pawn.contacts.asymmetric_grip = not third
     held.visible = third
     view_model.visible = not third
     # Hide the player's animated upper body from the near lens only.
     for mesh in pawn.body_mesh.figure.find_children("*","MeshInstance3D",true,false):
-        mesh.set_layer_mask_value(1,mesh.name == &"TrousersAndBoots")
+        mesh.set_layer_mask_value(1,mesh.name in [&"TrousersAndBoots",&"Footwear"] or mesh.name.begins_with("Hand") or mesh.name.begins_with("Sleeve"))
         mesh.set_layer_mask_value(2,true)
 
 func _interface() -> void:
@@ -155,7 +154,7 @@ func _interface() -> void:
         b.pressed.connect(spec[1])
         menu.add_child(b)
     var guide := Label.new()
-    guide.text = "Kestrel fork inductor\nClick  Fire     V  View     E  Call through\nWASD  Move     Shift  Run     Ctrl  Crouch"
+    guide.text = "Slip carbine\nClick  Fire     V  View     E  Call through\nWASD  Move     Shift  Run     Ctrl  Crouch"
     guide.add_theme_constant_override("outline_size",5)
     menu.add_child(guide)
     menu.hide()
@@ -347,7 +346,7 @@ func _physics_process(dt:float) -> void:
         elif phase == "Overrun": caption.text = "The intake is under curfew.   Esc   •   Shift menu"
     recovery = maxf(0,recovery-dt)
     heat = maxf(0,heat-dt)
-    view_model.position.z = -0.42 + 0.09*pow(recovery/0.33,2)
+    view_model.position.z = -0.24 + 0.045*pow(recovery/0.33,2)
     var figure:Figure = guard.get_child(0)
     if phase == "Begin":
         patrol_clock += dt
