@@ -60,14 +60,15 @@ func _ready() -> void:
     pawn.contacts.plant_feet = true
     pawn.collision_layer = 2
     pawn.collision_mask = 5
-    pawn.body_mesh.presentation = preload("res://assets/characters/Ren.glb")
+    pawn.body_mesh.presentation = preload("res://assets/characters/RenV2.glb")
     add_child(pawn)
-    pawn.chase_arm.position = Vector3(0.35,0.12,0)
-    pawn.chase_arm.rotation.x = -0.10
-    pawn.chase_arm.spring_length = 2.85
+    pawn.chase_arm.position = Vector3(0.43,0.035,0)
+    pawn.chase_arm.rotation.x = -0.074
+    pawn.chase_arm.spring_length = 2.45
     pawn.reset_at(Vector3(0,0.02,7.5))
     pawn.foot_contact.connect(func(surface:StringName, strength:float): audio.play_contact(pawn.position,surface,strength))
     pawn.head.position.z = -0.07
+    pawn.eyes.position.z = -0.022
     pawn.head.add_child(held)
     held.position = Vector3(0.09,-0.15,-0.29)
     held.rotation.y = 0.045
@@ -156,7 +157,8 @@ func handle_case() -> void:
     else:
         var target := handling.target()
         if target in debris_cases:
-            handling.grab(target)
+            if handling.grab(target):
+                handling.hold_distance = 0.56
     update_grip()
 
 func _interface() -> void:
@@ -271,6 +273,14 @@ func _unhandled_input(e:InputEvent) -> void:
     if not is_instance_valid(guard): return
     if e is InputEventKey and e.pressed and not e.echo:
         match e.keycode:
+            KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_PAGEUP, KEY_PAGEDOWN:
+                if not pause_open and pawn.third_person:
+                    var arm := pawn.chase_arm
+                    match e.keycode:
+                        KEY_BRACKETLEFT: arm.spring_length = maxf(1.3,arm.spring_length-0.25)
+                        KEY_BRACKETRIGHT: arm.spring_length = minf(4.0,arm.spring_length+0.25)
+                        KEY_PAGEUP: arm.position.y = minf(0.45,arm.position.y+0.075)
+                        KEY_PAGEDOWN: arm.position.y = maxf(-0.25,arm.position.y-0.075)
             KEY_ESCAPE: toggle_menu()
             KEY_F1:
                 diagnostics.visible = not diagnostics.visible

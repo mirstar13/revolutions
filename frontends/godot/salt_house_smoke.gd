@@ -59,12 +59,22 @@ func click() -> void:
     e.pressed = false
     root.push_input(e,true)
 
+# Review-only orbit on the actual collision-tested chase arm.
+func review_angle(angle:float) -> void:
+    var arm:SpringArm3D = scene.pawn.chase_arm
+    var start := arm.rotation.y
+    for i in 32:
+        arm.rotation.y = lerpf(start,angle,smoothstep(0,31,i))
+        await frames(1)
+
 func run() -> void:
     scene = load("res://salt_house/last_shift.tscn").instantiate()
     root.add_child(scene)
     await frames(16)
     scene.pawn.contacts.modification_processed.connect(check_grip,CONNECT_ONE_SHOT)
     check(scene.phase=="Begin","shift did not begin")
+    check(scene.pawn.body_mesh.skeleton.find_bone("Wrist.L") >= 0,"Ren uses the extended rig")
+    check(scene.pawn.body_mesh.animator.has_animation("SitDown"),"seated transition imported")
     check(not scene.menu.visible and not scene.diagnostics.visible,"visible developer overlay")
     await shot("01-loading-slip")
     if not capture.is_empty():
@@ -79,6 +89,10 @@ func run() -> void:
         await shot("00-tidal-works")
         scene.pawn.reset_at(previous_pos)
     if OS.get_environment("SALT_BENCH") == "1":
+        var face: MeshInstance3D = scene.pawn.body_mesh.regular_head
+        var paint := face.mesh.surface_get_material(0) as StandardMaterial3D
+        var atlas := paint.albedo_texture.get_image()
+        print("Ren atlas bytes ",atlas.get_data_size()," mipmaps ",atlas.has_mipmaps())
         for i in 30: await RenderingServer.frame_post_draw
         var previous := Time.get_ticks_usec()
         for i in 90:
@@ -92,6 +106,15 @@ func run() -> void:
         quit(0)
         return
     if fixed_view != "first": press_key(KEY_V)
+    if scene.pawn.third_person:
+        var arm: SpringArm3D = scene.pawn.chase_arm
+        var distance := arm.spring_length
+        var height := arm.position.y
+        press_key(KEY_BRACKETRIGHT)
+        press_key(KEY_PAGEUP)
+        check(arm.spring_length > distance and arm.position.y > height,"shoulder framing controls")
+        press_key(KEY_BRACKETLEFT)
+        press_key(KEY_PAGEDOWN)
     Input.action_press("yard_forward")
     await frames(82)
     Input.action_release("yard_forward")
@@ -134,6 +157,16 @@ func run() -> void:
         await frames(1)
     await aim(scene.worker.position+Vector3.UP)
     await shot("06-aftermath")
+    if not capture.is_empty():
+        await review_angle(1.15)
+        Input.action_press("yard_crouch")
+        await frames(30)
+        await shot("07-crouch")
+        Input.action_press("yard_back")
+        await frames(24)
+        Input.action_release("yard_back")
+        Input.action_release("yard_crouch")
+        await review_angle(0.0)
     check(not scene.walking_out and scene.worker.position.z > 3.8,"worker did not reach the slip")
     # Stage a repeatable camera at the surviving tool case after the rescue.
     var case_body: RigidBody3D = scene.debris_cases[0]
@@ -144,15 +177,25 @@ func run() -> void:
     await aim(case_body.global_position)
     press_key(KEY_F)
     check(scene.handling.held == case_body,"Ren can lift the tool case")
-    scene.pawn.head.rotation.x = -0.15
+    scene.pawn.head.rotation.x = -0.32
     await frames(24)
+    if not capture.is_empty():
+        await frames(28)
+        await shot("08-pickup")
     scene.camera_mode(true)
     check(scene.handling.held == case_body and not scene.held.visible,"view switch preserves the carried case")
+    if not capture.is_empty():
+        await review_angle(1.43)
+        check(case_body.global_position.distance_to(scene.pawn.global_position+Vector3.UP*1.16)<0.85,"case rests within reach")
+    await shot("08-carry")
     Input.action_press("yard_back")
     await frames(22)
     Input.action_release("yard_back")
     press_key(KEY_F)
     check(scene.handling.held == null and scene.held.visible,"setting down restores issued equipment")
+    if not capture.is_empty():
+        await review_angle(0.0)
+        scene.pawn.head.rotation.x = -0.1
     scene.pawn.begin_fall(Vector3.LEFT)
     var saw_recovery := false
     for i in 200:
@@ -187,5 +230,11 @@ func run() -> void:
         scene.project_state()
         check(scene.phase=="Escaped" and scene.rail.broken and scene.pawn.movement_enabled,"restored visual aftermath")
     if temporary: DirAccess.remove_absolute(save_path)
+    if not Engine.get_write_movie_path().is_empty():
+        # Let the movie audio mixer retire playback references before shutdown.
+        for voice in scene.find_children("*","AudioStreamPlayer3D",true,false):
+            voice.stop()
+            voice.stream = null
+        await frames(8)
     print("Salt House finished; phase ",scene.phase," digest ",scene.state.digest)
     quit(1 if failed else 0)

@@ -214,4 +214,6 @@ func _update_stance(delta: float) -> void:
     if fall_time > 0.0:
         var physical_head := body_mesh.simulator.get_node("Physical_Head") as PhysicalBone3D
         target_height = clampf(to_local(physical_head.global_position).y + 0.10, 0.35, 1.58)
-    head.position.y = move_toward(head.position.y, target_height, delta * 3.8)
+        if third_person:
+            target_height = maxf(target_height, 1.05)
+    head.position.y = lerpf(head.position.y, target_height, 1.0 - exp(-14.0 * delta))

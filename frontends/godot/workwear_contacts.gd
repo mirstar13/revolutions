@@ -70,6 +70,10 @@ func _process_modification_with_delta(_delta: float) -> void:
         var target := skeleton.to_local(grip.to_global(Vector3(side_sign * minf(grip_size.x * 0.45, 0.25), 0.0, grip_size.z * 0.42)))
         var lower_length := 0.21
         var local_reach := Vector3.UP*lower_length
+        if not asymmetric_grip and skeleton.find_bone("Wrist"+side) >= 0:
+            # Measure reach to the palm for two-handed cases.
+            local_reach = skeleton.get_bone_global_rest(elbow).affine_inverse() * Vector3(side_sign*0.269,0.89,-0.009)
+            lower_length = local_reach.length()
         if asymmetric_grip:
             var socket := Vector3(0.029,-0.021,0.052) if i == 1 else Vector3(-0.027,0.005,-0.074)
             target = skeleton.to_local(grip.to_global(socket))

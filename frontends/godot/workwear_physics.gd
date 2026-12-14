@@ -22,6 +22,8 @@ func configure(rig: Skeleton3D, actor: CharacterBody3D) -> void:
     for index in rig.get_bone_count():
         var joint := rig.get_bone_name(index)
         var segment := joint.get_slice(".", 0)
+        # Intermediate deform joints inherit their nearest simulated ancestor.
+        if not BOXES.has(segment) and not LIMBS.has(segment): continue
         var bone := PhysicalBone3D.new()
         bone.name = "Physical_" + joint.replace(".", "_")
         bone.bone_name = joint
