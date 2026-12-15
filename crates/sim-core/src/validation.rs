@@ -391,6 +391,69 @@ impl World {
         {
             return Err("allocator watermark mismatch".into());
         }
+        self.validate_journal(cooperative_id)?;
+        for s in &self.shipments {
+            if !self.institutions.contains_key(&s.source)
+                || !self.institutions.contains_key(&s.destination)
+                || !self.people.contains_key(&s.courier)
+                || s.amount == 0
+                || s.arrival <= self.tick
+                || !self.events.iter().any(|e| {
+                    e.id == s.dispatch && matches!(e.kind, EventKind::ShipmentDispatched { .. })
+                })
+            {
+                return Err("invalid shipment schedule or reference".into());
+            }
+        }
+        match &self.opportunity {
+            Some(Opportunity::Open { cause }) | Some(Opportunity::Resolved { cause, .. })
+                if !self
+                    .events
+                    .iter()
+                    .any(|e| e.id == *cause && e.kind == EventKind::OpportunityOpened) =>
+            {
+                return Err("invalid opportunity cause".into());
+            }
+            Some(Opportunity::Resolved { resolution, .. })
+                if !self
+                    .events
+                    .iter()
+                    .any(|e| e.id == *resolution && e.kind == EventKind::OpportunityResolved) =>
+            {
+                return Err("invalid opportunity resolution".into());
+            }
+            _ => {}
+        }
+        match (&self.scenario.waterfront, &self.waterfront) {
+            (Some(layout), Some(waterfront)) => waterfront.validate(self, layout)?,
+            (None, None) => {}
+            _ => return Err("waterfront snapshot does not match scenario".into()),
+        }
+        if let Some(civic) = &self.scenario.civic {
+            civic.validate_office(self)?;
+        }
+        if let Some(quarter) = &self.scenario.quarter {
+            quarter.validate_history(self)?;
+        }
+        match (&self.scenario.companion, &self.companion) {
+            (Some(layout), Some(companion)) => companion.validate(self, layout)?,
+            (None, None) => {}
+            _ => return Err("companion snapshot does not match scenario".into()),
+        }
+        match (&self.scenario.workshop, &self.workshop) {
+            (Some(layout), Some(workshop)) => workshop.validate(self, layout)?,
+            (None, None) => {}
+            _ => return Err("workshop snapshot does not match scenario".into()),
+        }
+        match (&self.scenario.district, &self.district) {
+            (Some(layout), Some(district)) => district.validate(self, layout)?,
+            (None, None) => {}
+            _ => return Err("district snapshot does not match scenario".into()),
+        }
+        Ok(())
+    }
+
+    pub(crate) fn validate_journal(&self, cooperative_id: Option<OrgId>) -> Result<()> {
         let mut history = HistoryIndex::default();
         let mut inventory_history = self.scenario.inventory.as_ref().map(InventoryState::new);
         let mut inventory_commands = self.scenario.inventory.as_ref().map(|_| {
@@ -657,64 +720,6 @@ impl World {
             {
                 return Err("invalid claim audience".into());
             }
-        }
-        for s in &self.shipments {
-            if !self.institutions.contains_key(&s.source)
-                || !self.institutions.contains_key(&s.destination)
-                || !self.people.contains_key(&s.courier)
-                || s.amount == 0
-                || s.arrival <= self.tick
-                || !self.events.iter().any(|e| {
-                    e.id == s.dispatch && matches!(e.kind, EventKind::ShipmentDispatched { .. })
-                })
-            {
-                return Err("invalid shipment schedule or reference".into());
-            }
-        }
-        match &self.opportunity {
-            Some(Opportunity::Open { cause }) | Some(Opportunity::Resolved { cause, .. })
-                if !self
-                    .events
-                    .iter()
-                    .any(|e| e.id == *cause && e.kind == EventKind::OpportunityOpened) =>
-            {
-                return Err("invalid opportunity cause".into());
-            }
-            Some(Opportunity::Resolved { resolution, .. })
-                if !self
-                    .events
-                    .iter()
-                    .any(|e| e.id == *resolution && e.kind == EventKind::OpportunityResolved) =>
-            {
-                return Err("invalid opportunity resolution".into());
-            }
-            _ => {}
-        }
-        match (&self.scenario.waterfront, &self.waterfront) {
-            (Some(layout), Some(waterfront)) => waterfront.validate(self, layout)?,
-            (None, None) => {}
-            _ => return Err("waterfront snapshot does not match scenario".into()),
-        }
-        if let Some(civic) = &self.scenario.civic {
-            civic.validate_office(self)?;
-        }
-        if let Some(quarter) = &self.scenario.quarter {
-            quarter.validate_history(self)?;
-        }
-        match (&self.scenario.companion, &self.companion) {
-            (Some(layout), Some(companion)) => companion.validate(self, layout)?,
-            (None, None) => {}
-            _ => return Err("companion snapshot does not match scenario".into()),
-        }
-        match (&self.scenario.workshop, &self.workshop) {
-            (Some(layout), Some(workshop)) => workshop.validate(self, layout)?,
-            (None, None) => {}
-            _ => return Err("workshop snapshot does not match scenario".into()),
-        }
-        match (&self.scenario.district, &self.district) {
-            (Some(layout), Some(district)) => district.validate(self, layout)?,
-            (None, None) => {}
-            _ => return Err("district snapshot does not match scenario".into()),
         }
         Ok(())
     }

@@ -73,3 +73,7 @@ impl World {
         Ok(result)
     }
 }
+
+#[cfg(test)]
+#[path = "transaction_profile.rs"]
+mod profile;
