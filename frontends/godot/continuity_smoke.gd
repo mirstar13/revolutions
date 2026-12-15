@@ -133,6 +133,9 @@ func _run() -> void:
     check(game._receive(bridge.initialize_district(42),false,true),"Restart at clinic")
     game.yard.pawn.reset_at(Vector3(-2.75,0,24.9))
     await key(KEY_X)
+    # Mira remains at the threshold. Arrivals must be able to pass on either side.
+    await step_to(11)
+    check(row(3).activity.performing and row(5).activity.performing and row(5).activity.failures==0,"Pass an occupied entrance")
     game.yard.pawn.reset_at(Vector3(-2,40,28))
     for day in 7:
         if row(5).activity.task.place=="Treatment": break

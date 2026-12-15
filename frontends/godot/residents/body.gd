@@ -23,19 +23,12 @@ var error := ""
 var lod_time := 0.0
 var advance_on_mount := 0.0
 
-func mount(data: Dictionary, nav: Navigation, pawn: CharacterBody3D) -> void:
+func mount(data: Dictionary, nav: Navigation, neighbours: PackedVector3Array) -> void:
     id = int(data.id)
     name = "Resident%d" % id
     position = nav.point(data.position.at) + Vector3.UP * .03
-    # Occupied thresholds have a second landing spot. Resolve it only on
-    # materialisation, before the first physics step or visible pose.
-    if flat(position - pawn.position).length() < .64:
-        for side in [Vector3.LEFT, Vector3.RIGHT, Vector3.BACK, Vector3.FORWARD]:
-            var alternate: Vector3 = position + side * .67
-            var point := nav.cell(alternate)
-            if nav.grid.is_in_boundsv(point) and not nav.grid.is_point_solid(point) and flat(alternate-pawn.position).length() >= .64:
-                position = alternate
-                break
+    if data.target and not data.performing:
+        position = nav.landing(position,nav.point(data.target.at),neighbours)
     previous = position
     collision_layer = 8
     collision_mask = 1 | 8
@@ -77,8 +70,9 @@ func sync(data: Dictionary, nav: Navigation) -> void:
 func flat(v: Vector3) -> Vector3:
     return Vector3(v.x, 0, v.z)
 
-func plan(nav: Navigation) -> void:
-    path = nav.route(position, target, obstruction)
+func plan(nav: Navigation, neighbours: PackedVector3Array) -> void:
+    if obstruction.is_finite(): neighbours.append(obstruction)
+    path = nav.route(position, target, neighbours)
     cursor = 0
     if advance_on_mount > 0:
         # Consume off-screen distance once, before the rig is visible. Never
@@ -127,10 +121,13 @@ func walk(room: Node3D, delta: float) -> Vector3:
     if status == "Retry":
         wait -= delta
         if wait <= 0: status = "Planning"
-    if status == "Arrived" and position.distance_to(target) > .36:
+    var threshold := .68 if row.connection else .14
+    if status == "Arrived" and position.distance_to(target) > maxf(.36,threshold):
         status = "Planning"
     if status != "Walking": return Vector3.ZERO
-    if position.distance_to(target) < .14:
+    # Aim for the portal itself. At an occupied threshold the second
+    # person can use the same validated crossing from just alongside.
+    if position.distance_to(target) < .14 or (stalled>.22 and position.distance_to(target)<threshold):
         status = "Arrived"
         error = ""
         return Vector3.ZERO
@@ -173,6 +170,6 @@ func execute(room: Node3D, delta: float) -> void:
 func sample() -> Dictionary:
     var contact: Variant = "Moving"
     if status == "Blocked": contact = "Blocked"
-    if status == "Arrived" and position.distance_to(target) < .4 and is_on_floor():
+    if status == "Arrived" and position.distance_to(target) < (.69 if row.connection else .4) and is_on_floor():
         contact = {"Cross":row.connection} if row.connection else "Arrived"
     return {"at":{"x":roundi(position.x * 100),"z":roundi(position.z * 100)}, "status":contact, "place":row.place}

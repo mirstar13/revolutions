@@ -89,7 +89,30 @@ func near_open(at: Vector3) -> Vector2i:
         if distance < INF: break
     return best
 
-func route(at: Vector3, target: Vector3, obstruction: Vector3) -> PackedVector3Array:
+func clear(at: Vector3, neighbours: PackedVector3Array) -> bool:
+    for other in neighbours:
+        if at.distance_squared_to(other) < .68*.68: return false
+    return true
+
+func landing(at: Vector3, goal: Vector3, neighbours: PackedVector3Array) -> Vector3:
+    # Resolve an occupied threshold before materialisation. Prefer the side
+    # facing the next destination, retaining the original point if it is free.
+    if clear(at,neighbours): return at
+    var best := at
+    var distance := INF
+    for side in [Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
+        var candidate: Vector3 = at + side * .74
+        candidate.y = height(candidate) + .03
+        var key := cell(candidate)
+        if not grid.is_in_boundsv(key) or grid.is_point_solid(key) or not clear(candidate,neighbours):
+            continue
+        var d := candidate.distance_squared_to(goal)
+        if d < distance:
+            best = candidate
+            distance = d
+    return best
+
+func route(at: Vector3, target: Vector3, neighbours: PackedVector3Array) -> PackedVector3Array:
     var start := Time.get_ticks_usec()
     requests += 1
     var from := near_open(at)
@@ -101,13 +124,19 @@ func route(at: Vector3, target: Vector3, obstruction: Vector3) -> PackedVector3A
     # A transient obstruction affects only this query. It never closes a
     # doorway for everyone else, nor clears permanent walls on restoration.
     var temporary: Array[Vector2i] = []
-    if obstruction.is_finite():
-        var center := cell(obstruction)
-        var range_cells := ceili(.61 / pitch)
+    for other in neighbours:
+        # Approach an occupied destination to contact distance. Normal
+        # collision and the bounded stall policy handle an unavailable site.
+        if other.distance_to(target) < .74: continue
+        var center := cell(other)
+        var range_cells := ceili(.68 / pitch)
+        var radius := minf(.68,Vector2(at.x-other.x,at.z-other.z).length())
         for x in range(-range_cells, range_cells+1):
             for z in range(-range_cells, range_cells+1):
                 var key := center + Vector2i(x, z)
                 if grid.is_in_boundsv(key) and key != from and key != to and not grid.is_point_solid(key):
+                    if grid.get_point_position(key).distance_to(Vector2(other.x,other.z)) >= radius:
+                        continue
                     grid.set_point_solid(key)
                     temporary.append(key)
     var path := grid.get_id_path(from, to)

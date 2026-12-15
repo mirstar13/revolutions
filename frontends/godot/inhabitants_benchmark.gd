@@ -1,5 +1,5 @@
 extends "res://inhabitants_smoke.gd"
-## Same journey as the movement regression, followed by ordinary street play
+## Same journey as the movement regression, followed by ordinary room play
 ## through settlement. Render times include doors, LOD switches and mounts.
 
 var last_time := 0
@@ -59,6 +59,11 @@ func distribution(values: Array) -> Dictionary:
 func finish_review() -> void:
     overlay.hide()
     actor.chase.make_current()
+    var before: Dictionary = JSON.parse_string(game.bridge.inspect_residents()).value
+    var bed: Dictionary = before.agents[0].activity
+    check(bed.performing and bed.task.place=="Bed", "Resting before settlement")
+    var expected: int = bed.task.progress + game.state.routines.intervals - before.interval
+    var duration: int = before.agents[0].goal.required
     for i in 7200:
         if game.state.tick >= 1 or game.population.halted: break
         await physics_frame
@@ -71,7 +76,10 @@ func finish_review() -> void:
     var report: Dictionary = JSON.parse_string(game.bridge.inspect_residents()).value
     check(report.day==1 and p.accepted==80 and not p.halted,"One complete district day")
     var home: Dictionary = report.agents[0].activity
-    check(home.performing and home.task.place=="Bed" and home.task.progress>0, "Rest continues through midnight")
+    if expected >= duration:
+        check(home.last==["Bed","Completed"] and home.completions==bed.completions+1, "Rest completed once by midnight")
+    else:
+        check(home.performing and home.task.place=="Bed" and home.task.progress==expected and home.completions==bed.completions, "Exact rest progress at midnight")
     var rejected := 0
     var player := 0
     for entry in JSON.parse_string(game.bridge.transaction_samples()).value:

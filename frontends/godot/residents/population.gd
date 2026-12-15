@@ -13,6 +13,14 @@ var execution_us := 0
 var halted := false
 var last_error := ""
 
+func neighbours(game: Node3D, actor: Body) -> PackedVector3Array:
+    var positions := PackedVector3Array([game.yard.pawn.position])
+    var follower = game.yard.companion
+    if follower and follower.mounted: positions.append(follower.position)
+    for other in bodies.values():
+        if other != actor and other.visible: positions.append(other.position)
+    return positions
+
 func project(game: Node3D, restored: bool) -> void:
     var current: String = game.state.get("space", "")
     if restored or current != space:
@@ -34,7 +42,7 @@ func project(game: Node3D, restored: bool) -> void:
         elif not pending:
             var body := Body.new()
             game.add_child(body)
-            body.mount(row, navigation, game.yard.pawn)
+            body.mount(row, navigation, neighbours(game,body))
             bodies[id] = body
     for id in bodies.keys():
         if not observed.has(id):
@@ -51,7 +59,7 @@ func execute(game: Node3D, delta: float) -> void:
     var planned := false
     for actor: Body in bodies.values():
         if not planned and actor.status == "Planning":
-            actor.plan(navigation)
+            actor.plan(navigation,neighbours(game,actor))
             planned = true
         actor.execute(game.spaces.room, delta)
     execution_us += Time.get_ticks_usec() - start
