@@ -564,3 +564,75 @@ fn loss_of_supplies_suspends_treatment_and_one_delivery_resumes_the_same_job() {
     );
     assert_eq!(w.replay().unwrap(), w);
 }
+
+#[test]
+fn routine_room_controls_transfer_and_an_explicit_controller_handoff() {
+    let mut w = campaign::velin(42).unwrap();
+    let mira = PersonId(1);
+    let transfer = Command::Transfer {
+        recipient: SELA,
+        amount: 1,
+    };
+    for _ in 0..10 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert_eq!(w.space(SELA), Some("clinic.intake"));
+    let before = w.clone();
+    assert!(input(&mut w, mira, transfer.clone()).is_err());
+    assert_eq!(before, w);
+    cross(&mut w, "clinic.entry");
+    input(&mut w, mira, transfer).unwrap();
+    assert_eq!(
+        w.people()[&SELA].balance,
+        before.people()[&SELA].balance + 1
+    );
+    w = restore(&w);
+    let mut forged = serde_json::to_value(&w).unwrap();
+    let last = forged["accepted"]
+        .as_array_mut()
+        .unwrap()
+        .last_mut()
+        .unwrap();
+    last["resident_spaces"][0][1] = "clinic.street".into();
+    assert!(World::from_snapshot(&serde_json::to_vec(&forged).unwrap()).is_err());
+    input(&mut w, mira, Command::BindPlayer { character: SELA }).unwrap();
+    assert_eq!(w.space(SELA), Some("clinic.intake"));
+    assert!(w.routine(SELA).unwrap().task.is_none());
+    let exit = Command::Cross {
+        connection: "clinic.entry".into(),
+        destination: "clinic.street".into(),
+        at: YardPoint { x: 0, z: 2780 },
+    };
+    input(&mut w, SELA, exit).unwrap();
+    assert_eq!(w.space(SELA), Some("clinic.street"));
+    w = restore(&w);
+    input(&mut w, SELA, Command::BindPlayer { character: mira }).unwrap();
+    assert_eq!(w.space(mira), Some("clinic.intake"));
+    assert_eq!(w.space(SELA), Some("clinic.street"));
+    assert_eq!(
+        w.goal(SELA).unwrap().unwrap().connection,
+        Some("clinic.entry")
+    );
+    w.advance(1).unwrap();
+    assert_eq!(w.replay().unwrap(), w);
+}
+
+#[test]
+fn an_upstairs_resident_cannot_use_an_exterior_cabinet_by_coordinate() {
+    let mut w = campaign::velin(42).unwrap();
+    let pickup = Command::Inventory {
+        transfer: InventoryTransfer {
+            action: InventoryAction::Take,
+            container: ContainerId(1),
+            item: ItemId(1),
+        },
+        at: YardPoint { x: -2680, z: 5100 },
+    };
+    let before = w.clone();
+    assert!(input(&mut w, OREN, pickup.clone()).is_err());
+    assert_eq!(w, before);
+    w.advance(1).unwrap();
+    assert_eq!(w.space(OREN), Some("clinic.street"));
+    input(&mut w, OREN, pickup).unwrap();
+    assert_eq!(w.replay().unwrap(), w);
+}

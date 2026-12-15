@@ -506,8 +506,9 @@ impl World {
         let mut location = actor.location;
         let mut audience = Audience::Public;
         let mut causes = vec![];
-        self.check_space(&self.interiors, &envelope)?;
-        if matches!(envelope.command,Command::Transfer{recipient,..} if (self.routine(recipient).is_some() || self.routine(actor.id).is_some()) && self.space(actor.id)!=self.space(recipient))
+        let resident_spaces = self.resident_spaces(&envelope);
+        self.check_space(&self.interiors, &envelope, &resident_spaces)?;
+        if matches!(envelope.command,Command::Transfer{recipient,..} if !resident_spaces.is_empty() && self.space(actor.id)!=self.space(recipient))
         {
             return Err("transfer requires actors in the same space".into());
         }
@@ -536,7 +537,7 @@ impl World {
                     .spatial
                     .as_ref()
                     .ok_or("no local connections")?;
-                layout.cross(
+                let landing = layout.cross(
                     &mut self.interiors,
                     &actor,
                     self.player_character,
@@ -546,6 +547,13 @@ impl World {
                     at,
                     follower,
                 )?;
+                if let Some(agent) = self
+                    .routines
+                    .as_mut()
+                    .and_then(|c| c.agents.get_mut(&actor.id))
+                {
+                    agent.position = landing.clone();
+                }
                 audience = Audience::Restricted(people.iter().copied().collect());
                 EventKind::SpaceEntered {
                     connection,
@@ -571,6 +579,9 @@ impl World {
                         .is_none_or(|person| !person.active)
                 {
                     return Err("local player assignment unavailable".into());
+                }
+                if let Some(layout) = &self.scenario.spatial {
+                    layout.handover(&mut self.interiors, character, &resident_spaces);
                 }
                 self.player_character = Some(character);
                 if character != actor.id {
@@ -836,6 +847,7 @@ impl World {
             tick: self.tick,
             origin,
             envelope,
+            resident_spaces,
         });
         Ok(Receipt { command: id, event })
     }

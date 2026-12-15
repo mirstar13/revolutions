@@ -141,14 +141,14 @@ impl SpatialLayout {
         destination: &str,
         at: YardPoint,
         follower: Option<(PersonId, YardPoint)>,
-    ) -> Result<()> {
+    ) -> Result<&Site> {
         let outside = self.exterior.as_deref().ok_or("no district exterior")?;
         let source = interiors.get(&actor.id).map_or(outside, String::as_str);
         if origin != Origin::External || bound != Some(actor.id) || actor.location != self.district
         {
             return Err("unavailable connection".into());
         }
-        self.traverse(source, connection, destination, at)?;
+        let landing = self.traverse(source, connection, destination, at)?;
         if let Some((id, peer)) = follower {
             if interiors.get(&id) != interiors.get(&actor.id) || !peer.near(at, 210) {
                 return Err("wait for your companion".into());
@@ -157,13 +157,33 @@ impl SpatialLayout {
                 .map_err(|_| "wait for your companion at the landing")?;
         }
         for id in std::iter::once(actor.id).chain(follower.map(|p| p.0)) {
-            if destination == outside {
-                interiors.remove(&id);
+            self.track(interiors, id, destination);
+        }
+        Ok(landing)
+    }
+
+    fn track(&self, interiors: &mut BTreeMap<PersonId, String>, id: PersonId, space: &str) {
+        if self.exterior.as_deref() == Some(space) {
+            interiors.remove(&id);
+        } else {
+            interiors.insert(id, space.into());
+        }
+    }
+
+    pub(crate) fn handover(
+        &self,
+        interiors: &mut BTreeMap<PersonId, String>,
+        controlled: PersonId,
+        residents: &[(PersonId, String)],
+    ) {
+        for (id, space) in residents {
+            if controlled == *id {
+                self.track(interiors, *id, space);
             } else {
-                interiors.insert(id, destination.into());
+                // The resident controller takes the position back from here.
+                interiors.remove(id);
             }
         }
-        Ok(())
     }
 
     pub(crate) fn traverse(
@@ -228,11 +248,45 @@ impl World {
             .or(layout.exterior.as_deref())
     }
 
+    /// Sample only the participants of a contact, never an entire district.
+    /// Strategic votes, affiliations and delegated logistics keep their own
+    /// charter rules. Recorded movement already has a separate contact log.
+    pub(crate) fn resident_spaces(&self, input: &Envelope) -> Vec<(PersonId, String)> {
+        let peer = match input.command {
+            Command::Transfer { recipient, .. } => Some(recipient),
+            Command::BindPlayer { character } => Some(character),
+            Command::Inventory { .. }
+            | Command::Furniture { .. }
+            | Command::Workshop { .. }
+            | Command::District { .. }
+            | Command::Yard { .. }
+            | Command::Quay { .. }
+            | Command::ActivityContact { .. }
+            | Command::Encounter { .. }
+            | Command::Companion { .. }
+            | Command::Civic { .. } => None,
+            _ => return vec![],
+        };
+        std::iter::once(input.actor)
+            .chain(peer.filter(|id| *id != input.actor))
+            .filter_map(|id| self.routine(id).map(|a| (id, a.position.space.clone())))
+            .collect()
+    }
+
     pub(crate) fn check_space(
         &self,
         interiors: &BTreeMap<PersonId, String>,
         input: &Envelope,
+        residents: &[(PersonId, String)],
     ) -> Result<()> {
+        let mut interiors = std::borrow::Cow::Borrowed(interiors);
+        for (id, space) in residents {
+            let layout = self.spatial_layout().ok_or("no local layout")?;
+            if self.routines.is_none() || !layout.rooms.iter().any(|room| room.id == *space) {
+                return Err("unavailable resident space".into());
+            }
+            layout.track(interiors.to_mut(), *id, space);
+        }
         if matches!(input.command, Command::RoutineStep(_)) {
             return Ok(());
         }

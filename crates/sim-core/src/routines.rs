@@ -752,6 +752,7 @@ impl World {
             w.accepted.push(Accepted {
                 tick: w.tick,
                 origin: Origin::External,
+                resident_spaces: Vec::new(),
                 envelope: Envelope {
                     id,
                     actor,

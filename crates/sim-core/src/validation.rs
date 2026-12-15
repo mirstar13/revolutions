@@ -617,7 +617,7 @@ impl World {
             {
                 return Err("invalid accepted input stream".into());
             }
-            self.check_space(&interiors, &a.envelope)?;
+            self.check_space(&interiors, &a.envelope, &a.resident_spaces)?;
             match a.envelope.command {
                 Command::Cross {
                     ref connection,
@@ -705,6 +705,9 @@ impl World {
                         })
                     {
                         return Err("invalid local player assignment history".into());
+                    }
+                    if let Some(layout) = self.spatial_layout() {
+                        layout.handover(&mut interiors, character, &a.resident_spaces);
                     }
                     bound_character = Some(character);
                 }
