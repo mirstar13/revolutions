@@ -99,17 +99,22 @@ func interact(game: Node3D, key := 0) -> String:
             if key==KEY_G: game._yard_action("CancelShift",at)
             if action=="": return "G   Cancel shift"
     if room.sites.has("intake") and yard._near(yard.block.intake, state.district.use_cm*.01):
-        if key==KEY_B: game._physical_sample("aid",0)
+        var aid: bool = yard._near(yard.block.intake,state.exertion_stations.contact.radius_cm*.01)
+        if key==KEY_B and aid:
+            game._physical_sample("aid",0)
+        var hint := ""
         if state.district.carrying>0:
             action="DeliverParcel"
+            hint="E   Deliver parcel"
         elif not state.district.briefed and state.district.relief==null:
             action="AskClinic"
-        else:
-            return "B   First aid"
+            hint="E   Talk to intake"
+        if key==KEY_E and action!="": game._yard_action(action,at)
+        return hint+("    B   First aid" if aid else "")
     if key==KEY_E and action!="": game._yard_action(action,at)
-    return {"AskClinic":"E   Talk to intake    B   First aid","DeliverParcel":"E   Deliver parcel    B   First aid","ClaimShift":"E   Take paid shift","PackBatch":"E   Pack supplies","CompleteShift":"E   Complete shift"}.get(action,"")
+    return {"ClaimShift":"E   Take paid shift","PackBatch":"E   Pack supplies","CompleteShift":"E   Complete shift"}.get(action,"")
 
-func update(game: Node3D) -> void:
+func update(game: Node3D, delta: float) -> void:
     var yard = game.yard
     var link := contact(yard.pawn)
     if room:
@@ -117,6 +122,7 @@ func update(game: Node3D) -> void:
         if room.sites.has("shift.desk"): detail=yard.block.workshop.desk_status.text
         if room.sites.has("intake"): detail=yard.block.status_sign.text
         yard.hud.text = "%s   /   Day %d\n%s" % [room.title,game.state.tick,detail]
-        yard.prompt.text = interact(game)
+        yard.notice_time=maxf(0,yard.notice_time-delta)
+        yard.prompt.text = yard.notice_text if yard.notice_time>0 else interact(game)
     if not link.is_empty():
         yard.prompt.text = (yard.prompt.text+"    " if not room and yard.prompt.text!="" else "")+"X   "+("Street" if link.to.space==game.state.spatial.exterior else Rooms.PLANS[link.to.space].title)

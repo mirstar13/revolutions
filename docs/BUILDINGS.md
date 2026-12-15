@@ -2,7 +2,7 @@
 
 [Play on Windows](../README.md#windows-launch) · [Walkthrough and controls](../README.md#living-velin) · [Continuous walk, 48.65 seconds](architecture/route.mp4) · [Verification](TESTING.md#connected-buildings)
 
-The movie records an automated walk in the ordinary campaign. Mira earns six credits, takes the Canal Clinic briefing, walks past Civic Hall into the court, visits the lower kitchen, climbs the stairs and opens the upstairs bedroom. Godot Movie Maker recorded 973 frames at a fixed 20 fps. Playback speed is independent of real-time performance. The route uses production movement and interaction input. The stills use a separate review camera except for Mira's own views.
+The movie was captured before the final first-aid hint and indoor notice adjustments. It records an automated walk in the ordinary campaign. Mira earns six credits, takes the Canal Clinic briefing, walks past Civic Hall into the court, visits the lower kitchen, climbs the stairs and opens the upstairs bedroom. Godot Movie Maker recorded 973 frames at a fixed 20 fps. Playback speed is independent of real-time performance. The route uses production movement and interaction input. The stills use a separate review camera except for Mira's own views.
 
 ## Street comparison
 

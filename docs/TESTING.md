@@ -344,7 +344,7 @@ The [review](POPULATION.md) lists the measurements, camera conditions and limita
 
 Use the full suite in Population review above. The ordered v4 fixture at seed 42 advances 1,000 days to 4,368 events and digest `e827d6588bdae16794fda3fc07f84c9e8a23b601cfe64e9819c062d69105bf96`. The current CLI test compares the native SQLite save when VELIN_MILLENNIUM_SAVE is set. Run `cargo test --locked -p sim-cli --test cli 1000_day_digest` to include v1, v2 and v3. Use a fresh export path.
 
-`architecture_smoke.gd` sends movement and interaction input through the ordinary campaign. Headless checks include reloads, clinic bench damage, borrowed case storage, both residences, door state changes and stair clearance. Movie mode omits save/load, damage and borrowing detours to record a continuous walk. `living_smoke.gd` separately replaces the whole main scene indoors. For rendered review on Linux with a display, run from the repository root after import
+`architecture_smoke.gd` sends movement and interaction input through the ordinary campaign. Headless checks include reloads, clinic bench damage, shortage and treatment after courier arrival, borrowed case storage, both residences, door state changes, ascent and third-person descent. Movie mode omits save/load, treatment, damage, borrowing and descent detours to record a continuous walk. `living_smoke.gd` separately replaces the whole main scene indoors. For rendered review on Linux with a display, run from the repository root after import
 
 ```sh
 mkdir -p /tmp/velin-review

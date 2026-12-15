@@ -1,5 +1,5 @@
 extends "res://workshop_smoke.gd"
-## Continuous physical route. No pose writes or injected campaign commands.
+## Continuous physical route. Headless checks also exercise load and medical contacts.
 var game
 var actor
 var path := ProjectSettings.globalize_path("user://court-%s.db"%OS.get_process_id())
@@ -75,6 +75,9 @@ func _run() -> void:
     await key(KEY_E)
     check(game.state.district.briefed,"Clinic briefing")
     await frames(30)
+    if Engine.get_write_movie_path().is_empty():
+        await medical_service()
+        await walk(0,25.9)
     await walk(0,27.75)
     await cross("clinic.street")
     await walk(-6.3,24.8)
@@ -125,9 +128,36 @@ func _run() -> void:
     await key(KEY_E)
     await frames(30)
     check(not game.spaces.room.doors[0].open,"Closed apartment")
+    if Engine.get_write_movie_path().is_empty():
+        await walk(-24.4,43.04)
+        await walk(-27.2,43.04)
+        await walk(-28.2,41.6)
+        await walk(-28.2,38)
+        await key(KEY_V)
+        await cross("court.1")
+        await walk(-28.2,45)
+        check(absf(actor.position.y-40)<.2,"Descended to ground level")
+        await cross("clinic.street")
+        check(actor.third_person and actor.position.y<.15,"Returned with chase camera")
     check(game.bridge==bridge,"One campaign session")
     if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
     if not failures: print("Connected Velin passed")
     game.queue_free()
     await frames(3)
     quit(1 if failures else 0)
+
+func medical_service() -> void:
+    # Temporarily advance a saved checkpoint past courier arrival.
+    check(JSON.parse_string(game.bridge.save_campaign(path)).ok,"Checkpoint before treatment")
+    check(game._receive(game.bridge.report_activity("landing",800,0,2590)),"Indoor strain")
+    var strain: int = game.local_condition.strain
+    await key(KEY_B)
+    check(game.local_condition.strain==strain and game.state.district.clinic_stock==0,"Shortage rejects aid")
+    check(game._receive(game.bridge.advance_days(4)),"Courier arrival")
+    check(game._receive(game.bridge.report_activity("landing",800,0,2590)),"Indoor contact after resupply")
+    strain=game.local_condition.strain
+    var stock: int = game.state.district.clinic_stock
+    await key(KEY_B)
+    check(game.local_condition.strain==strain/2 and game.state.district.clinic_stock==stock-1,"Aid treats strain and consumes stock")
+    check(game._receive(game.bridge.load_campaign(path),false,true),"Resume the original route")
+    await frames(6)

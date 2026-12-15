@@ -123,6 +123,7 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     if not response.get("ok", false):
         status.text = str(response.get("error", "Invalid native response"))
         yard.prompt.text = status.text
+        if spaces.room: yard.flash_notice(status.text)
         return false
     var previous: String = state.get("space", "")
     state = response.value
@@ -403,7 +404,7 @@ func _yard_action(action: String, at: Vector3) -> void:
 
 func _physics_process(delta: float) -> void:
     if yard and not yard.paused and not yard.console_focused:
-        spaces.update(self)
+        spaces.update(self,delta)
     if local_condition.is_empty() or yard == null or not yard.pawn.movement_enabled:
         activity_sampler.reset()
         return
