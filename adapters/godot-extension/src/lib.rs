@@ -63,28 +63,39 @@ fn physical_sample(kind: GString, amount: u16) -> sim_core::Result<sim_core::Act
     }
 }
 
+// Shared by Velin and the isolated reference adapters. No caller-supplied actor or privileges.
+fn submit_local(world: &mut World, command: Command) -> sim_core::Result<()> {
+    let controller = world.player_controller();
+    let character = controller.character;
+    world.submit(
+        controller,
+        Envelope {
+            id: world.next_command_id(),
+            actor: character,
+            command,
+        },
+    )?;
+    Ok(())
+}
+
 impl SimBridge {
     fn submit(&mut self, command: Command) -> sim_core::Result<serde_json::Value> {
         let world = self.world.as_mut().ok_or("simulation not initialized")?;
-        let controller = world.player_controller();
-        let character = controller.character;
-        world.submit(
-            controller,
-            Envelope {
-                id: world.next_command_id(),
-                actor: character,
-                command,
-            },
-        )?;
+        submit_local(world, command)?;
         self.view()
     }
 
     fn view(&self) -> sim_core::Result<serde_json::Value> {
         let world = self.world.as_ref().ok_or("simulation not initialized")?;
-        serde_json::to_value(
-            world.snapshot(ViewContext::Actor(world.player_controller().character))?,
-        )
-        .map_err(|e| e.to_string())
+        let actor = world.player_controller().character;
+        let mut view = serde_json::to_value(world.snapshot(ViewContext::Actor(actor))?)
+            .map_err(|e| e.to_string())?;
+        if let Some(campaign) = world.campaign() {
+            view["campaign"] = serde_json::json!(campaign);
+            view["space"] = serde_json::json!(world.space(actor));
+            view["spatial"] = serde_json::json!(world.spatial_layout());
+        }
+        Ok(view)
     }
 }
 #[godot_api]
@@ -110,6 +121,20 @@ impl SimBridge {
         response(self.view())
     }
     /// Explicit local observer stepping, not frame-delta driven mutation.
+    #[func]
+    fn cross_connection(
+        &mut self,
+        connection: GString,
+        destination: GString,
+        x: i32,
+        z: i32,
+    ) -> GString {
+        response(self.submit(Command::Cross {
+            connection: connection.to_string(),
+            destination: destination.to_string(),
+            at: YardPoint { x, z },
+        }))
+    }
     #[func]
     fn advance_days(&mut self, days: i64) -> GString {
         response((|| {
@@ -356,9 +381,9 @@ impl SimBridge {
                 return Err("save does not match the current district mode".into());
             }
             world.bind_local_player()?;
-            let value = serde_json::to_value(view).map_err(|error| error.to_string())?;
+
             self.world = Some(world);
-            Ok(value)
+            self.view()
         })())
     }
 

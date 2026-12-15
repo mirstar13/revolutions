@@ -238,6 +238,11 @@ pub struct Controller {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    Cross {
+        connection: String,
+        destination: String,
+        at: YardPoint,
+    },
     Furniture {
         id: String,
         action: crate::FurnitureAction,
@@ -368,6 +373,10 @@ pub enum EventKind {
         action: crate::ActivityContact,
     },
     PlayerControlBound,
+    SpaceEntered {
+        connection: String,
+        destination: String,
+    },
     InventoryMoved {
         transfer: crate::InventoryTransfer,
     },

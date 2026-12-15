@@ -422,6 +422,9 @@ fn current_v3_velin_1000_day_digest() {
     let mut expected = sim_core::campaign::velin(42).unwrap();
     expected.advance(1000).unwrap();
     assert_eq!(restored, expected);
+    if let Some(godot) = std::env::var_os("VELIN_MILLENNIUM_SAVE") {
+        assert_eq!(sim_store::load(godot).unwrap(), expected);
+    }
     assert_eq!(restored.replay().unwrap(), expected);
     std::fs::remove_file(save).unwrap();
     assert!(

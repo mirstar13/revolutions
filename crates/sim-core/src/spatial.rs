@@ -124,3 +124,89 @@ impl World {
         self.scenario.spatial.as_ref()
     }
 }
+
+impl SpatialLayout {
+    // Both live submission and journal validation use the same directed contact check.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn cross(
+        &self,
+        interiors: &mut BTreeMap<PersonId, String>,
+        actor: &Person,
+        bound: Option<PersonId>,
+        origin: Origin,
+        connection: &str,
+        destination: &str,
+        at: YardPoint,
+    ) -> Result<()> {
+        let outside = self.exterior.as_deref().ok_or("no district exterior")?;
+        let source = interiors.get(&actor.id).map_or(outside, String::as_str);
+        let ends = &self
+            .connections
+            .iter()
+            .find(|c| c.id == connection)
+            .ok_or("unknown connection")?
+            .ends;
+        let i = usize::from(ends[1].space == source);
+        if origin != Origin::External
+            || bound != Some(actor.id)
+            || actor.location != self.district
+            || ends[i].space != source
+            || ends[1 - i].space != destination
+            || !self.contains(source, at)
+        {
+            return Err("unavailable connection".into());
+        }
+        at.require_contact(ends[i].at, 145)?;
+        if destination == outside {
+            interiors.remove(&actor.id);
+        } else {
+            interiors.insert(actor.id, destination.into());
+        }
+        Ok(())
+    }
+}
+
+impl World {
+    pub fn space(&self, actor: PersonId) -> Option<&str> {
+        let layout = self.spatial_layout()?;
+        if self.people.get(&actor)?.location != layout.district {
+            return None;
+        }
+        self.interiors
+            .get(&actor)
+            .map(String::as_str)
+            .or(layout.exterior.as_deref())
+    }
+
+    pub(crate) fn check_space(
+        &self,
+        interiors: &BTreeMap<PersonId, String>,
+        input: &Envelope,
+    ) -> Result<()> {
+        let Some(space) = interiors.get(&input.actor) else {
+            return Ok(());
+        };
+        match &input.command {
+            Command::Cross { .. }
+            | Command::BindPlayer { .. }
+            | Command::Join { .. }
+            | Command::Leave { .. }
+            | Command::Transfer { .. }
+            | Command::Dispatch { .. }
+            | Command::Appoint { .. } => Ok(()),
+            Command::Workshop { action, at }
+                if *action != WorkshopAction::PackBatch
+                    && self.spatial_layout().is_some_and(|layout| {
+                        layout.contains(space, *at)
+                            && layout
+                                .workshop_desk
+                                .as_ref()
+                                .is_some_and(|desk| &desk.space == space)
+                    }) =>
+            {
+                Ok(())
+            }
+            _ => Err("interaction unavailable in this space".into()),
+        }
+    }
+}

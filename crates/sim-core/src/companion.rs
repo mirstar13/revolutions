@@ -258,6 +258,9 @@ impl World {
         at: YardPoint,
         peer: YardPoint,
     ) -> Result<DialogueLine> {
+        if self.interiors.contains_key(&listener) {
+            return Err("companion outside".into());
+        }
         let actor = self.people.get(&listener).ok_or("listener unavailable")?;
         let (layout, state) = self.companion_contact(actor, at, peer, REACH)?;
         if state.leader.is_some_and(|leader| leader != listener) {

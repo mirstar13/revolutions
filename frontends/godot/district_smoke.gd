@@ -104,6 +104,7 @@ func _run() -> void:
             var save: Dictionary = JSON.parse_string(scene.bridge.save_campaign(path))
             check(save.ok, "Godot saves the delivered district to SQLite")
         scene.queue_free()
+        root.get_node("CampaignSession").end_campaign()
         await process_frame
     var scene = fixture.instantiate()
     root.add_child(scene)

@@ -513,6 +513,11 @@ impl World {
         }
         let mut previous_tick = 0;
         let mut bound_character = None;
+        let mut interiors = BTreeMap::new();
+        let mut crossings = self
+            .events
+            .iter()
+            .filter(|e| matches!(e.kind, EventKind::SpaceEntered { .. }));
         let mut bindings = self
             .events
             .iter()
@@ -525,7 +530,42 @@ impl World {
             {
                 return Err("invalid accepted input stream".into());
             }
+            self.check_space(&interiors, &a.envelope)?;
             match a.envelope.command {
+                Command::Cross {
+                    ref connection,
+                    ref destination,
+                    at,
+                } => {
+                    let actor = &self.people[&a.envelope.actor];
+                    let layout = self
+                        .scenario
+                        .spatial
+                        .as_ref()
+                        .ok_or("missing spatial layout")?;
+                    layout.cross(
+                        &mut interiors,
+                        actor,
+                        bound_character,
+                        a.origin,
+                        connection,
+                        destination,
+                        at,
+                    )?;
+                    let event = crossings.next().ok_or("missing crossing event")?;
+                    if event.tick != a.tick
+                        || event.location != layout.district
+                        || event.participants != [actor.id]
+                        || event.audience != Audience::Restricted([actor.id].into())
+                        || event.kind
+                            != (EventKind::SpaceEntered {
+                                connection: connection.clone(),
+                                destination: destination.clone(),
+                            })
+                    {
+                        return Err("invalid crossing history".into());
+                    }
+                }
                 Command::Association { .. } if self.scenario.charters.is_empty() => {
                     return Err("association command without charters".into());
                 }
@@ -596,6 +636,9 @@ impl World {
                 _ => {}
             }
             previous_tick = a.tick;
+        }
+        if interiors != self.interiors || crossings.next().is_some() {
+            return Err("presence disagrees with crossing history".into());
         }
         if bound_character != self.player_character || bindings.next().is_some() {
             return Err("local player binding does not match history".into());

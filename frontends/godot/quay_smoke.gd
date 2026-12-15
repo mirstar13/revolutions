@@ -144,6 +144,7 @@ func _run() -> void:
     scene.queue_free()
     await process_frame
 
+    root.get_node("CampaignSession").end_campaign()
     scene = packed.instantiate()
     root.add_child(scene)
     await frames(8)
@@ -188,6 +189,7 @@ func _run() -> void:
     scene.queue_free()
     await process_frame
 
+    root.get_node("CampaignSession").end_campaign()
     scene = packed.instantiate()
     root.add_child(scene)
     await frames(8)

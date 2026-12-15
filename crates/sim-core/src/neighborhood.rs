@@ -218,7 +218,9 @@ impl World {
         at: YardPoint,
         peer: YardPoint,
     ) -> Result<DialogueLine> {
-        if listener == speaker
+        if self.interiors.contains_key(&listener)
+            || self.interiors.contains_key(&speaker)
+            || listener == speaker
             || !self
                 .people
                 .get(&listener)

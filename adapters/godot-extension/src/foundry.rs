@@ -3,8 +3,8 @@ use crate::response;
 use godot::prelude::*;
 use serde_json::{Value, json};
 use sim_core::{
-    ActivityContact, Command, ContainerId, Envelope, InventoryAction, InventoryLayout,
-    InventoryTransfer, ItemId, Result, Scenario, ViewContext, World, YardPoint,
+    ActivityContact, Command, ContainerId, InventoryAction, InventoryLayout, InventoryTransfer,
+    ItemId, Result, Scenario, ViewContext, World, YardPoint,
 };
 
 #[derive(GodotClass)]
@@ -141,22 +141,17 @@ impl FoundryBridge {
     ) -> GString {
         response((|| {
             let world = self.world.as_mut().ok_or("start a Foundry session")?;
-            let controller = world.player_controller();
-            world.submit(
-                controller,
-                Envelope {
-                    id: world.next_command_id(),
-                    actor: controller.character,
-                    command: Command::Encounter {
-                        encounter: sim_core::EncounterId(id),
-                        action: sim_core::EncounterAction::Tag {
-                            round,
-                            beat,
-                            recipient: sim_core::PersonId(receiver),
-                            emitter: ItemId(emitter),
-                        },
-                        at: YardPoint { x: at.x, z: at.y },
+            crate::submit_local(
+                world,
+                Command::Encounter {
+                    encounter: sim_core::EncounterId(id),
+                    action: sim_core::EncounterAction::Tag {
+                        round,
+                        beat,
+                        recipient: sim_core::PersonId(receiver),
+                        emitter: ItemId(emitter),
                     },
+                    at: YardPoint { x: at.x, z: at.y },
                 },
             )?;
             self.view()
@@ -181,17 +176,12 @@ impl FoundryBridge {
                 _ => return Err("unknown incident action".into()),
             };
             let world = self.world.as_mut().ok_or("start a Foundry session")?;
-            let controller = world.player_controller();
-            world.submit(
-                controller,
-                Envelope {
-                    id: world.next_command_id(),
-                    actor: controller.character,
-                    command: Command::Encounter {
-                        encounter: sim_core::EncounterId(id),
-                        action,
-                        at: YardPoint { x: x_cm, z: z_cm },
-                    },
+            crate::submit_local(
+                world,
+                Command::Encounter {
+                    encounter: sim_core::EncounterId(id),
+                    action,
+                    at: YardPoint { x: x_cm, z: z_cm },
                 },
             )?;
             self.view()
@@ -208,10 +198,9 @@ impl FoundryBridge {
     ) -> GString {
         response((|| {
             let world = self.world.as_mut().ok_or("start a Foundry session")?;
-            let controller = world.player_controller();
             let encounter = sim_core::EncounterId(id);
             if !world
-                .encounter_views(controller.character)?
+                .encounter_views(world.player_controller().character)?
                 .iter()
                 .any(|e| {
                     e.definition.id == encounter
@@ -228,16 +217,12 @@ impl FoundryBridge {
                     u8::try_from(waypoint).map_err(|_| "invalid waypoint")?,
                 )
             };
-            world.submit(
-                controller,
-                Envelope {
-                    id: world.next_command_id(),
-                    actor: controller.character,
-                    command: Command::Encounter {
-                        encounter,
-                        action,
-                        at: YardPoint { x: x_cm, z: z_cm },
-                    },
+            crate::submit_local(
+                world,
+                Command::Encounter {
+                    encounter,
+                    action,
+                    at: YardPoint { x: x_cm, z: z_cm },
                 },
             )?;
             self.view()
@@ -252,23 +237,18 @@ impl FoundryBridge {
     fn discharge_seal(&mut self, id: GString, item: u32, from: Vector2i, hit: Vector2i) -> GString {
         response((|| {
             let world = self.world.as_mut().ok_or("start a shift")?;
-            let controller = world.player_controller();
-            world.submit(
-                controller,
-                Envelope {
-                    id: world.next_command_id(),
-                    actor: controller.character,
-                    command: Command::Furniture {
-                        id: id.to_string(),
-                        action: sim_core::FurnitureAction::Induction {
-                            item: ItemId(item),
-                            from: YardPoint {
-                                x: from.x,
-                                z: from.y,
-                            },
+            crate::submit_local(
+                world,
+                Command::Furniture {
+                    id: id.to_string(),
+                    action: sim_core::FurnitureAction::Induction {
+                        item: ItemId(item),
+                        from: YardPoint {
+                            x: from.x,
+                            z: from.y,
                         },
-                        at: YardPoint { x: hit.x, z: hit.y },
                     },
+                    at: YardPoint { x: hit.x, z: hit.y },
                 },
             )?;
             self.view()
@@ -287,23 +267,18 @@ impl FoundryBridge {
         response((|| {
             use sim_core::FurnitureAction;
             let world = self.world.as_mut().ok_or("start a Foundry session")?;
-            let controller = world.player_controller();
             let action = match mode.to_string().as_str() {
                 "impact" => FurnitureAction::Impact { speed_cm_s },
                 "test" => FurnitureAction::LoadTest,
                 "rebuild" => FurnitureAction::Rebuild,
                 _ => return Err("unavailable fixture interaction".into()),
             };
-            world.submit(
-                controller,
-                Envelope {
-                    id: world.next_command_id(),
-                    actor: controller.character,
-                    command: Command::Furniture {
-                        id: id.to_string(),
-                        action,
-                        at: YardPoint { x: x_cm, z: z_cm },
-                    },
+            crate::submit_local(
+                world,
+                Command::Furniture {
+                    id: id.to_string(),
+                    action,
+                    at: YardPoint { x: x_cm, z: z_cm },
                 },
             )?;
             self.view()
@@ -321,7 +296,6 @@ impl FoundryBridge {
     ) -> GString {
         response((|| {
             let world = self.world.as_mut().ok_or("start a Foundry session")?;
-            let controller = world.player_controller();
             let command = Command::Inventory {
                 transfer: InventoryTransfer {
                     action: if store {
@@ -334,14 +308,7 @@ impl FoundryBridge {
                 },
                 at: YardPoint { x: x_cm, z: z_cm },
             };
-            world.submit(
-                controller,
-                Envelope {
-                    id: world.next_command_id(),
-                    actor: controller.character,
-                    command,
-                },
-            )?;
+            crate::submit_local(world, command)?;
             self.view()
         })())
     }
@@ -350,20 +317,15 @@ impl FoundryBridge {
     fn use_activity_station(&mut self, rest: bool, x_cm: i32, z_cm: i32) -> GString {
         response((|| {
             let world = self.world.as_mut().ok_or("start a Foundry session")?;
-            let controller = world.player_controller();
-            world.submit(
-                controller,
-                Envelope {
-                    id: world.next_command_id(),
-                    actor: controller.character,
-                    command: Command::ActivityContact {
-                        action: if rest {
-                            ActivityContact::Rest
-                        } else {
-                            ActivityContact::Work
-                        },
-                        at: YardPoint { x: x_cm, z: z_cm },
+            crate::submit_local(
+                world,
+                Command::ActivityContact {
+                    action: if rest {
+                        ActivityContact::Rest
+                    } else {
+                        ActivityContact::Work
                     },
+                    at: YardPoint { x: x_cm, z: z_cm },
                 },
             )?;
             self.view()
@@ -381,16 +343,11 @@ impl FoundryBridge {
         response((|| {
             let action = crate::physical_sample(kind, measurement)?;
             let world = self.world.as_mut().ok_or("start a Foundry session")?;
-            let controller = world.player_controller();
-            world.submit(
-                controller,
-                Envelope {
-                    id: world.next_command_id(),
-                    actor: controller.character,
-                    command: Command::ActivityContact {
-                        action,
-                        at: YardPoint { x: x_cm, z: z_cm },
-                    },
+            crate::submit_local(
+                world,
+                Command::ActivityContact {
+                    action,
+                    at: YardPoint { x: x_cm, z: z_cm },
                 },
             )?;
             self.view()

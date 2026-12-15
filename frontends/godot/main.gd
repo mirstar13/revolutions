@@ -1,6 +1,9 @@
 extends Node3D
 ## Presentation only. Every persistent transition goes through SimBridge.
 
+var office: Node3D
+var stair_sign: Label3D
+var stairs: Array
 var bridge
 var activity_sampler := preload("res://activity_sampler.gd").new()
 var local_condition: Dictionary
@@ -28,11 +31,14 @@ var observe_elapsed := 0.0
 func _ready() -> void:
     if OS.get_cmdline_user_args().has("--yard-only"):
         district_enabled = false
-    bridge = ClassDB.instantiate("SimBridge")
-    if bridge == null:
-        push_error("SimBridge unavailable. Build and register the native extension first.")
-        return
-    var response: Dictionary = JSON.parse_string(bridge.initialize_district(42) if district_enabled else bridge.initialize(42))
+    var response: Dictionary
+    if district_enabled:
+        var session = get_node("/root/CampaignSession")
+        response = session.resume()
+        bridge = session.bridge
+    else:
+        bridge = ClassDB.instantiate("SimBridge")
+        response = JSON.parse_string(bridge.initialize(42))
     if not response.ok:
         push_error(str(response.error))
         return
@@ -118,7 +124,10 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         status.text = str(response.get("error", "Invalid native response"))
         yard.prompt.text = status.text
         return false
+    var previous: String = state.get("space", "")
     state = response.value
+    if previous != state.get("space", "") or restored:
+        _show_location(restored)
     var actor: Dictionary = active_person()
     status.text = "Day %d · actor: %s · Observe: %s" % [state.tick, actor.name, observe]
     local_condition = actor.get("condition", {})
@@ -295,9 +304,8 @@ func _save() -> void:
 func _load() -> void:
     if _receive(bridge.load_campaign(_save_path()), false, true):
         activity_sampler.reset()
-        yard.reset_position()
         district_elapsed = 0.0
-        status.text = "Campaign loaded · entrance checkpoint"
+        status.text = "Campaign loaded · " + ("shift office" if office else "entrance checkpoint")
 
 func _show_dialogue(encoded: String) -> void:
     var answer: Dictionary = JSON.parse_string(encoded)
@@ -381,6 +389,15 @@ func _yard_action(action: String, at: Vector3) -> void:
             yard.reset_position()
 
 func _physics_process(delta: float) -> void:
+    if office:
+        activity_sampler.reset()
+        yard.hud.text = "WORKSHOP   /   FLOOR 1   ·   Day %d\n%s" % [state.tick, yard.block.workshop.desk_status.text]
+        yard.prompt.text = "Walk to the desk   ·   X at the stairs to return"
+        if _near_site(stairs[1], 1.44):
+            yard.prompt.text = "X   Return to street   ·   Walk forward to the desk"
+        elif _near_site(state.spatial.workshop_desk, state.workshop.use_cm * 0.01):
+            yard.prompt.text = {"Available":"E   Take paid shift", "PackBatch":"Shift reserved   ·   G Cancel   ·   Back up to stairs", "ReturnToDesk":"E   Complete shift"}.get(state.workshop.status, "Return to stairs")
+        return
     if local_condition.is_empty() or yard == null or not yard.pawn.movement_enabled:
         activity_sampler.reset()
         return
@@ -428,6 +445,14 @@ func _input(event: InputEvent) -> void:
                 terminal.add_theme_font_size_override("normal_font_size", mini(size + 1, 28))
             elif event.keycode == KEY_MINUS:
                 terminal.add_theme_font_size_override("normal_font_size", maxi(size - 1, 13))
+        elif event.physical_keycode == KEY_X and not stairs.is_empty():
+            _cross()
+        elif office and event.physical_keycode != KEY_V:
+            if _near_site(state.spatial.workshop_desk, state.workshop.use_cm * 0.01):
+                if event.physical_keycode == KEY_E and state.workshop.status in ["Available","ReturnToDesk"]:
+                    _yard_action("ClaimShift" if state.workshop.status == "Available" else "CompleteShift", yard.pawn.position)
+                elif event.physical_keycode == KEY_G:
+                    _yard_action("CancelShift", yard.pawn.position)
         elif event.physical_keycode == KEY_B and not local_condition.is_empty():
             _physical_sample("aid", 0)
         elif event.physical_keycode == KEY_V:
@@ -449,5 +474,60 @@ func _input(event: InputEvent) -> void:
     if not journal.visible:
         if event is InputEventMouseMotion:
             yard.pawn.look_motion(event.relative)
-        if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+        if not office and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
             yard.pending_action = "pulse"
+
+func _site(site: Dictionary) -> Vector3:
+    return Vector3(site.at.x * 0.01, 0, site.at.z * 0.01)
+
+func _near_site(site: Dictionary, radius: float) -> bool:
+    return yard._near(_site(site), radius)
+
+func _cross() -> void:
+    var index := 1 if office else 0
+    if not yard.pawn.movement_enabled or not _near_site(stairs[index], 1.44):
+        return
+    var at := yard.pawn.position * 100
+    _receive(bridge.cross_connection("workshop.stairs", stairs[1-index].space, roundi(at.x), roundi(at.z)))
+
+func _show_location(restored: bool) -> void:
+    var returning := office != null
+    if office:
+        office.queue_free()
+        office = null
+    if stair_sign:
+        stair_sign.queue_free()
+        stair_sign = null
+    stairs = []
+    yard.set_physics_process(true)
+    yard.pending_action = ""
+    if yard.companion:
+        yard.companion.paused = yard.paused
+    if restored:
+        yard.reset_position()
+    if not state.has("spatial"):
+        return
+    for connection in state.spatial.connections:
+        if connection.id == "workshop.stairs":
+            stairs = connection.ends
+    if stairs.is_empty():
+        return
+    if state.space == stairs[1].space:
+        office = preload("res://workshop_office.tscn").instantiate()
+        add_child(office)
+        office.furnish(yard, _site(state.spatial.workshop_desk))
+        yard.set_physics_process(false)
+        if yard.companion:
+            yard.companion.paused = true
+        yard.pawn.reset_at(_site(stairs[1]) + Vector3.UP * office.position.y)
+    else:
+        var door := _site(stairs[0]) + Vector3(0, 0, -1.58)
+        stair_sign = yard._sign("↑  SHIFT OFFICE\nX   Take stairs", door + Vector3(0,1.75,0.12))
+        stair_sign.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+        stair_sign.pixel_size = 0.004
+        stair_sign.modulate = Color("#ffda91")
+        yard._box(stair_sign, Vector3(0,-0.47,-0.12), Vector3(1.76,2.56,0.08), "#815939")
+        yard._box(stair_sign, Vector3(0,-0.53,-0.07), Vector3(1.58,2.44,0.04), "#233839")
+        yard._box(stair_sign, Vector3(0.52,-0.72,-0.01), Vector3(0.32,0.07,0.08), "#d8a56c")
+        if returning and not restored:
+            yard.pawn.reset_at(_site(stairs[0]))

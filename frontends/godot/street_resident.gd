@@ -72,4 +72,4 @@ func _process(delta: float) -> void:
             _update_pose()
         pose_movement(0.0 if paused else 0.73)
     var camera := get_viewport().get_camera_3d()
-    label.visible = camera != null and global_position.distance_squared_to(camera.global_position) < 14.0
+    label.visible = camera != null and global_position.distance_squared_to(camera.global_position) < 14.0 and camera.to_local(label.global_position).z < -1.6

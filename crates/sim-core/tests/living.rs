@@ -33,3 +33,72 @@ fn embedded_manifest_and_levels_are_checked() {
         );
     }
 }
+
+fn submit(w: &mut World, command: Command) -> Result<Receipt> {
+    let c = w.player_controller();
+    w.submit(
+        c,
+        Envelope {
+            actor: c.character,
+            id: w.next_command_id(),
+            command,
+        },
+    )
+}
+
+#[test]
+fn crossings_validate_contact_and_reconstruct_presence() {
+    let mut world = campaign::velin(42).unwrap();
+    let actor = world.player_controller().character;
+    let cross = |destination: &str, x, z| Command::Cross {
+        connection: "workshop.stairs".into(),
+        destination: destination.into(),
+        at: YardPoint { x, z },
+    };
+    let before = world.clone();
+    assert!(submit(&mut world, cross("workshop.office", 0, 690)).is_err());
+    assert!(submit(&mut world, cross("unknown", 420, 1010)).is_err());
+    assert_eq!(before, world);
+    submit(&mut world, cross("workshop.office", 420, 1010)).unwrap();
+    let indoor = world.clone();
+    assert!(submit(&mut world, cross("workshop.office", 420, 1010)).is_err());
+    assert!(
+        submit(
+            &mut world,
+            Command::Workshop {
+                action: WorkshopAction::PackBatch,
+                at: YardPoint { x: 890, z: 1880 }
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        submit(
+            &mut world,
+            Command::ActivityContact {
+                action: ActivityContact::FirstAid,
+                at: YardPoint { x: 0, z: 2470 }
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(world, indoor);
+    submit(
+        &mut world,
+        Command::Workshop {
+            action: WorkshopAction::ClaimShift,
+            at: YardPoint { x: 660, z: 1250 },
+        },
+    )
+    .unwrap();
+    world.advance(2).unwrap();
+    let mut bad = serde_json::to_value(&world).unwrap();
+    bad["interiors"] = serde_json::json!({});
+    assert!(World::from_snapshot(&serde_json::to_vec(&bad).unwrap()).is_err());
+    let mut loaded = World::from_snapshot(&world.canonical_bytes().unwrap()).unwrap();
+    assert_eq!(world, loaded);
+    assert_eq!(loaded.space(actor), Some("workshop.office"));
+    submit(&mut loaded, cross("clinic.street", 660, 1410)).unwrap();
+    assert_eq!(loaded.space(actor), Some("clinic.street"));
+    assert_eq!(loaded.replay().unwrap(), loaded);
+}

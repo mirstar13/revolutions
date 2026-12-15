@@ -352,7 +352,7 @@ func set_paused(value: bool) -> void:
         block.set_street_paused(value)
     pawn.movement_enabled = not paused and not console_focused and model.own_health > 0
     if companion != null:
-        companion.paused = paused
+        companion.paused = paused or not is_physics_processing()
     prompt.visible = not paused
     if paused:
         pending_action = ""
@@ -407,7 +407,7 @@ func update_companion(view: Dictionary) -> void:
         companion = CompanionActor.new()
         companion.yard = self
         companion.model = view
-        companion.paused = paused
+        companion.paused = paused or not is_physics_processing()
         add_child(companion)
     else:
         companion.update_model(view)

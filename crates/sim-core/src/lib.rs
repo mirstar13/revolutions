@@ -93,6 +93,8 @@ pub struct World {
     schema: u32,
     rules: String,
     scenario: Scenario,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    interiors: BTreeMap<PersonId, String>,
     seed: u64,
     rng: u64,
     tick: u64,
@@ -266,6 +268,7 @@ impl World {
                 .map(|_| LendingState::default()),
             rules: RULES.into(),
             scenario: scenario.clone(),
+            interiors: BTreeMap::new(),
             seed,
             rng: seed,
             tick: 0,
@@ -487,7 +490,33 @@ impl World {
         let mut location = actor.location;
         let mut audience = Audience::Public;
         let mut causes = vec![];
+        self.check_space(&self.interiors, &envelope)?;
         let kind = match envelope.command.clone() {
+            Command::Cross {
+                connection,
+                destination,
+                at,
+            } => {
+                let layout = self
+                    .scenario
+                    .spatial
+                    .as_ref()
+                    .ok_or("no local connections")?;
+                layout.cross(
+                    &mut self.interiors,
+                    &actor,
+                    self.player_character,
+                    origin,
+                    &connection,
+                    &destination,
+                    at,
+                )?;
+                audience = Audience::Restricted([actor.id].into());
+                EventKind::SpaceEntered {
+                    connection,
+                    destination,
+                }
+            }
             Command::Association {
                 organization,
                 action,
