@@ -88,9 +88,24 @@ impl SimBridge {
     fn view(&self) -> sim_core::Result<serde_json::Value> {
         let world = self.world.as_ref().ok_or("simulation not initialized")?;
         let actor = world.player_controller().character;
-        let mut view = serde_json::to_value(world.snapshot(ViewContext::Actor(actor))?)
-            .map_err(|e| e.to_string())?;
+        let snapshot = world.snapshot(ViewContext::Actor(actor))?;
+        let mut view = serde_json::to_value(&snapshot).map_err(|e| e.to_string())?;
         if let Some(campaign) = world.campaign() {
+            // Only disclose the actor and already projected public figures.
+            let mut looks = serde_json::json!({});
+            for id in std::iter::once(actor)
+                .chain(snapshot.companion.iter().map(|c| c.layout.resident))
+                .chain(
+                    snapshot
+                        .neighborhood
+                        .iter()
+                        .flat_map(|n| n.street.iter().map(|p| p.id)),
+                )
+            {
+                looks[id.0.to_string()] =
+                    serde_json::json!(world.appearance(id).ok_or("missing campaign appearance")?);
+            }
+            view["appearances"] = looks;
             view["campaign"] = serde_json::json!(campaign);
             view["space"] = serde_json::json!(world.space(actor));
             view["spatial"] = serde_json::json!(world.spatial_layout());
