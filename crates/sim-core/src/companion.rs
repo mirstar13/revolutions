@@ -174,6 +174,14 @@ impl CompanionState {
 }
 
 impl World {
+    pub(crate) fn follower(&self, leader: PersonId) -> Option<PersonId> {
+        let state = self.companion.as_ref()?;
+        (self.routines.is_some()
+            && state.leader == Some(leader)
+            && state.order == CompanionOrder::Following)
+            .then_some(self.scenario.companion.as_ref()?.resident)
+    }
+
     pub(crate) fn is_accompanying(&self, id: PersonId) -> bool {
         self.scenario
             .companion

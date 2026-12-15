@@ -85,6 +85,33 @@ impl SimBridge {
         self.view()
     }
 
+    // A single scoped batch for the current floor. No off-stage plans,
+    // condition history, or private selection reasons in ordinary play.
+    fn local_residents(world: &World) -> sim_core::Result<serde_json::Value> {
+        use sim_core::routines::{INTERVALS, SECONDS};
+        let clock = world.routines().ok_or("no resident clock")?;
+        let actor = world.player_controller().character;
+        let space = world.space(actor);
+        let mut local = Vec::new();
+        for (&id, a) in &clock.agents {
+            if Some(a.position.space.as_str()) != space || a.courtyard_day || id == actor {
+                continue;
+            }
+            let goal = world.goal(id)?;
+            local.push(serde_json::json!({
+                "id":id, "name":world.people()[&id].name,
+                "position":a.position, "appearance":world.appearance(id),
+                "place":a.task.map(|t|t.place), "performing":a.performing,
+                "target":goal.as_ref().map(|g|g.contact),
+                "connection":goal.as_ref().and_then(|g|g.connection),
+                "mobility":world.character_condition(id).map(|c|c.mobility_percent())
+            }));
+        }
+        Ok(
+            serde_json::json!({"local":local,"seconds":SECONDS,"interval":clock.interval,"intervals":INTERVALS}),
+        )
+    }
+
     fn view(&self) -> sim_core::Result<serde_json::Value> {
         let world = self.world.as_ref().ok_or("simulation not initialized")?;
         let actor = world.player_controller().character;
@@ -108,6 +135,12 @@ impl SimBridge {
             }
             view["appearances"] = looks;
             view["campaign"] = serde_json::json!(campaign);
+            if world.routines().is_some() {
+                if let Some(fields) = view["campaign"].as_object_mut() {
+                    fields.remove("routines");
+                }
+                view["routines"] = Self::local_residents(world)?;
+            }
             view["space"] = serde_json::json!(world.space(actor));
             view["spatial"] = serde_json::json!(world.spatial_layout());
         }
@@ -136,7 +169,54 @@ impl SimBridge {
     fn snapshot(&self) -> GString {
         response(self.view())
     }
-    /// Explicit local observer stepping, not frame-delta driven mutation.
+    #[func]
+    fn step_residents(&mut self, observations: GString) -> GString {
+        response((|| {
+            let world = self.world.as_mut().ok_or("simulation not initialized")?;
+            let frame = serde_json::from_str(&observations.to_string())
+                .map_err(|e| format!("resident contacts: {e}"))?;
+            world.step_routines(frame)?;
+            Self::local_residents(world)
+        })())
+    }
+
+    #[cfg(debug_assertions)]
+    #[func]
+    fn inspect_residents(&self) -> GString {
+        response((|| {
+            let world = self.world.as_ref().ok_or("simulation not initialized")?;
+            let clock = world.routines().ok_or("no resident clock")?;
+            let mut rows = Vec::new();
+            for (&id, a) in &clock.agents {
+                rows.push(serde_json::json!({"id":id,"name":world.people()[&id].name,
+                    "activity":a,"goal":world.goal(id)?,"condition":world.character_condition(id)}));
+            }
+            Ok(
+                serde_json::json!({"agents":rows,"day":world.tick(),"interval":clock.interval,"commands":world.next_command_id()-1,"events":world.events().len()}),
+            )
+        })())
+    }
+
+    #[func]
+    fn cross_together(
+        &mut self,
+        connection: GString,
+        destination: GString,
+        x: i32,
+        z: i32,
+        peer_x: i32,
+        peer_z: i32,
+    ) -> GString {
+        response(self.submit(Command::CrossTogether {
+            connection: connection.to_string(),
+            destination: destination.to_string(),
+            at: YardPoint { x, z },
+            peer: YardPoint {
+                x: peer_x,
+                z: peer_z,
+            },
+        }))
+    }
     #[func]
     fn cross_connection(
         &mut self,

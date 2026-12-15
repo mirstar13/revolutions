@@ -143,6 +143,9 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         yard.player_look = player_look
         yard.pawn.refit(player_look)
     yard.update_companion(companion, {} if companion.is_empty() else looks.get(str(int(companion.layout.resident)),{}))
+    if yard.companion:
+        var follows: bool = state.get("campaign", {}).get("version", 0) >= 5 and yard.companion.mode() == "Following"
+        yard.companion.show_in_space(not spaces.room or follows, previous != state.get("space", "") or restored)
     yard.update_model(state.yard)
     yard.update_inventory(state.get("inventory", {}))
     if yard.inventory:

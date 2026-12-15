@@ -511,7 +511,20 @@ impl World {
                 connection,
                 destination,
                 at,
+            }
+            | Command::CrossTogether {
+                connection,
+                destination,
+                at,
+                ..
             } => {
+                let follower = self.party_contact(&envelope.command)?;
+                if self.follower(actor.id) != follower.map(|p| p.0) {
+                    return Err("check the companion order".into());
+                }
+                if let Some((id, _)) = follower {
+                    people.push(id);
+                }
                 let layout = self
                     .scenario
                     .spatial
@@ -525,8 +538,9 @@ impl World {
                     &connection,
                     &destination,
                     at,
+                    follower,
                 )?;
-                audience = Audience::Restricted([actor.id].into());
+                audience = Audience::Restricted(people.iter().copied().collect());
                 EventKind::SpaceEntered {
                     connection,
                     destination,

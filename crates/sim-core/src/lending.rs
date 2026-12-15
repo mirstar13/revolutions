@@ -457,7 +457,19 @@ impl World {
                     let former_deputy =
                         self.most_recent_peer(term.holder, MemoryKind::AppointedDeputy, eligible);
                     former_deputy
-                        .or_else(|| self.lending_residents().filter(|id| eligible(*id)).min())
+                        .or_else(|| {
+                            self.lending_residents()
+                                .filter(|id| eligible(*id))
+                                // V5 settles yesterday's attendance. Prefer residents on duty
+                                // today, leaving the charter's eligibility rules untouched.
+                                .min_by_key(|&id| {
+                                    (
+                                        self.routines.is_some()
+                                            && self.scheduled_home(id).is_some(),
+                                        id,
+                                    )
+                                })
+                        })
                         .map(|to| LendingAction::Delegate { to })
                 }
             });

@@ -240,6 +240,12 @@ pub struct Controller {
 pub enum Command {
     /// Recorded local physics observations. Only accepted by the clock gateway.
     RoutineStep(crate::routines::Frame),
+    CrossTogether {
+        connection: String,
+        destination: String,
+        at: YardPoint,
+        peer: YardPoint,
+    },
     Cross {
         connection: String,
         destination: String,

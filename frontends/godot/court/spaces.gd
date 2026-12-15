@@ -50,7 +50,6 @@ func mount(game: Node3D, restored: bool) -> void:
     if street: street.visible = not room and state.has("spatial")
     yard.set_physics_process(not room)
     yard.pending_action = ""
-    if yard.companion: yard.companion.paused = yard.paused or room!=null
     yard.atmosphere.sunlight.visible = not room
     for camera in [yard.pawn.eyes,yard.pawn.chase]:
         camera.far = 18.0 if room else 125.0
@@ -69,6 +68,14 @@ func cross(game: Node3D) -> void:
     incoming = contact(pawn)
     if incoming.is_empty() or not pawn.movement_enabled: return
     var at: Vector3 = pawn.position*100
+    var peer = game.yard.companion
+    if game.state.campaign.version >= 5 and peer and peer.mode() == "Following":
+        var point_cm: Vector3 = peer.position * 100
+        if absf(peer.position.y - pawn.position.y) > 1.0 or not game._receive(game.bridge.cross_together(
+                incoming.id, incoming.to.space, roundi(at.x), roundi(at.z), roundi(point_cm.x), roundi(point_cm.z))):
+            incoming.clear()
+            game.yard.flash_notice("Wait for your companion on the landing.")
+        return
     if not game._receive(game.bridge.cross_connection(incoming.id,incoming.to.space,roundi(at.x),roundi(at.z))):
         incoming.clear()
 

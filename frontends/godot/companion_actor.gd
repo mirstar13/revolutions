@@ -13,12 +13,26 @@ var parcel := MeshInstance3D.new()
 var footsteps: Array[Vector3] = []
 var last_step: Vector3
 var paused := false
+var mounted := true
+
+func show_in_space(here: bool, arrived: bool) -> void:
+    mounted = here
+    visible = here
+    paused = yard.paused or not here
+    if here and arrived and mode() == "Following":
+        footsteps.clear()
+        last_step = yard.pawn.position
+        position = last_step + Vector3(.58, .02, 0)
+        velocity = Vector3.ZERO
+    set_physics_process(here)
+    figure.process_mode = Node.PROCESS_MODE_INHERIT if here else Node.PROCESS_MODE_DISABLED
 
 func _ready() -> void:
     collision_layer = 0
     collision_mask = 1
     add_collision_exception_with(yard.pawn)
     var capsule := CapsuleShape3D.new()
+    floor_snap_length = .34
     capsule.radius = 0.30
     capsule.height = 1.6
     var collision := CollisionShape3D.new()
@@ -85,9 +99,9 @@ func _physics_process(delta: float) -> void:
         if figure != null:
             figure.pose_movement(0.0, true, model.carrying)
         return
-    var player := Vector3(yard.pawn.position.x, 0, yard.pawn.position.z)
+    var player: Vector3 = yard.pawn.position
     var basin = yard.block.quay.freight if yard.block != null and yard.block.quay != null else null
-    if basin != null and not basin.deck.visible and player.x > basin.WALKWAY_START - 0.65:
+    if player.y < 20 and basin != null and not basin.deck.visible and player.x > basin.WALKWAY_START - 0.65:
         player = last_step
     if last_step.distance_to(player) >= STEP and footsteps.size() < MAX_STEPS:
         footsteps.push_back(player)
@@ -97,7 +111,7 @@ func _physics_process(delta: float) -> void:
     var target := player if footsteps.is_empty() else footsteps[0]
     var direction := Vector3(target.x - position.x, 0, target.z - position.z)
     var keep_distance := footsteps.is_empty() and direction.length() < GAP
-    var avoid_automaton: bool = yard.model.route == null and target.distance_to(yard._position("automaton")) < yard.model.hazard_cm * 0.01 + 0.25
+    var avoid_automaton: bool = player.y < 20 and yard.model.route == null and target.distance_to(yard._position("automaton")) < yard.model.hazard_cm * 0.01 + 0.25
     var motion := Vector3.ZERO
     if not keep_distance and not avoid_automaton:
         motion = direction.normalized() * 5.3

@@ -271,3 +271,61 @@ fn abstract_skip_uses_the_same_shifts_and_keeps_courtyard_days() {
     );
     assert_eq!(w.replay().unwrap(), w);
 }
+
+#[test]
+fn companion_needs_order_same_space_and_landing_reach() {
+    let mut w = campaign::velin(42).unwrap();
+    let mira = PersonId(1);
+    let neri = PersonId(7);
+    let at = YardPoint { x: 420, z: 1010 };
+    let together = |peer| Command::CrossTogether {
+        connection: "workshop.stairs".into(),
+        destination: "workshop.office".into(),
+        at,
+        peer,
+    };
+    assert!(input(&mut w, mira, together(at)).is_err());
+    let post = YardPoint { x: -590, z: 2220 };
+    input(
+        &mut w,
+        mira,
+        Command::Companion {
+            action: CompanionAction::Invite,
+            at: post,
+            peer: post,
+        },
+    )
+    .unwrap();
+    let before = w.clone();
+    assert!(input(&mut w, mira, together(post)).is_err());
+    assert!(
+        input(
+            &mut w,
+            mira,
+            Command::Cross {
+                connection: "workshop.stairs".into(),
+                destination: "workshop.office".into(),
+                at
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(before, w);
+    input(&mut w, mira, together(at)).unwrap();
+    let mut w = restore(&w);
+    assert_eq!(w.space(neri), Some("workshop.office"));
+    let landing = YardPoint { x: 660, z: 1410 };
+    input(
+        &mut w,
+        mira,
+        Command::CrossTogether {
+            connection: "workshop.stairs".into(),
+            destination: "clinic.street".into(),
+            at: landing,
+            peer: landing,
+        },
+    )
+    .unwrap();
+    assert_eq!(w.space(neri), w.space(mira));
+    assert_eq!(w.replay().unwrap(), w);
+}

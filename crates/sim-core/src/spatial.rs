@@ -140,6 +140,7 @@ impl SpatialLayout {
         connection: &str,
         destination: &str,
         at: YardPoint,
+        follower: Option<(PersonId, YardPoint)>,
     ) -> Result<()> {
         let outside = self.exterior.as_deref().ok_or("no district exterior")?;
         let source = interiors.get(&actor.id).map_or(outside, String::as_str);
@@ -148,10 +149,19 @@ impl SpatialLayout {
             return Err("unavailable connection".into());
         }
         self.traverse(source, connection, destination, at)?;
-        if destination == outside {
-            interiors.remove(&actor.id);
-        } else {
-            interiors.insert(actor.id, destination.into());
+        if let Some((id, peer)) = follower {
+            if interiors.get(&id) != interiors.get(&actor.id) || !peer.near(at, 210) {
+                return Err("wait for your companion".into());
+            }
+            self.traverse(source, connection, destination, peer)
+                .map_err(|_| "wait for your companion at the landing")?;
+        }
+        for id in std::iter::once(actor.id).chain(follower.map(|p| p.0)) {
+            if destination == outside {
+                interiors.remove(&id);
+            } else {
+                interiors.insert(id, destination.into());
+            }
         }
         Ok(())
     }
@@ -180,6 +190,30 @@ impl SpatialLayout {
 }
 
 impl World {
+    // A follower is derived from the accepted order, never supplied by the frontend.
+    pub(crate) fn party_contact(&self, command: &Command) -> Result<Option<(PersonId, YardPoint)>> {
+        if let Command::CrossTogether { peer, .. } = command {
+            let id = self
+                .scenario
+                .companion
+                .as_ref()
+                .ok_or("no companion")?
+                .resident;
+            if self.routines.is_none()
+                || !self.people.get(&id).is_some_and(|p| {
+                    p.active
+                        && self
+                            .spatial_layout()
+                            .is_some_and(|l| p.location == l.district)
+                })
+            {
+                return Err("companion unavailable".into());
+            }
+            return Ok(Some((id, *peer)));
+        }
+        Ok(None)
+    }
+
     pub fn space(&self, actor: PersonId) -> Option<&str> {
         let layout = self.spatial_layout()?;
         if let Some(agent) = self.routine(actor) {
@@ -264,6 +298,7 @@ impl World {
         }
         match &input.command {
             Command::Cross { .. }
+            | Command::CrossTogether { .. }
             | Command::BindPlayer { .. }
             | Command::Join { .. }
             | Command::Leave { .. }

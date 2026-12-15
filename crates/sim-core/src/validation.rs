@@ -616,7 +616,17 @@ impl World {
                     ref connection,
                     ref destination,
                     at,
+                }
+                | Command::CrossTogether {
+                    ref connection,
+                    ref destination,
+                    at,
+                    ..
                 } => {
+                    let follower = self.party_contact(&a.envelope.command)?;
+                    let party: Vec<_> = std::iter::once(a.envelope.actor)
+                        .chain(follower.map(|p| p.0))
+                        .collect();
                     let actor = &self.people[&a.envelope.actor];
                     let layout = self
                         .scenario
@@ -631,12 +641,13 @@ impl World {
                         connection,
                         destination,
                         at,
+                        follower,
                     )?;
                     let event = crossings.next().ok_or("missing crossing event")?;
                     if event.tick != a.tick
                         || event.location != layout.district
-                        || event.participants != [actor.id]
-                        || event.audience != Audience::Restricted([actor.id].into())
+                        || event.participants != party
+                        || event.audience != Audience::Restricted(party.into_iter().collect())
                         || event.kind
                             != (EventKind::SpaceEntered {
                                 connection: connection.clone(),
