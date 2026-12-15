@@ -1,0 +1,110 @@
+extends RefCounted
+
+const Rooms = preload("rooms.gd")
+const Street = preload("street.gd")
+var room: Rooms
+var street: Street
+var incoming := {}
+var exits := []
+var last_mount_us := 0
+
+func point(site: Dictionary) -> Vector3:
+    return Vector3(site.at.x*.01,site.get("height",0),site.at.z*.01)
+
+func mount(game: Node3D, restored: bool) -> void:
+    var start := Time.get_ticks_usec()
+    var yard = game.yard
+    var state: Dictionary = game.state
+    if room:
+        room.queue_free()
+        room = null
+    if not street and state.has("spatial"):
+        street = Street.new()
+        game.add_child(street)
+        street.build(yard)
+        yard.atmosphere.sunlight.shadow_enabled = true
+        yard.atmosphere.sunlight.directional_shadow_max_distance = 42
+    exits.clear()
+    if restored: yard.reset_position()
+    if state.has("spatial"):
+        var layout: Dictionary = state.spatial
+        for link in layout.connections:
+            for i in 2:
+                if link.ends[i].space != state.space: continue
+                var source: Dictionary = link.ends[i].duplicate()
+                if link.id=="court.stairs" and i==0: source.height=3.2
+                exits.append({"id":link.id,"from":source,"to":link.ends[1-i]})
+        if state.space != layout.exterior:
+            var definition: Dictionary = layout.rooms.filter(func(r): return r.id==state.space)[0]
+            room = Rooms.new()
+            game.add_child(room)
+            room.furnish(yard,definition,state)
+        if room or not incoming.is_empty():
+            var spawn := point(exits[0].from)
+            for link in exits:
+                if link.id==incoming.get("id",""): spawn=point(link.from)
+            if room: spawn.y+=room.base
+            yard.pawn.reset_at(spawn)
+    incoming.clear()
+    if street: street.visible = not room and state.has("spatial")
+    yard.set_physics_process(not room)
+    yard.pending_action = ""
+    if yard.companion: yard.companion.paused = yard.paused or room!=null
+    yard.atmosphere.sunlight.visible = not room
+    yard.pawn.chase_arm.spring_length = 1.86 if room else 3.2
+    last_mount_us = Time.get_ticks_usec()-start
+
+func contact(pawn: Node3D) -> Dictionary:
+    for link in exits:
+        var anchor := point(link.from)
+        if room: anchor.y+=room.base
+        if pawn.position.distance_to(anchor)<=1.44: return link
+    return {}
+
+func cross(game: Node3D) -> void:
+    var pawn = game.yard.pawn
+    incoming = contact(pawn)
+    if incoming.is_empty() or not pawn.movement_enabled: return
+    var at: Vector3 = pawn.position*100
+    if not game._receive(game.bridge.cross_connection(incoming.id,incoming.to.space,roundi(at.x),roundi(at.z))):
+        incoming.clear()
+
+func interact(game: Node3D, key := 0) -> String:
+    var yard = game.yard
+    var pawn = yard.pawn
+    var state: Dictionary = game.state
+    var at: Vector3 = pawn.position
+    var door := room.door_at(at-room.position)
+    if not door.is_empty():
+        if key==KEY_E: room.toggle(door)
+        return "E   Close door" if door.open else "E   Slide open"
+    if room.locker:
+        var use: Dictionary = yard.inventory.interaction(yard,room.locker)
+        if key==KEY_E and use.has("transfer"):
+            game._receive(game.bridge.inventory_action(JSON.stringify(use.transfer),roundi(at.x*100),roundi(at.z*100)))
+        return use.get("hint","")
+    var action := ""
+    if room.sites.has("shift.desk"):
+        var shift = yard.block.workshop
+        if state.campaign.version==4 or state.workshop.status!="PackBatch":
+            action=shift.contact(yard)
+        if shift.can_cancel(yard):
+            if key==KEY_G: game._yard_action("CancelShift",at)
+            if action=="": return "G   Cancel shift"
+    if room.sites.has("intake") and yard._near(yard.block.intake, state.district.use_cm*.01):
+        action = "DeliverParcel" if state.district.carrying>0 else "AskClinic"
+        if key==KEY_B: game._physical_sample("aid",0)
+    if key==KEY_E and action!="": game._yard_action(action,at)
+    return {"AskClinic":"E   Talk to intake    B   First aid","DeliverParcel":"E   Deliver parcel    B   First aid","ClaimShift":"E   Take paid shift","PackBatch":"E   Pack supplies","CompleteShift":"E   Complete shift"}.get(action,"")
+
+func update(game: Node3D) -> void:
+    var yard = game.yard
+    var link := contact(yard.pawn)
+    if room:
+        var detail := ""
+        if room.sites.has("shift.desk"): detail=yard.block.workshop.desk_status.text
+        if room.sites.has("intake"): detail=yard.block.status_sign.text
+        yard.hud.text = "%s   /   Day %d\n%s" % [room.title,game.state.tick,detail]
+        yard.prompt.text = interact(game)
+    if not link.is_empty():
+        yard.prompt.text = (yard.prompt.text+"    " if not room and yard.prompt.text!="" else "")+"X   "+("Street" if link.to.space==game.state.spatial.exterior else Rooms.PLANS[link.to.space][1])

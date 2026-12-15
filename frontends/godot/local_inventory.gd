@@ -74,9 +74,11 @@ func update_model(yard: Node3D, view: Dictionary) -> void:
 func _point(point: Dictionary) -> Vector3:
     return Vector3(point.x * 0.01, 0, point.z * 0.01)
 
-func interaction(yard: Node3D) -> Dictionary:
+func interaction(yard: Node3D, only := 0) -> Dictionary:
     for container in model.containers:
         var at := _point(container.at)
+        if only and container.id != only: continue
+        at.y = cabinets[int(container.id)].global_position.y
         if not yard._near(at, container.use_cm * 0.01) or not yard._visible_target(at):
             continue
         if model.carried != null and container.can_store:
