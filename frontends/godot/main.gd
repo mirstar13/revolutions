@@ -441,11 +441,16 @@ func _process(delta: float) -> void:
     if resident_inspector and state.has("routines"):
         resident_inspector.update(self,delta)
     if district_enabled and not journal.visible and state.tick < 10_000:
+        if population.halted: return
         district_elapsed += delta
         if state.has("routines"):
             var beat: Dictionary = state.routines
             var end: float = beat.seconds * beat.intervals
-            if district_elapsed >= end and beat.interval < beat.intervals-1:
+            if beat.interval == beat.intervals:
+                # Another frontend can save between the final accepted
+                # observation and daily settlement. Never submit interval 81.
+                _receive(bridge.advance_days(1))
+            elif district_elapsed >= end and beat.interval < beat.intervals-1:
                 # Explicit strategic skip resolves the unplayed remainder abstractly.
                 _receive(bridge.advance_days(1))
             elif district_elapsed >= beat.seconds * (beat.interval+1):

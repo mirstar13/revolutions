@@ -184,6 +184,16 @@ func _run() -> void:
     check(ada.row.performing and ada.row.place=="Treatment" and row(5).activity.failures==0, "Physical treatment duty")
     await step_to(46)
     check(row(5).activity.attended, "Treatment completed")
+    # Save the boundary between the last observation and strategic settlement.
+    # Another frontend can hand the game this exact state.
+    await step_to(79)
+    var before_day: int = game.state.tick
+    game.population.step(game)
+    var accepted: int = game.population.accepted
+    check(game.state.routines.interval==80 and JSON.parse_string(bridge.save_campaign(slot)).ok,"Save the final batch")
+    check(game._receive(bridge.load_campaign(slot),false,true),"Reload pending settlement")
+    await frames(5)
+    check(game.state.tick==before_day+1 and game.state.routines.interval==0 and game.population.accepted==accepted and game.population.rejected==0,"Settle without another contact")
     var case_save := OS.get_environment("REVOLUTION_RESIDENT_CASE_SAVE")
     if not case_save.is_empty(): await store_borrowed_case(case_save)
     var office_save := OS.get_environment("REVOLUTION_RESIDENT_OFFICE_SAVE")
