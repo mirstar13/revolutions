@@ -1,0 +1,35 @@
+id = "velin"
+version = 3
+schema = 1
+rules = "m0-daily-1-splitmix64"
+base = "industrial-district-2"
+
+[spatial]
+region = "canal-basin"
+settlement = "velin"
+district = 2
+exterior = "clinic.street"
+
+[[spatial.rooms]]
+id = "clinic.street"
+building = ""
+min = { x = -10000, z = -10000 }
+max = { x = 10000, z = 10000 }
+
+[[spatial.rooms]]
+id = "workshop.office"
+building = "workshop"
+level = 1
+min = { x = 310, z = 880 }
+max = { x = 1010, z = 1580 }
+
+[[spatial.connections]]
+id = "workshop.stairs"
+ends = [
+  { space = "clinic.street", at = { x = 420, z = 1010 } },
+  { space = "workshop.office", at = { x = 660, z = 1410 } }
+]
+
+[spatial.workshop_desk]
+space = "workshop.office"
+at = { x = 660, z = 1130 }

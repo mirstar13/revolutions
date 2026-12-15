@@ -173,6 +173,8 @@ impl Institution {
 #[serde(deny_unknown_fields)]
 pub struct Scenario {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub campaign: Option<crate::campaign::Campaign>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spatial: Option<crate::SpatialLayout>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub encounters: Vec<crate::EncounterDefinition>,

@@ -1,11 +1,9 @@
 //! Trusted local presentation adapter. Commands are bound to the scenario session character, never a caller-selected actor.
 use godot::prelude::*;
-use sim_core::PublicSentiment;
 use sim_core::{
-    CivicContent, Command, CompanionLayout, CooperativeAction, CooperativeCharter, DistrictLayout,
-    Envelope, InventoryLayout, LendingCharter, NeighborhoodContent, OfficeId, OrgId, PersonId,
-    QuarterContent, Scenario, SocialProfiles, ViewContext, WaterfrontContent, WorkshopLayout,
-    World, YardLayout, YardPoint,
+    Command, CooperativeAction, Envelope, OfficeId, OrgId, PersonId, Scenario, ViewContext, World,
+    YardPoint,
+    campaign::{district_layout, yard_layout},
 };
 
 mod foundry;
@@ -40,59 +38,13 @@ fn response(value: sim_core::Result<serde_json::Value>) -> GString {
             .into(),
     }
 }
-fn yard_layout() -> sim_core::Result<YardLayout> {
-    YardLayout::parse(include_str!("../../../scenarios/service_yard.toml"))
-}
-
-fn district_layout() -> sim_core::Result<DistrictLayout> {
-    DistrictLayout::parse(include_str!("../../../scenarios/clinic_district.toml"))
-}
-
 fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
     let seed = u64::try_from(seed).map_err(|_| "seed must be nonnegative")?;
+    if district {
+        return sim_core::campaign::velin(seed);
+    }
     let scenario = Scenario::parse(include_str!("../../../scenarios/industrial_district.toml"))?
         .with_yard(yard_layout()?)?;
-    let scenario = if district {
-        scenario
-            .with_district(district_layout()?)?
-            .with_condition(include_str!("../../../scenarios/velin_condition.toml"))?
-            .with_furniture(include_str!("../../../scenarios/velin_fixtures.toml"))?
-            .with_neighborhood(NeighborhoodContent::parse(include_str!(
-                "../../../scenarios/velin_residents.toml"
-            ))?)?
-            .with_workshop(WorkshopLayout::parse(include_str!(
-                "../../../scenarios/workshop_shift.toml"
-            ))?)?
-            .with_companion(CompanionLayout::parse(include_str!(
-                "../../../scenarios/clinic_companion.toml"
-            ))?)?
-            .with_civic(CivicContent::parse(include_str!(
-                "../../../scenarios/civic_plaza.toml"
-            ))?)?
-            .with_waterfront(WaterfrontContent::parse(include_str!(
-                "../../../scenarios/east_quay.toml"
-            ))?)?
-            .with_social_profiles(SocialProfiles::parse(include_str!(
-                "../../../scenarios/velin_social_profiles_v3.toml"
-            ))?)?
-            .with_quarter(QuarterContent::parse(include_str!(
-                "../../../scenarios/workers_quarter.toml"
-            ))?)?
-            .with_inventory(InventoryLayout::parse(include_str!(
-                "../../../scenarios/workers_quarter_inventory_v2.toml"
-            ))?)?
-            .with_lending_charter(LendingCharter::parse(include_str!(
-                "../../../scenarios/workers_quarter_lending.toml"
-            ))?)?
-            .with_cooperative_charter(CooperativeCharter::parse(include_str!(
-                "../../../scenarios/courtyard_cooperative.toml"
-            ))?)?
-            .with_public_sentiment(PublicSentiment::parse(include_str!(
-                "../../../scenarios/velin_public_sentiment_v2.toml"
-            ))?)?
-    } else {
-        scenario
-    };
     let mut world = World::new(scenario, seed)?;
     world.bind_local_player()?;
     Ok(world)

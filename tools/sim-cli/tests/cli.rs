@@ -398,3 +398,35 @@ fn registry_report_shows_runtime_charters_offices_and_completed_work() {
     assert!(html.contains("Stock inspection") && html.contains("Founding template"));
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn current_v3_velin_1000_day_digest() {
+    let save = std::env::temp_dir().join(format!("velin-v3-{}.db", std::process::id()));
+    let path = save.to_str().unwrap();
+    let output: serde_json::Value = serde_json::from_slice(
+        &good(&[
+            "run",
+            "--campaign",
+            "velin",
+            "--days",
+            "1000",
+            "--save",
+            path,
+        ])
+        .stdout,
+    )
+    .unwrap();
+    let digest = "5fe8a0fca08927a9af6a48a719e439976bbae94aa2a7ec22069be997d4873e03";
+    assert_eq!(output["digest"], digest);
+    let restored = sim_store::load(&save).unwrap();
+    let mut expected = sim_core::campaign::velin(42).unwrap();
+    expected.advance(1000).unwrap();
+    assert_eq!(restored, expected);
+    assert_eq!(restored.replay().unwrap(), expected);
+    std::fs::remove_file(save).unwrap();
+    assert!(
+        !run(&["run", "--campaign", "velin", "--scenario", "other"])
+            .status
+            .success()
+    );
+}

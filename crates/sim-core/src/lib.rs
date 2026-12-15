@@ -1,5 +1,6 @@
 //! Single-writer, engine-independent strategic simulation. One tick is one day.
 //! All persisted ordering is explicit. No I/O, wall clock, engine or database lives here.
+pub mod campaign;
 mod charter;
 mod charter_program;
 pub use charter::{

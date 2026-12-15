@@ -1,0 +1,118 @@
+//! Compiled campaign manifest. Required sources are embedded in dependency order.
+//! Restore and replay use the complete Scenario in the save, never this constructor.
+use crate::*;
+
+#[derive(Clone, Debug, Serialize, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Campaign {
+    pub id: String,
+    pub version: u32,
+    schema: u32,
+    rules: String,
+    base: String,
+}
+
+#[derive(Deserialize)]
+struct Manifest {
+    #[serde(flatten)]
+    campaign: Campaign,
+    spatial: SpatialLayout,
+}
+
+impl Campaign {
+    pub(crate) fn validate(&self, s: &Scenario) -> Result<()> {
+        if self.id != "velin"
+            || self.version != 3
+            || self.schema != s.schema
+            || self.rules != RULES
+            || self.base != s.content_version
+            || s.social_profiles.as_ref().map(|p| p.version) != Some(3)
+            || s.inventory.as_ref().map(|p| p.version) != Some(2)
+            || s.public_sentiment.as_ref().map(|p| p.version) != Some(2)
+            || s.yard.is_none()
+            || s.district.is_none()
+            || s.neighborhood.is_none()
+            || s.exertion.is_none()
+            || s.furniture.is_empty()
+            || s.workshop.is_none()
+            || s.companion.is_none()
+            || s.civic.is_none()
+            || s.waterfront.is_none()
+            || s.quarter.is_none()
+            || s.lending_charter.is_none()
+            || s.cooperative_charter.is_none()
+            || s.spatial
+                .as_ref()
+                .is_none_or(|l| l.workshop_desk.is_none() || l.connections.is_empty())
+        {
+            return Err("incompatible or incomplete Velin campaign".into());
+        }
+        Ok(())
+    }
+}
+
+impl World {
+    pub fn campaign(&self) -> Option<&Campaign> {
+        self.scenario.campaign.as_ref()
+    }
+}
+
+pub fn yard_layout() -> Result<YardLayout> {
+    YardLayout::parse(include_str!("../../../scenarios/service_yard.toml"))
+}
+
+pub fn district_layout() -> Result<DistrictLayout> {
+    DistrictLayout::parse(include_str!("../../../scenarios/clinic_district.toml"))
+}
+
+pub fn velin(seed: u64) -> Result<World> {
+    let manifest: Manifest = toml::from_str(include_str!("../../../scenarios/velin_v3.toml"))
+        .map_err(|e| format!("Velin manifest: {e}"))?;
+    let scenario = Scenario::parse(include_str!("../../../scenarios/industrial_district.toml"))?
+        .with_yard(yard_layout()?)?;
+    let mut scenario = {
+        scenario
+            .with_district(district_layout()?)?
+            .with_condition(include_str!("../../../scenarios/velin_condition.toml"))?
+            .with_furniture(include_str!("../../../scenarios/velin_fixtures.toml"))?
+            .with_neighborhood(NeighborhoodContent::parse(include_str!(
+                "../../../scenarios/velin_residents.toml"
+            ))?)?
+            .with_workshop(WorkshopLayout::parse(include_str!(
+                "../../../scenarios/workshop_shift.toml"
+            ))?)?
+            .with_companion(CompanionLayout::parse(include_str!(
+                "../../../scenarios/clinic_companion.toml"
+            ))?)?
+            .with_civic(CivicContent::parse(include_str!(
+                "../../../scenarios/civic_plaza.toml"
+            ))?)?
+            .with_waterfront(WaterfrontContent::parse(include_str!(
+                "../../../scenarios/east_quay.toml"
+            ))?)?
+            .with_social_profiles(SocialProfiles::parse(include_str!(
+                "../../../scenarios/velin_social_profiles_v3.toml"
+            ))?)?
+            .with_quarter(QuarterContent::parse(include_str!(
+                "../../../scenarios/workers_quarter.toml"
+            ))?)?
+            .with_inventory(InventoryLayout::parse(include_str!(
+                "../../../scenarios/workers_quarter_inventory_v2.toml"
+            ))?)?
+            .with_lending_charter(LendingCharter::parse(include_str!(
+                "../../../scenarios/workers_quarter_lending.toml"
+            ))?)?
+            .with_cooperative_charter(CooperativeCharter::parse(include_str!(
+                "../../../scenarios/courtyard_cooperative.toml"
+            ))?)?
+            .with_public_sentiment(PublicSentiment::parse(include_str!(
+                "../../../scenarios/velin_public_sentiment_v2.toml"
+            ))?)?
+    };
+
+    scenario.campaign = Some(manifest.campaign);
+    scenario.spatial = Some(manifest.spatial);
+    let mut world = World::new(scenario, seed)?;
+    world.bind_local_player()?;
+    Ok(world)
+}
