@@ -9,6 +9,7 @@ From this directory with Pillow installed in Python 3 and the extension built, r
 ```sh
 python3 bake.py
 blender -b ../foundation/RenV2.blend -P fit.py
+python3 audit.py
 python3 ../../../tools/prepare-godot.py
 ```
 

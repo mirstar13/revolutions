@@ -164,6 +164,11 @@ for part in parts:
             mod.ratio=max(mod.ratio,.53 if i==1 else .27)
         bpy.ops.object.modifier_move_up(modifier=mod.name)
         bpy.ops.object.modifier_apply(modifier=mod.name)
+        # Decimation can extrapolate past the canvas border on the lapel.
+        if part.name.endswith("Facings"):
+            for corner in ob.data.uv_layers.active.data:
+                if corner.uv.y < 0:
+                    corner.uv.y = 129/512
 for ob in rig.children:
     if ob.type=="MESH":
         ob.data.materials.clear()

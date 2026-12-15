@@ -21,7 +21,7 @@ def read_glb(path):
 def values(doc, binary, index):
     field = doc["accessors"][index]
     view = doc["bufferViews"][field["bufferView"]]
-    components = {"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4}[field["type"]]
+    components = {"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4,"MAT4":16}[field["type"]]
     types = {5121:"B",5123:"H",5125:"I",5126:"f"}
     record = struct.Struct("<"+types[field["componentType"]]*components)
     start = view.get("byteOffset",0)+field.get("byteOffset",0)
