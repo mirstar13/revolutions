@@ -70,6 +70,8 @@ func finish_review() -> void:
     var p = game.population
     var report: Dictionary = JSON.parse_string(game.bridge.inspect_residents()).value
     check(report.day==1 and p.accepted==80 and not p.halted,"One complete district day")
+    var home: Dictionary = report.agents[0].activity
+    check(home.performing and home.task.place=="Bed" and home.task.progress>0, "Rest continues through midnight")
     var rejected := 0
     var player := 0
     for entry in JSON.parse_string(game.bridge.transaction_samples()).value:

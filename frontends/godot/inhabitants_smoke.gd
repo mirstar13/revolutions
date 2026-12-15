@@ -2,15 +2,15 @@ extends "res://architecture_smoke.gd"
 ## One continuous morning on the normal campaign clock. The observer starts
 ## upstairs. Only Mira receives movement input. No NPC transforms are set.
 
-var camera := Camera3D.new()
-var caption := Label.new()
+var camera: Camera3D
+var caption: Label
 var observed := {}
 var last_body: CharacterBody3D
 var last_point := Vector3.ZERO
 var walked := 0.0
 var descent := 0.0
 var stage := ""
-var overlay := CanvasLayer.new()
+var overlay: CanvasLayer
 var stills := OS.get_environment("RESIDENT_SHOTS")
 var captured := {}
 
@@ -34,6 +34,9 @@ func _run() -> void:
         # Same opening, with normal cameras and full player control from here.
         actor.rotation.y = -2.61
         return
+    camera = Camera3D.new()
+    caption = Label.new()
+    overlay = CanvasLayer.new()
     game.yard.hud.get_parent().visible = false
     root.add_child(camera)
     camera.fov = 63
@@ -173,6 +176,9 @@ func _run() -> void:
     check(observed.has("Breakfast") and observed.has("Break") and observed.has("Packing") and walked>95 and descent>2.6,"Full physical movement and contextual activity")
     check(game.population.rejected==0 and game.population.accepted>=43,"Bounded district commands")
     check(game.state.actor==1,"Mira remains controlled")
+    var save := OS.get_environment("REVOLUTION_INHABITANTS_SMOKE_SAVE")
+    if not save.is_empty():
+        check(JSON.parse_string(game.bridge.save_campaign(save)).ok, "Save physical route for independent CLI replay")
     physics_frame.disconnect(observe_route)
     await finish_review()
     game.queue_free()
@@ -209,7 +215,9 @@ func shot(from: Vector3, to: Vector3) -> void:
 func film(worker) -> void:
     var t: float = game.district_elapsed
     var label := stage
-    if t >= 81 and t < 88: label = "Shift desk    /    Lev Orra"
+    var lev = game.population.bodies.get(6)
+    var at_desk: bool = t >= 73 and t < 79 and lev and lev.row.performing and lev.row.place=="Desk"
+    if at_desk: label = "Shift desk    /    Lev Orra"
     if worker and not worker.row.performing:
         if worker.row.place == "Break": label = "Fatigue    /    setting the batch aside"
         if worker.row.place == "Packing" and stage.begins_with("Rest"): label = "Returning to the bench"
@@ -261,7 +269,7 @@ func film(worker) -> void:
             elif t < 49: shot(Vector3(-1.47,41.73,25.86),Vector3(-.12,41.3,23.85))
             else: shot(Vector3(3.92,41.63,27.76),Vector3(1.32,41.03,25.3))
         "workshop.office":
-            if t>=81 and t<88:
+            if at_desk:
                 shot(Vector3(8.23,41.74,11.67),Vector3(6.51,41.28,10.67))
             elif worker:
                 if worker.row.place == "Break":
@@ -276,7 +284,7 @@ func film(worker) -> void:
             else:
                 shot(Vector3(8.9,41.67,16.3),Vector3(6.6,40.65,14))
     if stills.is_empty(): return
-    for moment in [1,3,8,14,21,23,31,34,37,42,46,48,49,54,63,68,71,77,80,83,87,89,93,97,100,107,115,120,128,135,143,149,153,158,165,170,175,180,185,190,195,199,203,207,212,217,220,225,230]:
+    for moment in [1,3,8,14,21,23,31,34,37,42,46,48,49,54,63,68,71,74,76,77,80,83,87,89,93,97,100,107,115,120,128,135,143,149,153,158,165,170,175,180,185,190,195,199,203,207,212,217,220,225,230]:
         if t>=moment and not captured.has(moment):
             captured[moment]=true
             photo.call_deferred(str(moment))

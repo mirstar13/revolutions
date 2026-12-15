@@ -38,6 +38,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           export VELIN_MILLENNIUM_SAVE="$RUNNER_TEMP/velin-v5.db"
+          export REVOLUTION_INHABITANTS_SMOKE_SAVE="$RUNNER_TEMP/inhabitants.db"
           export REVOLUTION_YARD_SMOKE_SAVE="$RUNNER_TEMP/yard.db"
           export REVOLUTION_QUAY_SMOKE_SAVE="$RUNNER_TEMP/quay.db"
           export REVOLUTION_QUARTER_SMOKE_SAVE="$RUNNER_TEMP/quarter.db"
@@ -46,6 +47,7 @@ jobs:
           export REVOLUTION_COOPERATIVE_SMOKE_SAVE="$RUNNER_TEMP/cooperative.db"
           bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke inhabitants_smoke continuity_smoke
           cargo test --locked -p sim-cli --test cli current_v5_velin_1000_day_digest
+          cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_INHABITANTS_SMOKE_SAVE"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_YARD_SMOKE_SAVE"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_QUAY_SMOKE_SAVE"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_QUARTER_SMOKE_SAVE"
@@ -77,6 +79,7 @@ jobs:
             throw 'Windows Godot launch failed'
           }
           $env:VELIN_MILLENNIUM_SAVE = Join-Path $env:RUNNER_TEMP velin-v5.db
+          $env:REVOLUTION_INHABITANTS_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP inhabitants.db
           $env:REVOLUTION_YARD_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP yard.db
           $env:REVOLUTION_QUAY_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP quay.db
           $env:REVOLUTION_QUARTER_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP quarter.db
@@ -90,6 +93,8 @@ jobs:
               throw "Windows Godot smoke test failed ($suite)"
             }
           }
+          cargo run --locked -p sim-cli -- replay --save "$env:REVOLUTION_INHABITANTS_SMOKE_SAVE"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows physical activity replay failed' }
           cargo run --locked -p sim-cli -- replay --save "$env:REVOLUTION_YARD_SMOKE_SAVE"
           if ($LASTEXITCODE -ne 0) { throw 'Windows yard replay failed' }
           cargo run --locked -p sim-cli -- replay --save "$env:REVOLUTION_QUAY_SMOKE_SAVE"
