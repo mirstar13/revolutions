@@ -93,7 +93,7 @@ func interact(game: Node3D, key := 0) -> String:
     var action := ""
     if room.sites.has("shift.desk"):
         var shift = yard.block.workshop
-        if state.campaign.version==4 or state.workshop.status!="PackBatch":
+        if state.campaign.version>=4 or state.workshop.status!="PackBatch":
             action=shift.contact(yard)
         if shift.can_cancel(yard):
             if key==KEY_G: game._yard_action("CancelShift",at)

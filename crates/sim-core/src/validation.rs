@@ -259,6 +259,11 @@ impl World {
     /// Verify stored projections against the complete journal at import/export boundaries.
     pub fn validate(&self) -> Result<()> {
         self.validate_committed_state()?;
+        // Imported routine state, reservations and recorded contacts must be
+        // reproducible even when no presentation was loaded.
+        if self.routines.is_some() && (self.tick != 0 || !self.accepted.is_empty()) {
+            self.replay()?;
+        }
         let mut reconstructed = BTreeMap::new();
         if self.projects_social_state() {
             for event in &self.events {
@@ -276,6 +281,7 @@ impl World {
             return Err("unsupported snapshot schema/rules".into());
         }
         self.scenario.validate()?;
+        self.validate_routines()?;
         match (&self.scenario.yard, &self.yard) {
             (Some(layout), Some(yard)) => yard.validate(layout, &self.people, &self.events)?,
             (None, None) => {}

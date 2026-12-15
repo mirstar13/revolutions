@@ -238,6 +238,8 @@ pub struct Controller {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    /// Recorded local physics observations. Only accepted by the clock gateway.
+    RoutineStep(crate::routines::Frame),
     Cross {
         connection: String,
         destination: String,
@@ -358,6 +360,11 @@ pub enum Entity {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
+    Routine {
+        place: crate::routines::Place,
+        outcome: crate::routines::Outcome,
+        fatigue: u8,
+    },
     FurnitureChanged {
         id: String,
         action: crate::FurnitureAction,

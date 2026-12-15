@@ -10,6 +10,8 @@ pub struct Campaign {
     schema: u32,
     rules: String,
     base: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) routines: Option<routines::Plan>,
 }
 
 #[derive(Deserialize)]
@@ -22,8 +24,9 @@ struct Manifest {
 impl Campaign {
     pub(crate) fn validate(&self, s: &Scenario) -> Result<()> {
         if self.id != "velin"
-            || !matches!(self.version, 3 | 4)
-            || (self.version == 4 && s.spatial.as_ref() != Some(&manifest(V4)?.spatial))
+            || !matches!(self.version, 3..=5)
+            || (self.version == 5) != self.routines.is_some()
+            || (self.version >= 4 && s.spatial.as_ref() != Some(v4_layout()?))
             || self.schema != s.schema
             || self.rules != RULES
             || self.base != s.content_version
@@ -57,6 +60,9 @@ impl Campaign {
         {
             return Err("incompatible or incomplete Velin campaign".into());
         }
+        if let Some(plan) = &self.routines {
+            plan.validate(s)?;
+        }
         Ok(())
     }
 }
@@ -77,7 +83,23 @@ pub fn district_layout() -> Result<DistrictLayout> {
 
 const V4: &str = include_str!("../../../scenarios/velin_v4.toml");
 
+// All committed transactions check the immutable versioned layout. Parse once.
+fn v4_layout() -> Result<&'static SpatialLayout> {
+    static LAYOUT: std::sync::OnceLock<Result<SpatialLayout>> = std::sync::OnceLock::new();
+    LAYOUT
+        .get_or_init(|| manifest(V4).map(|m| m.spatial))
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
 pub fn velin(seed: u64) -> Result<World> {
+    let mut recipe = manifest(V4)?;
+    recipe.campaign.version = 5;
+    recipe.campaign.routines = Some(routines::plan()?.clone());
+    build(seed, recipe)
+}
+
+pub fn velin_v4(seed: u64) -> Result<World> {
     build(seed, manifest(V4)?)
 }
 
@@ -135,7 +157,7 @@ fn build(seed: u64, manifest: Manifest) -> Result<World> {
             ))?)?
     };
 
-    if manifest.campaign.version == 4 {
+    if manifest.campaign.version >= 4 {
         let condition = scenario
             .exertion
             .as_mut()
@@ -145,7 +167,7 @@ fn build(seed: u64, manifest: Manifest) -> Result<World> {
         condition.max.z = 4600;
     }
     scenario.spatial = Some(manifest.spatial);
-    if manifest.campaign.version == 4 {
+    if manifest.campaign.version >= 4 {
         scenario =
             scenario.with_furniture(include_str!("../../../scenarios/clinic_fixtures.toml"))?;
     }

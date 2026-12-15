@@ -31,6 +31,7 @@ mod neighborhood;
 mod quarter;
 mod query;
 mod relationships;
+pub mod routines;
 mod sentiment;
 mod society;
 mod spatial;
@@ -96,6 +97,8 @@ pub struct World {
     scenario: Scenario,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     interiors: BTreeMap<PersonId, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    routines: Option<routines::Clock>,
     seed: u64,
     rng: u64,
     tick: u64,
@@ -270,6 +273,7 @@ impl World {
             rules: RULES.into(),
             scenario: scenario.clone(),
             interiors: BTreeMap::new(),
+            routines: None,
             seed,
             rng: seed,
             tick: 0,
@@ -342,6 +346,7 @@ impl World {
         if world.district.is_some() {
             world.open_clinic_opportunity()?;
         }
+        world.start_routines()?;
         world.validate()?;
         Ok(world)
     }
@@ -438,6 +443,10 @@ impl World {
                     .checked_sub(replay.tick)
                     .ok_or("unordered input log")?,
             )?;
+            if let Command::RoutineStep(frame) = &entry.envelope.command {
+                replay.step_routines(frame.clone())?;
+                continue;
+            }
             replay.submit(
                 Controller {
                     character: entry.envelope.actor,
@@ -492,7 +501,12 @@ impl World {
         let mut audience = Audience::Public;
         let mut causes = vec![];
         self.check_space(&self.interiors, &envelope)?;
+        if matches!(envelope.command,Command::Transfer{recipient,..} if (self.routine(recipient).is_some() || self.routine(actor.id).is_some()) && self.space(actor.id)!=self.space(recipient))
+        {
+            return Err("transfer requires actors in the same space".into());
+        }
         let kind = match envelope.command.clone() {
+            Command::RoutineStep(_) => return Err("use the district clock".into()),
             Command::Cross {
                 connection,
                 destination,
@@ -786,6 +800,17 @@ impl World {
             .next_command
             .checked_add(1)
             .ok_or("command allocator exhausted")?;
+        if matches!(
+            envelope.command,
+            Command::Appoint { .. }
+                | Command::BindPlayer { .. }
+                | Command::District { .. }
+                | Command::Companion { .. }
+                | Command::ActivityContact { .. }
+                | Command::Dispatch { .. }
+        ) {
+            self.reconsider_routines()?;
+        }
         let id = envelope.id;
         self.accepted.push(Accepted {
             tick: self.tick,
@@ -840,6 +865,7 @@ impl World {
         })
     }
     fn day(&mut self) -> Result<()> {
+        let attendance = self.finish_routines()?;
         let day_events_start = self.events.len();
         self.tick = self.tick.checked_add(1).ok_or("clock overflow")?;
         // Phase 1: scheduled transport, including the authored fictional delay.
@@ -909,7 +935,8 @@ impl World {
         }
         // Phase 2: employment is distinct from membership; service consumes real supply.
         let factory = self.scenario.factory;
-        let crew = self.staff(factory);
+        let (crew, clinic_staff) =
+            attendance.unwrap_or_else(|| (self.staff(factory), self.staff(self.scenario.clinic)));
         if !crew.is_empty() {
             let amount = self
                 .scenario
@@ -937,7 +964,7 @@ impl World {
             )?;
         }
         let clinic = self.scenario.clinic;
-        if self.has_staff(clinic) {
+        if !clinic_staff.is_empty() {
             let c = self.institutions.get_mut(&clinic).ok_or("missing clinic")?;
             let consumed = c.stock.min(self.scenario.service_per_day);
             let loc = c.location;
@@ -963,7 +990,7 @@ impl World {
                         welfare_before: before,
                         welfare_after: self.locations[&loc].welfare,
                     },
-                    self.staff(clinic),
+                    clinic_staff,
                     loc,
                     vec![clinic],
                     vec![],
@@ -1071,7 +1098,7 @@ impl World {
                 )?;
             }
         }
-        Ok(())
+        self.start_routines()
     }
     fn open_clinic_opportunity(&mut self) -> Result<()> {
         let clinic = self.scenario.clinic;

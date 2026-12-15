@@ -1,0 +1,273 @@
+use sim_core::{routines::*, *};
+const OREN: PersonId = PersonId(2);
+const SELA: PersonId = PersonId(3);
+const ADA: PersonId = PersonId(5);
+fn input(w: &mut World, actor: PersonId, command: Command) -> Result<Receipt> {
+    w.submit(
+        Controller { character: actor },
+        Envelope {
+            actor,
+            command,
+            id: w.next_command_id(),
+        },
+    )
+}
+fn cross(w: &mut World, name: &str) {
+    let source = w.space(PersonId(1)).unwrap();
+    let link = w
+        .spatial_layout()
+        .unwrap()
+        .connections
+        .iter()
+        .find(|c| c.id == name)
+        .unwrap();
+    let i = usize::from(link.ends[1].space == source);
+    let command = Command::Cross {
+        connection: name.into(),
+        destination: link.ends[1 - i].space.clone(),
+        at: link.ends[i].at,
+    };
+    input(w, PersonId(1), command).unwrap();
+}
+// Synthetic samples exercise the gateway. inhabitants_smoke.gd drives real bodies.
+fn observations(w: &World) -> Frame {
+    let space = w.space(PersonId(1)).unwrap().to_string();
+    let clock = w.routines().unwrap();
+    let samples = clock
+        .agents
+        .iter()
+        .filter_map(|(&id, a)| {
+            if space != a.position.space {
+                return None;
+            }
+            let task = a.task?;
+            let goal = w.goal(id).unwrap().unwrap();
+            let delta = |x: i32| x.clamp(-375, 375);
+            let mut at = a.position.at;
+            at.x += delta(goal.contact.at.x - at.x);
+            at.z += delta(goal.contact.at.z - at.z);
+            let status = if at != goal.contact.at {
+                Contact::Moving
+            } else if let Some(link) = goal.connection {
+                Contact::Cross(link.into())
+            } else {
+                Contact::Arrived
+            };
+            Some((
+                id,
+                Sample {
+                    place: task.place,
+                    status,
+                    at,
+                },
+            ))
+        })
+        .collect();
+    Frame {
+        space,
+        day: w.tick(),
+        interval: clock.interval,
+        samples,
+    }
+}
+
+fn restore(w: &World) -> World {
+    let copy = World::from_snapshot(&w.canonical_bytes().unwrap()).unwrap();
+    assert_eq!(&copy, w);
+    copy
+}
+#[test]
+fn shift_survives_mounts_suspension_restore_and_one_ledger_settlement() {
+    let mut w = campaign::velin(42).unwrap();
+    let first = campaign::velin(42).unwrap();
+    assert_eq!(first.routines(), w.routines());
+    assert_eq!(w.space(OREN), Some("court.2"));
+    assert_eq!(w.routine(ADA).unwrap().reason, Reason::NoSupplies);
+    assert_eq!(w.routine(SELA).unwrap().reason, Reason::Officer);
+    let inventory = serde_json::to_value(&w).unwrap()["inventory"].clone();
+    let mut travel = false;
+    let mut working = false;
+    let mut interruption = false;
+    let mut resumed = false;
+    for _ in 0..INTERVALS {
+        let a = w.routine(OREN).unwrap();
+        if !travel && a.position.space == "clinic.street" && a.travel > 0 {
+            travel = true;
+            w = restore(&w);
+        } else if !working
+            && a.task
+                .is_some_and(|t| t.place == Place::Packing && t.progress >= 1)
+        {
+            assert!(a.performing);
+            working = true;
+            w = restore(&w);
+            cross(&mut w, "workshop.stairs");
+        } else if !interruption && let Some(paused) = a.suspended {
+            assert_eq!(paused.progress, 8);
+            assert_eq!(a.task.unwrap().place, Place::Break);
+            assert!(w.character_condition(OREN).unwrap().fatigue >= 70);
+            interruption = true;
+            w = restore(&w);
+            cross(&mut w, "workshop.stairs");
+        } else if !resumed && a.reason == Reason::Resuming {
+            assert_eq!(a.task.unwrap().progress, 8);
+            assert_eq!(w.character_condition(OREN).unwrap().fatigue, 0);
+            resumed = true;
+            cross(&mut w, "workshop.stairs");
+            w = restore(&w);
+            cross(&mut w, "workshop.stairs");
+        }
+        let frame = observations(&w);
+        w.step_routines(frame).unwrap();
+    }
+    assert!(travel && working && interruption && resumed);
+    assert_eq!(w.resource_totals(), first.resource_totals());
+    assert!(w.routine(OREN).unwrap().attended);
+    w.advance(1).unwrap();
+    let production: Vec<_> = w
+        .events()
+        .iter()
+        .filter(|e| matches!(e.kind, EventKind::Produced { .. }))
+        .collect();
+    assert_eq!(production.len(), 1);
+    assert!(production[0].participants.contains(&OREN));
+    assert_eq!(
+        w.events()
+            .iter()
+            .filter(|e| matches!(
+                e.kind,
+                EventKind::Routine {
+                    place: Place::Packing,
+                    outcome: Outcome::Completed,
+                    ..
+                }
+            ))
+            .count(),
+        1
+    );
+    assert_eq!(w.people()[&OREN].balance, first.people()[&OREN].balance);
+    assert_eq!(serde_json::to_value(&w).unwrap()["inventory"], inventory);
+    assert_eq!(w.replay().unwrap(), w);
+}
+
+#[test]
+fn bad_crossing_remote_sample_omission_repetition_and_corruption_are_atomic() {
+    let mut w = campaign::velin(42).unwrap();
+    let before = w.clone();
+    for case in 0..5 {
+        let mut frame = observations(&w);
+        let s = frame.samples.get_mut(&SELA).unwrap();
+        match case {
+            0 => s.status = Contact::Cross("workshop.stairs".into()),
+            1 => s.status = Contact::Cross("clinic.entry".into()),
+            2 => {
+                frame.samples.remove(&ADA);
+            }
+            3 => {
+                let duplicate = s.clone();
+                frame.samples.insert(OREN, duplicate);
+            }
+            _ => s.at.x = i32::MAX,
+        }
+        assert!(w.step_routines(frame).is_err());
+        assert_eq!(w, before);
+    }
+    let frame = observations(&w);
+    w.step_routines(frame.clone()).unwrap();
+    assert!(w.step_routines(frame).is_err());
+    let mut raw = serde_json::to_value(&w).unwrap();
+    raw["routines"]["agents"]["2"]["attended"] = true.into();
+    assert!(World::from_snapshot(&serde_json::to_vec(&raw).unwrap()).is_err());
+    assert!(
+        campaign::velin_v4(42)
+            .unwrap()
+            .step_routines(observations(&w))
+            .is_err()
+    );
+}
+
+#[test]
+fn blocked_worker_releases_place_and_cannot_claim_attendance() {
+    let mut w = campaign::velin(42).unwrap();
+    for _ in 0..10 {
+        let mut frame = observations(&w);
+        if let Some(s) = frame.samples.get_mut(&PersonId(6)) {
+            s.status = Contact::Blocked;
+        }
+        w.step_routines(frame).unwrap();
+    }
+    let a = w.routine(PersonId(6)).unwrap();
+    assert_eq!(a.failures, 2);
+    assert!(a.task.is_none());
+    assert_eq!(
+        a.last,
+        Some((Place::Desk, Outcome::Failed(Reason::Blocked)))
+    );
+    w.advance(1).unwrap();
+    assert!(
+        w.events()
+            .iter()
+            .any(|e| matches!(e.kind, EventKind::Produced { .. })
+                && !e.participants.contains(&PersonId(6)))
+    );
+    assert_eq!(w.replay().unwrap(), w);
+}
+
+#[test]
+fn officer_changes_revoke_old_duties_and_reserve_only_one_staff_place() {
+    let mut w = campaign::velin(42).unwrap();
+    let successor = PersonId(9);
+    input(
+        &mut w,
+        successor,
+        Command::Join {
+            organization: OrgId(3),
+        },
+    )
+    .unwrap();
+    input(
+        &mut w,
+        SELA,
+        Command::Appoint {
+            institution: InstitutionId(1),
+            successor,
+        },
+    )
+    .unwrap();
+    assert_eq!(w.routine(successor).unwrap().reason, Reason::Officer);
+    assert_ne!(w.routine(SELA).unwrap().reason, Reason::Officer);
+    assert_eq!(
+        w.routine(SELA).unwrap().last,
+        Some((Place::Waiting, Outcome::Failed(Reason::Occupied)))
+    );
+    assert_eq!(
+        w.routines()
+            .unwrap()
+            .agents
+            .values()
+            .filter(|a| a.task.is_some_and(|t| t.place == Place::Reception))
+            .count(),
+        1
+    );
+    assert_eq!(w.replay().unwrap(), w);
+}
+#[test]
+fn abstract_skip_uses_the_same_shifts_and_keeps_courtyard_days() {
+    let mut w = campaign::velin(42).unwrap();
+    w.advance(1).unwrap();
+    assert!(
+        w.routine(OREN).unwrap().courtyard_day,
+        "{:?}",
+        w.routine(OREN)
+    );
+    w.advance(6).unwrap();
+    let mut once = campaign::velin(42).unwrap();
+    once.advance(7).unwrap();
+    assert_eq!(w, once);
+    assert!(
+        w.events()
+            .iter()
+            .any(|e| matches!(e.kind, EventKind::Service { .. }) && e.participants.contains(&SELA))
+    );
+    assert_eq!(w.replay().unwrap(), w);
+}

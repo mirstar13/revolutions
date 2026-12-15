@@ -156,6 +156,7 @@ impl World {
                 .cycle()
                 .skip(offset)
                 .take(group.len())
+                .filter(|p| self.routine(p.id).is_none())
                 .filter(|p| {
                     self.scenario
                         .companion
@@ -180,6 +181,9 @@ impl World {
             .into_iter()
             .flatten()
             .filter_map(|person| {
+                if self.routine(person.id).is_some_and(|a| !a.courtyard_day) {
+                    return None;
+                }
                 let home = self.scheduled_home(person.id)?;
                 let (start, end) = home.courtyard_path();
                 Some(StreetResident {

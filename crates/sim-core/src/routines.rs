@@ -1,0 +1,787 @@
+//! Velin v5. One reservation and at most one suspended assignment per resident.
+//! The caller supplies observations only for the mounted space. Strategic skips
+//! run the same state machine with distance-based travel in all spaces.
+use crate::{spatial::Site, *};
+use std::collections::{BTreeSet, VecDeque};
+
+pub const SECONDS: u8 = 3;
+pub const INTERVALS: u8 = 80;
+const CLOSE: u8 = 58;
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Place {
+    Bed,
+    Breakfast,
+    Courtyard,
+    Packing,
+    Desk,
+    Break,
+    Reception,
+    Treatment,
+    Waiting,
+    Market,
+    Canal,
+    Plaza,
+    Arcade,
+}
+use Place::*;
+
+impl Place {
+    fn duration(self) -> u8 {
+        match self {
+            Packing => 16,
+            Desk => 22,
+            Reception | Treatment => 32,
+            Breakfast => 2,
+            Break => 4,
+            Waiting => INTERVALS,
+            Bed => 8,
+            _ => 5,
+        }
+    }
+    fn job(self) -> bool {
+        matches!(self, Packing | Desk | Reception | Treatment)
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Resident {
+    person: PersonId,
+    start: Place,
+    home: Option<Place>,
+    public: Place,
+    work: Place,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Plan {
+    places: BTreeMap<Place, Site>,
+    residents: Vec<Resident>,
+}
+
+pub(crate) fn plan() -> Result<&'static Plan> {
+    static CONTENT: std::sync::OnceLock<Result<Plan>> = std::sync::OnceLock::new();
+    CONTENT
+        .get_or_init(|| {
+            toml::from_str(include_str!("../../../scenarios/velin_routines.toml"))
+                .map_err(|e| e.to_string())
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+impl Plan {
+    pub(crate) fn validate(&self, s: &Scenario) -> Result<()> {
+        let map = s.spatial.as_ref().ok_or("missing routine district")?;
+        if self != plan()?
+            || self
+                .places
+                .values()
+                .any(|site| !map.contains(&site.space, site.at))
+        {
+            return Err("unsupported routine plan or contact".into());
+        }
+        for r in &self.residents {
+            let institution = if matches!(r.work, Desk | Packing) {
+                s.factory
+            } else {
+                s.clinic
+            };
+            if !s
+                .people
+                .iter()
+                .any(|p| p.id == r.person && p.active && p.employment == Some(institution))
+                || (r.home.is_some()
+                    && s.quarter
+                        .as_ref()
+                        .and_then(|q| q.homes.get(1))
+                        .is_none_or(|h| h.resident != r.person))
+            {
+                return Err("missing routine employment or residence".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Reason {
+    MorningMeal,
+    Duty,
+    Officer,
+    NoSupplies,
+    Fatigue,
+    Resuming,
+    OffDuty,
+    ReturnHome,
+    Occupied,
+    Blocked,
+    Reassigned,
+    Closed,
+    Incapacitated,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Outcome {
+    Completed,
+    Interrupted(Reason),
+    Failed(Reason),
+    Resumed,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Task {
+    pub place: Place,
+    pub progress: u8,
+    since_rest: u8,
+}
+impl Task {
+    fn new(place: Place) -> Self {
+        Self {
+            place,
+            progress: 0,
+            since_rest: 0,
+        }
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Agent {
+    pub position: Site,
+    pub courtyard_day: bool,
+    pub task: Option<Task>,
+    pub suspended: Option<Task>,
+    pub reason: Reason,
+    pub performing: bool,
+    pub last: Option<(Place, Outcome)>,
+    pub attended: bool,
+    pub crossings: u32,
+    pub completions: u32,
+    pub failures: u32,
+    pub interruptions: u32,
+    pub resumptions: u32,
+    pub travel: u8,
+    retry: u8,
+    attempts: u8,
+    ate: bool,
+    returned: bool,
+    social: bool,
+    abandoned: bool,
+}
+impl Agent {
+    fn new(position: Site) -> Self {
+        Self {
+            position,
+            courtyard_day: false,
+            task: None,
+            suspended: None,
+            reason: Reason::OffDuty,
+            performing: false,
+            last: None,
+            attended: false,
+            crossings: 0,
+            completions: 0,
+            failures: 0,
+            interruptions: 0,
+            resumptions: 0,
+            travel: 0,
+            retry: 0,
+            attempts: 0,
+            ate: false,
+            returned: false,
+            social: false,
+            abandoned: false,
+        }
+    }
+    fn release(&mut self) {
+        self.task = None;
+        self.performing = false;
+        self.travel = 0;
+    }
+    fn reserve(&mut self, task: Task, reason: Reason) {
+        self.release();
+        self.task = Some(task);
+        self.reason = reason;
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Eq, PartialEq, Default)]
+pub struct Clock {
+    pub interval: u8,
+    pub agents: BTreeMap<PersonId, Agent>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Frame {
+    pub day: u64,
+    pub interval: u8,
+    pub space: String,
+    pub samples: BTreeMap<PersonId, Sample>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Sample {
+    pub place: Place,
+    pub at: YardPoint,
+    pub status: Contact,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Contact {
+    Moving,
+    Blocked,
+    Arrived,
+    Cross(String),
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Goal<'a> {
+    pub contact: &'a Site,
+    pub connection: Option<&'a str>,
+    pub destination: &'a Site,
+    pub required: u8,
+}
+
+impl SpatialLayout {
+    // All four links are bidirectional. Stable manifest order breaks equal ties.
+    fn leg<'a>(&'a self, source: &'a str, target: &'a Site, place: Place) -> Result<Goal<'a>> {
+        let mut goal = Goal {
+            contact: target,
+            connection: None,
+            destination: target,
+            required: place.duration(),
+        };
+        if source == target.space {
+            return Ok(goal);
+        }
+        let mut queue = VecDeque::from([target.space.as_str()]);
+        let mut seen = BTreeSet::from([&*target.space]);
+        while let Some(space) = queue.pop_front() {
+            for c in &self.connections {
+                for i in 0..2 {
+                    if c.ends[i].space != space {
+                        continue;
+                    }
+                    let other = &c.ends[1 - i];
+                    if other.space == source {
+                        goal.contact = other;
+                        goal.connection = Some(&c.id);
+                        return Ok(goal);
+                    }
+                    if seen.insert(other.space.as_str()) {
+                        queue.push_back(&other.space);
+                    }
+                }
+            }
+        }
+        Err("unreachable routine site".into())
+    }
+}
+
+type Attendance = (Vec<PersonId>, Vec<PersonId>);
+
+impl World {
+    pub fn routines(&self) -> Option<&Clock> {
+        self.routines.as_ref()
+    }
+    pub fn routine(&self, id: PersonId) -> Option<&Agent> {
+        self.routines()?.agents.get(&id)
+    }
+    pub(crate) fn reconsider_routines(&mut self) -> Result<()> {
+        if let Some(mut clock) = self.routines.take() {
+            self.choose(&mut clock)?;
+            self.routines = Some(clock);
+        }
+        Ok(())
+    }
+
+    pub fn goal(&self, id: PersonId) -> Result<Option<Goal<'_>>> {
+        let Some(agent) = self.routine(id) else {
+            return Ok(None);
+        };
+        let Some(task) = agent.task else {
+            return Ok(None);
+        };
+        let site = &plan()?.places[&task.place];
+        Ok(Some(self.spatial_layout().ok_or("no map")?.leg(
+            &agent.position.space,
+            site,
+            task.place,
+        )?))
+    }
+
+    pub(crate) fn start_routines(&mut self) -> Result<()> {
+        if self.campaign().is_none_or(|c| c.routines.is_none()) {
+            return Ok(());
+        }
+        let mut clock = self.routines.take().unwrap_or_default();
+        clock.interval = 0;
+        let layout = plan()?;
+        for a in clock.agents.values_mut() {
+            a.release();
+            a.suspended = None;
+            a.attended = false;
+            a.ate = false;
+            a.returned = false;
+            a.social = false;
+            a.attempts = 0;
+            a.retry = 0;
+            a.abandoned = false;
+        }
+        for r in &layout.residents {
+            // A scheduled day in the courtyard retains the existing conversational
+            // street projection once the resident has returned from work.
+            let courtyard_day = r.home.is_some()
+                && self.scheduled_home(r.person).is_some()
+                && clock.agents.get(&r.person).is_some_and(|a| {
+                    a.position.space == layout.places[&r.public].space
+                        && a.position.at.near(layout.places[&r.public].at, 150)
+                });
+            let start = if self.tick == 0 { r.start } else { r.public };
+            let a = clock
+                .agents
+                .entry(r.person)
+                .or_insert_with(|| Agent::new(layout.places[&start].clone()));
+            a.courtyard_day = courtyard_day;
+        }
+        self.choose(&mut clock)?;
+        self.routines = Some(clock);
+        Ok(())
+    }
+
+    fn duty(&self, r: &Resident) -> Option<Place> {
+        let p = &self.people[&r.person];
+        if !p.active
+            || !self.works_today(p)
+            || self.is_accompanying(p.id)
+            || self.player_character == Some(p.id)
+        {
+            return None;
+        }
+        let job = p.employment?;
+        if p.location != self.institutions.get(&job)?.location {
+            return None;
+        }
+        if job == self.scenario.clinic {
+            Some(if self.institutions[&job].officer == p.id {
+                Reception
+            } else {
+                Treatment
+            })
+        } else if job == self.scenario.factory {
+            Some(r.work)
+        } else {
+            None
+        }
+    }
+
+    fn outcome(
+        &mut self,
+        id: PersonId,
+        a: &mut Agent,
+        place: Place,
+        outcome: Outcome,
+        fatigue: u8,
+    ) -> Result<()> {
+        let mut condition = self
+            .character_condition(id)
+            .ok_or("no resident condition")?;
+        condition.fatigue = fatigue;
+        self.conditions.insert(id, condition);
+        a.last = Some((place, outcome));
+        match outcome {
+            Outcome::Failed(_) => a.failures += 1,
+            Outcome::Completed => a.completions += 1,
+            Outcome::Interrupted(_) => a.interruptions += 1,
+            Outcome::Resumed => a.resumptions += 1,
+        }
+        self.emit(
+            EventKind::Routine {
+                place,
+                outcome,
+                fatigue,
+            },
+            vec![id],
+            self.people[&id].location,
+            vec![],
+            vec![],
+            vec![],
+            Audience::Restricted([id].into()),
+        )?;
+        Ok(())
+    }
+
+    fn fail(&mut self, id: PersonId, a: &mut Agent, place: Place, why: Reason) -> Result<()> {
+        a.release();
+        a.reason = why;
+        a.attempts += 1;
+        a.retry = 3;
+        if a.attempts >= 2 {
+            a.abandoned = true;
+            a.suspended = None;
+        }
+        self.outcome(
+            id,
+            a,
+            place,
+            Outcome::Failed(why),
+            self.character_condition(id).ok_or("no condition")?.fatigue,
+        )
+    }
+
+    fn choose(&mut self, clock: &mut Clock) -> Result<()> {
+        let shift = clock.interval < CLOSE;
+        // A successor outside the usual cohort takes the public post, even
+        // when they were previously only a lightweight street presentation.
+        let mut roster = std::borrow::Cow::Borrowed(plan()?.residents.as_slice());
+        let officer = self.institutions[&self.scenario.clinic].officer;
+        if !roster.iter().any(|r| r.person == officer)
+            && self.player_character != Some(officer)
+            && self
+                .scenario
+                .companion
+                .as_ref()
+                .is_none_or(|c| c.resident != officer)
+        {
+            roster.to_mut().push(Resident {
+                person: officer,
+                start: Market,
+                home: None,
+                public: Market,
+                work: Treatment,
+            });
+            let market = &plan()?.places[&Market];
+            clock
+                .agents
+                .entry(officer)
+                .or_insert_with(|| Agent::new(market.clone()));
+        }
+        clock
+            .agents
+            .retain(|id, _| roster.iter().any(|r| r.person == *id));
+        // Revoke invalid reservations before selecting replacements.
+        for r in roster.iter() {
+            let Some(a) = clock.agents.get_mut(&r.person) else {
+                continue;
+            };
+            let job = self.duty(r);
+            let stock = self.institutions[&self.scenario.clinic].stock;
+            if let Some(task) = a.task {
+                let why = if self.player_character == Some(r.person)
+                    || (task.place.job() && Some(task.place) != job)
+                {
+                    Some(Reason::Reassigned)
+                } else if task.place.job() && !shift {
+                    Some(Reason::Closed)
+                } else if task.place == Treatment && stock == 0 {
+                    Some(Reason::NoSupplies)
+                } else if task.place == Waiting && (stock > 0 || !shift || job != Some(Treatment)) {
+                    Some(Reason::Reassigned)
+                } else {
+                    None
+                };
+                if let Some(reason) = why {
+                    a.release();
+                    if reason == Reason::NoSupplies {
+                        a.suspended = Some(task);
+                    }
+                    self.outcome(
+                        r.person,
+                        a,
+                        task.place,
+                        Outcome::Interrupted(reason),
+                        self.character_condition(r.person)
+                            .ok_or("no condition")?
+                            .fatigue,
+                    )?;
+                }
+            }
+            if a.suspended.is_some_and(|t| Some(t.place) != job || !shift) {
+                a.suspended = None;
+            }
+        }
+        let mut reserved: BTreeSet<_> = clock
+            .agents
+            .values()
+            .filter_map(|a| a.task.map(|t| t.place))
+            .collect();
+        for r in roster.iter() {
+            let id = r.person;
+            let Some(a) = clock.agents.get_mut(&id) else {
+                continue;
+            };
+            if a.courtyard_day || a.task.is_some() || a.abandoned || a.retry > 0 {
+                continue;
+            }
+            let condition = self.character_condition(id).ok_or("missing condition")?;
+            if self.player_character == Some(id)
+                || condition.incapacitated()
+                || condition.impairment
+            {
+                a.reason = Reason::Incapacitated;
+                continue;
+            }
+            let job = self.duty(r);
+            let (place, reason) = if condition.fatigue >= 70 && !a.attended {
+                (Break, Reason::Fatigue)
+            } else if !a.ate && r.home.is_some() && clock.interval < 10 {
+                (Breakfast, Reason::MorningMeal)
+            } else if let Some(work) = job.filter(|_| shift && !a.attended) {
+                if work == Treatment && self.institutions[&self.scenario.clinic].stock == 0 {
+                    (Waiting, Reason::NoSupplies)
+                } else {
+                    (
+                        work,
+                        if work == Reception {
+                            Reason::Officer
+                        } else {
+                            Reason::Duty
+                        },
+                    )
+                }
+            } else if let Some(home) = r.home.filter(|_| !a.returned) {
+                (home, Reason::ReturnHome)
+            } else if !a.social
+                && (r.home.is_none()
+                    || self.scenario.quarter.as_ref().is_some_and(|q| {
+                        q.homes.iter().any(|h| {
+                            h.resident == id && h.rest_days.contains(&(((self.tick + 1) % 7) as u8))
+                        })
+                    }))
+            {
+                (r.public, Reason::OffDuty)
+            } else {
+                a.reason = Reason::OffDuty;
+                continue;
+            };
+            if !reserved.insert(place) {
+                self.fail(id, a, place, Reason::Occupied)?;
+                continue;
+            }
+            if let Some(task) = a.suspended.filter(|t| t.place == place) {
+                a.suspended = None;
+                a.reserve(task, Reason::Resuming);
+                self.outcome(id, a, place, Outcome::Resumed, condition.fatigue)?;
+            } else {
+                a.reserve(Task::new(place), reason);
+            }
+        }
+        Ok(())
+    }
+
+    fn perform(&mut self, id: PersonId, a: &mut Agent, mut task: Task) -> Result<()> {
+        let place = task.place;
+        task.progress += 1;
+        let fatigue = self
+            .character_condition(id)
+            .ok_or("missing condition")?
+            .fatigue;
+        let load = if place == Packing { 9 } else { 0 };
+        task.since_rest += 1;
+        let effort = fatigue.saturating_add(load * task.since_rest).min(100);
+        if effort >= 70 && task.progress < place.duration() && place.job() {
+            // A sustained packing stint uses the same winded threshold as the pawn.
+            task.since_rest = 0;
+            a.suspended = Some(task);
+            a.release();
+            self.outcome(id, a, place, Outcome::Interrupted(Reason::Fatigue), effort)?;
+        } else if task.progress >= place.duration() {
+            a.release();
+            a.attempts = 0;
+            let after = match place {
+                Breakfast => {
+                    a.ate = true;
+                    fatigue
+                }
+                Bed => {
+                    a.returned = true;
+                    0
+                }
+                Break => 0,
+                Waiting => fatigue,
+                p if p.job() => {
+                    a.attended = true;
+                    if place == Packing {
+                        effort
+                    } else {
+                        fatigue.saturating_add(18).min(100)
+                    }
+                }
+                _ => {
+                    a.social = true;
+                    fatigue.saturating_sub(12)
+                }
+            };
+            self.outcome(id, a, place, Outcome::Completed, after)?;
+        } else {
+            // Partial effort derives from progress until a durable condition change.
+            a.task = Some(task)
+        }
+        Ok(())
+    }
+
+    fn progress(&mut self, id: PersonId, a: &mut Agent, sample: Option<&Sample>) -> Result<()> {
+        let Some(task) = a.task else {
+            a.retry = a.retry.saturating_sub(1);
+            return Ok(());
+        };
+        let map = self.spatial_layout().ok_or("missing map")?;
+        let goal = map.leg(&a.position.space, &plan()?.places[&task.place], task.place)?;
+        let at = if let Some(s) = sample {
+            if task.place != s.place
+                || !map.contains(&a.position.space, s.at)
+                || !s.at.near(a.position.at, 750)
+            {
+                return Err("invalid resident checkpoint".into());
+            }
+            a.position.at = s.at;
+            match &s.status {
+                Contact::Blocked => return self.fail(id, a, task.place, Reason::Blocked),
+                Contact::Moving => {
+                    a.performing = false;
+                    a.travel += 1;
+                    if a.travel >= 24 {
+                        self.fail(id, a, task.place, Reason::Blocked)?;
+                    }
+                    return Ok(());
+                }
+                Contact::Arrived if goal.connection.is_none() => {
+                    s.at.require_contact(goal.contact.at, 45)?
+                }
+                Contact::Cross(name) if Some(name.as_str()) == goal.connection => {
+                    s.at.require_contact(goal.contact.at, 70)?
+                }
+                _ => return Err("unexpected routine contact".into()),
+            }
+            s.at
+        } else {
+            // Preserve a known safe anchor until the next logical arrival.
+            if !a.performing {
+                a.travel += 1;
+                if !a
+                    .position
+                    .at
+                    .near(goal.contact.at, i64::from(a.travel) * 390)
+                {
+                    return Ok(());
+                }
+            }
+            goal.contact.at
+        };
+        a.travel = 0;
+        if let Some(link) = goal.connection {
+            let c = map
+                .connections
+                .iter()
+                .find(|c| c.id == link)
+                .ok_or("missing link")?;
+            let dest = &c.ends[usize::from(c.ends[0].space == a.position.space)].space;
+            a.position = map.traverse(&a.position.space, link, dest, at)?.clone();
+            a.crossings += 1;
+        } else if !a.performing {
+            a.position.at = at;
+            a.performing = true;
+        } else {
+            self.perform(id, a, task)?;
+        }
+        Ok(())
+    }
+
+    fn interval(&mut self, frame: Option<&Frame>) -> Result<()> {
+        let mut clock = self.routines.take().ok_or("no district clock")?;
+        let mut used = 0;
+        for (&id, a) in &mut clock.agents {
+            let local = frame.filter(|f| f.space == a.position.space && a.task.is_some());
+            let sample = if let Some(f) = local {
+                used += 1;
+                Some(f.samples.get(&id).ok_or("missing physical resident")?)
+            } else {
+                None
+            };
+            self.progress(id, a, sample)?;
+        }
+        if frame.is_some_and(|f| used != f.samples.len()) {
+            return Err("unexpected physical resident".into());
+        }
+        clock.interval += 1;
+        self.choose(&mut clock)?;
+        self.routines = Some(clock);
+        Ok(())
+    }
+
+    pub fn step_routines(&mut self, frame: Frame) -> Result<()> {
+        let actor = self.player_controller().character;
+        if self.tick >= MAX_DAYS
+            || frame.day != self.tick
+            || self
+                .routines()
+                .is_none_or(|c| c.interval != frame.interval || c.interval >= INTERVALS)
+            || self.space(actor) != Some(&frame.space)
+            || self.player_character != Some(actor)
+        {
+            return Err("unavailable or stale district interval".into());
+        }
+        self.stage(|w| {
+            w.interval(Some(&frame))?;
+            // A clock sample needs a replay input but no biographical event.
+            let id = w.next_command;
+            w.next_command = id.checked_add(1).ok_or("command allocator exhausted")?;
+            w.accepted.push(Accepted {
+                tick: w.tick,
+                origin: Origin::External,
+                envelope: Envelope {
+                    id,
+                    actor,
+                    command: Command::RoutineStep(frame),
+                },
+            });
+            Ok(())
+        })
+    }
+
+    pub(crate) fn finish_routines(&mut self) -> Result<Option<Attendance>> {
+        let Some(clock) = self.routines() else {
+            return Ok(None);
+        };
+        for _ in clock.interval..INTERVALS {
+            self.interval(None)?;
+        }
+        let present = |institution| {
+            self.staff(institution)
+                .into_iter()
+                .filter(|&id| self.routine(id).is_none_or(|a| a.attended))
+                .collect()
+        };
+        Ok(Some((
+            present(self.scenario.factory),
+            present(self.scenario.clinic),
+        )))
+    }
+
+    pub(crate) fn validate_routines(&self) -> Result<()> {
+        let enabled = self.campaign().is_some_and(|c| c.version == 5);
+        if enabled != self.routines.is_some() {
+            return Err("routine clock version mismatch".into());
+        }
+        let Some(clock) = self.routines() else {
+            return Ok(());
+        };
+        let map = self.spatial_layout().ok_or("missing district")?;
+        let mut occupied = BTreeSet::new();
+        if clock.interval > INTERVALS || clock.agents.len() > 8 {
+            return Err("district budget exceeded".into());
+        }
+        for (&id, a) in &clock.agents {
+            if !self.people.contains_key(&id)
+                || !map.contains(&a.position.space, a.position.at)
+                || a.task
+                    .is_some_and(|t| !occupied.insert(t.place) || t.progress >= t.place.duration())
+                || a.suspended
+                    .is_some_and(|t| !t.place.job() || t.progress >= t.place.duration())
+                || a.performing
+                    && self.goal(id)?.is_none_or(|g| {
+                        g.connection.is_some() || !a.position.at.near(g.contact.at, 45)
+                    })
+            {
+                return Err("invalid resident reservation or presence".into());
+            }
+        }
+        Ok(())
+    }
+}

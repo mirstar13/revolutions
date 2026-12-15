@@ -411,8 +411,19 @@ fn v3_velin_1000_day_digest() {
 }
 
 #[test]
-fn current_v4_velin_1000_day_digest() {
-    let save = std::env::temp_dir().join(format!("velin-v4-{}.db", std::process::id()));
+fn v4_velin_1000_day_digest() {
+    let mut world = sim_core::campaign::velin_v4(42).unwrap();
+    world.advance(1000).unwrap();
+    assert_eq!(
+        world.digest().unwrap(),
+        "e827d6588bdae16794fda3fc07f84c9e8a23b601cfe64e9819c062d69105bf96"
+    );
+    assert_eq!(world.replay().unwrap(), world);
+}
+
+#[test]
+fn current_v5_velin_1000_day_digest() {
+    let save = std::env::temp_dir().join(format!("velin-v5-{}.db", std::process::id()));
     let path = save.to_str().unwrap();
     let output: serde_json::Value = serde_json::from_slice(
         &good(&[
@@ -427,7 +438,7 @@ fn current_v4_velin_1000_day_digest() {
         .stdout,
     )
     .unwrap();
-    let digest = "e827d6588bdae16794fda3fc07f84c9e8a23b601cfe64e9819c062d69105bf96";
+    let digest = "b59d241f0d5b8224eaecb9916c2bedd45a6450b3f2f84847b370c82d67fbd8db";
     assert_eq!(output["digest"], digest);
     let restored = sim_store::load(&save).unwrap();
     let mut expected = sim_core::campaign::velin(42).unwrap();

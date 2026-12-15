@@ -76,7 +76,7 @@ impl SpatialLayout {
                 || room.min.z > room.max.z
                 || self.rooms[..index].iter().any(|other| {
                     other.id == room.id
-                        || ((source.campaign.as_ref().is_none_or(|c| c.version != 4)
+                        || ((source.campaign.as_ref().is_none_or(|c| c.version < 4)
                             || (Some(&room.id) != self.exterior.as_ref()
                                 && Some(&other.id) != self.exterior.as_ref()))
                             && room.level == other.level
@@ -143,23 +143,11 @@ impl SpatialLayout {
     ) -> Result<()> {
         let outside = self.exterior.as_deref().ok_or("no district exterior")?;
         let source = interiors.get(&actor.id).map_or(outside, String::as_str);
-        let ends = &self
-            .connections
-            .iter()
-            .find(|c| c.id == connection)
-            .ok_or("unknown connection")?
-            .ends;
-        let i = usize::from(ends[1].space == source);
-        if origin != Origin::External
-            || bound != Some(actor.id)
-            || actor.location != self.district
-            || ends[i].space != source
-            || ends[1 - i].space != destination
-            || !self.contains(source, at)
+        if origin != Origin::External || bound != Some(actor.id) || actor.location != self.district
         {
             return Err("unavailable connection".into());
         }
-        at.require_contact(ends[i].at, 145)?;
+        self.traverse(source, connection, destination, at)?;
         if destination == outside {
             interiors.remove(&actor.id);
         } else {
@@ -167,11 +155,36 @@ impl SpatialLayout {
         }
         Ok(())
     }
+
+    pub(crate) fn traverse(
+        &self,
+        source: &str,
+        connection: &str,
+        destination: &str,
+        at: YardPoint,
+    ) -> Result<&Site> {
+        let ends = &self
+            .connections
+            .iter()
+            .find(|c| c.id == connection)
+            .ok_or("unknown connection")?
+            .ends;
+        let i = usize::from(ends[1].space == source);
+        if ends[i].space != source || ends[1 - i].space != destination || !self.contains(source, at)
+        {
+            return Err("unavailable connection".into());
+        }
+        at.require_contact(ends[i].at, 145)?;
+        Ok(&ends[1 - i])
+    }
 }
 
 impl World {
     pub fn space(&self, actor: PersonId) -> Option<&str> {
         let layout = self.spatial_layout()?;
+        if let Some(agent) = self.routine(actor) {
+            return Some(&agent.position.space);
+        }
         if self.people.get(&actor)?.location != layout.district {
             return None;
         }
@@ -186,6 +199,9 @@ impl World {
         interiors: &BTreeMap<PersonId, String>,
         input: &Envelope,
     ) -> Result<()> {
+        if matches!(input.command, Command::RoutineStep(_)) {
+            return Ok(());
+        }
         if let Command::Transfer { recipient, .. } = input.command
             && interiors.get(&input.actor) != interiors.get(&recipient)
         {
@@ -212,7 +228,7 @@ impl World {
         };
         // V4 shares district X/Z with street contacts. Restrict each projection
         // before the ordinary station, custody and reach checks run.
-        if self.campaign().is_some_and(|c| c.version == 4) {
+        if self.campaign().is_some_and(|c| c.version >= 4) {
             let at = match &input.command {
                 Command::ActivityContact { action, at }
                     if match action {

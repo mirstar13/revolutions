@@ -395,6 +395,22 @@ impl World {
                 _ => false,
             };
         }
+        if self.routines.is_some() {
+            for event in &self.events {
+                if let EventKind::Routine { fatigue, .. } = event.kind {
+                    let [id] = event.participants.as_slice() else {
+                        return Err("invalid outcome participants".into());
+                    };
+                    let mut condition = conditions
+                        .get(id)
+                        .copied()
+                        .unwrap_or_default()
+                        .on_day(event.tick);
+                    condition.fatigue = fatigue;
+                    conditions.insert(*id, condition);
+                }
+            }
+        }
         if self.conditions != conditions {
             return Err("character condition disagrees with journal".into());
         }
