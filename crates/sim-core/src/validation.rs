@@ -4,6 +4,17 @@ use std::collections::{BTreeMap, BTreeSet};
 fn unique<T: Ord>(ids: impl Iterator<Item = T>, expected: usize) -> bool {
     ids.collect::<BTreeSet<_>>().len() == expected
 }
+
+// Most journal reference lists have zero to three elements. Avoid allocating
+// three trees per event while retaining bounded work for large participant sets.
+fn unique_references<T: Ord>(ids: &[T]) -> bool {
+    if ids.len() <= 8 {
+        ids.iter().enumerate().all(|(i, id)| !ids[..i].contains(id))
+    } else {
+        unique(ids.iter(), ids.len())
+    }
+}
+
 impl Scenario {
     pub fn validate(&self) -> Result<()> {
         if let Some(campaign) = &self.campaign {
@@ -504,9 +515,9 @@ impl World {
             {
                 return Err("invalid history audience".into());
             }
-            if !unique(e.participants.iter(), e.participants.len())
-                || !unique(e.organizations.iter(), e.organizations.len())
-                || !unique(e.institutions.iter(), e.institutions.len())
+            if !unique_references(&e.participants)
+                || !unique_references(&e.organizations)
+                || !unique_references(&e.institutions)
             {
                 return Err("duplicate history participant".into());
             }
@@ -722,5 +733,18 @@ impl World {
             }
         }
         Ok(())
+    }
+}
+
+#[test]
+fn journal_uniqueness_matches_tree_for_short_and_long_lists() {
+    for size in 0..=32 {
+        let mut ids: Vec<_> = (0..size).collect();
+        assert!(unique_references(&ids));
+        for duplicate in 0..size {
+            ids.push(duplicate);
+            assert!(!unique_references(&ids));
+            ids.pop();
+        }
     }
 }
