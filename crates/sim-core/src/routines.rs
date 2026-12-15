@@ -158,12 +158,17 @@ pub struct Agent {
     pub interruptions: u32,
     pub resumptions: u32,
     pub travel: u8,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    offstage_travel: u8,
     retry: u8,
     attempts: u8,
     ate: bool,
     returned: bool,
     social: bool,
     abandoned: bool,
+}
+fn is_zero(i: &u8) -> bool {
+    *i == 0
 }
 impl Agent {
     fn new(position: Site) -> Self {
@@ -182,6 +187,7 @@ impl Agent {
             interruptions: 0,
             resumptions: 0,
             travel: 0,
+            offstage_travel: 0,
             retry: 0,
             attempts: 0,
             ate: false,
@@ -194,6 +200,7 @@ impl Agent {
         self.task = None;
         self.performing = false;
         self.travel = 0;
+        self.offstage_travel = 0;
     }
     fn reserve(&mut self, task: Task, reason: Reason) {
         self.release();
@@ -631,6 +638,7 @@ impl World {
                 return Err("invalid resident checkpoint".into());
             }
             a.position.at = s.at;
+            a.offstage_travel = 0;
             match &s.status {
                 Contact::Blocked => return self.fail(id, a, task.place, Reason::Blocked),
                 Contact::Moving => {
@@ -653,11 +661,11 @@ impl World {
         } else {
             // Preserve a known safe anchor until the next logical arrival.
             if !a.performing {
-                a.travel += 1;
+                a.offstage_travel += 1;
                 if !a
                     .position
                     .at
-                    .near(goal.contact.at, i64::from(a.travel) * 390)
+                    .near(goal.contact.at, i64::from(a.offstage_travel) * 390)
                 {
                     return Ok(());
                 }
@@ -665,6 +673,7 @@ impl World {
             goal.contact.at
         };
         a.travel = 0;
+        a.offstage_travel = 0;
         if let Some(link) = goal.connection {
             let c = map
                 .connections

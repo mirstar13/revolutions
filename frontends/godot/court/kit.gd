@@ -131,6 +131,7 @@ func portal(at: Vector3, side: int, caption: String) -> void:
 
 func sliding_door(at: Vector3) -> void:
     var panel := StaticBody3D.new()
+    panel.set_meta("passage", true)
     add_child(panel)
     panel.position = at
     box(Vector3(0,1.16,0),Vector3(1.58,2.32,.09),"teal",true,panel)
@@ -160,6 +161,7 @@ func stairs(at: Vector3) -> void:
         box(at+Vector3(0,.2*i+.1,-.3*i-.15),Vector3(2,.2,.3),"stone")
         box(at+Vector3(0,.2*i+.2,-.3*i-.04),Vector3(2,.018,.08),"rust")
     var slope := StaticBody3D.new()
+    slope.set_meta("walk_slope", true)
     add_child(slope)
     slope.position = at+Vector3(0,1.54,-2.4)
     slope.rotation.x = atan2(3.2,4.8)

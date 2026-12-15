@@ -1,0 +1,209 @@
+extends "res://architecture_smoke.gd"
+## One continuous morning on the normal campaign clock. The observer starts
+## upstairs. Only Mira receives movement input. No NPC transforms are set.
+
+var camera := Camera3D.new()
+var caption := Label.new()
+var observed := {}
+var last_body: CharacterBody3D
+var last_point := Vector3.ZERO
+var walked := 0.0
+var descent := 0.0
+var stage := ""
+var overlay := CanvasLayer.new()
+var stills := OS.get_environment("RESIDENT_SHOTS")
+var captured := {}
+
+func until(seconds: float) -> void:
+    for frame in 9000:
+        if game.district_elapsed >= seconds or game.population.halted: break
+        await physics_frame
+
+func note(label: String) -> void:
+    stage = label
+    print("t=%.2f  %s  %s" % [game.district_elapsed,game.state.space,label])
+
+func _run() -> void:
+    game=preload("res://main.tscn").instantiate()
+    root.add_child(game)
+    actor=game.yard.pawn
+    # Setup an authorized upstairs checkpoint before observation starts.
+    check(game._receive(game.bridge.cross_connection("court.entry","court.1",-2720,4540)),"Enter the court")
+    check(game._receive(game.bridge.cross_connection("court.stairs","court.2",-2820,3800)),"Enter Oren's floor")
+    game.yard.hud.get_parent().visible = false
+    root.add_child(camera)
+    camera.fov = 63
+    # Keep nearby action prompts on the gameplay cameras, away from the review lens.
+    camera.set_cull_mask_value(16, false)
+    game.yard.companion.figure.label.layers = 1 << 15
+    camera.make_current()
+    root.add_child(overlay)
+    overlay.add_child(caption)
+    caption.position = Vector2(32,26)
+    caption.add_theme_color_override("font_color",Color("fff1cf"))
+    caption.add_theme_color_override("font_outline_color", Color("141b1be8"))
+    caption.add_theme_constant_override("outline_size",7)
+    caption.add_theme_font_size_override("font_size",24)
+    physics_frame.connect(observe_route)
+    note("Workers’ Court    /    Oren Hale")
+    await frames(10)
+    await walk(-29.15,39.2)
+    await until(12.5)
+    check(game.spaces.room.doors[0].open,"Oren opened his bedroom door")
+    await until(18.5)
+    await walk(-28.2,38)
+    await cross("court.1")
+    note("Morning shift    /    downstairs")
+    await until(24.4)
+    await walk(-28.2,45)
+    await cross("clinic.street")
+    note("Crossing the quarter    /    Velin Works")
+    await walk(-27.2,47.7)
+    await walk(-4.5,47.7)
+    await walk(-4.5,35.6)
+    await walk(-6.3,34.4)
+    await walk(-6.3,21.2)
+    await face(-5.9,22.2)
+    await key(KEY_E)
+    check(game.state.companion.order == "Following","Neri joins Mira")
+    note("Canal Clinic    /    Mira and Neri")
+    await walk(-2.75,21.2)
+    await walk(-2.75,24.9)
+    await frames(30)
+    await cross("clinic.intake")
+    note("Reception    /    Sela Thorn and Ada Kest")
+    await walk(0,26.35)
+    await frames(215)
+    check(game.yard.companion.position.y>39,"Companion followed inside")
+    check(game.population.bodies.has(3) and game.population.bodies[3].row.performing, "Officer on duty")
+    check(game.population.bodies.has(5) and game.population.bodies[5].row.place=="Waiting", "Ada responds to the shortage")
+    await walk(0,27.8)
+    await frames(24)
+    await cross("clinic.street")
+    note("Velin Works    /    approach")
+    await walk(-2.75,16)
+    await walk(4.2,10.1)
+    await frames(28)
+    await cross("workshop.office")
+    await walk(5.2,14.75)
+    note("Shift office    /    Lev Orra")
+    # Let the shot follow actual arrivals, even if an approach takes longer.
+    var on_break := false
+    var back := false
+    var state_before: Dictionary
+    for i in 5600:
+        if game.district_elapsed > 143: break
+        var worker = game.population.bodies.get(2)
+        if worker and worker.row.performing:
+            if worker.row.place == "Packing" and not on_break and not stage.begins_with("Packing"):
+                note("Packing    /    Oren Hale")
+            if worker.row.place == "Break" and not on_break:
+                note("Rest break    /    batch on hold")
+                state_before = JSON.parse_string(game.bridge.inspect_residents()).value.agents[0].activity
+                check(state_before.suspended != null and state_before.suspended.progress > 0,"Stored unfinished packing")
+                on_break = true
+            if on_break and worker.row.place == "Packing" and not back:
+                note("Back at the bench    /    finishing the same batch")
+                var resumed: Dictionary = JSON.parse_string(game.bridge.inspect_residents()).value.agents[0].activity
+                check(resumed.task.progress == state_before.suspended.progress, "Preserved progress through rest")
+                back = true
+        if back and worker and worker.row.place == "Bed":
+            note("Shift finished    /    returning home")
+            break
+        await physics_frame
+    check(on_break and back, "Visible rest and resumed work")
+    var inspection: Dictionary=JSON.parse_string(game.bridge.inspect_residents()).value
+    var oren: Dictionary=inspection.agents.filter(func(r):return r.id==2)[0].activity
+    print("Oren ",oren," walked ",walked," descent ",descent," observed ",observed)
+    check(oren.resumptions==1 and oren.interruptions==1 and oren.failures==0,"One interruption and one resumption")
+    await frames(320)
+    await walk(6.6,14.1)
+    await frames(24)
+    await cross("clinic.street")
+    await frames(430)
+    inspection=JSON.parse_string(game.bridge.inspect_residents()).value
+    oren=inspection.agents.filter(func(r):return r.id==2)[0].activity
+    check(oren.attended and oren.task.place=="Bed","Work finished, returning to his residence")
+    check(observed.has("Breakfast") and observed.has("Break") and observed.has("Packing") and walked>43 and descent>2.6,"Full physical movement and contextual activity")
+    check(game.population.rejected==0 and game.population.accepted>=43,"Bounded district commands")
+    check(game.state.actor==1,"Mira remains controlled")
+    physics_frame.disconnect(observe_route)
+    game.queue_free()
+    await frames(4)
+    if not failures: print("Living inhabitants passed")
+    quit(1 if failures else 0)
+
+func observe_route() -> void:
+    var worker = game.population.bodies.get(2)
+    if worker:
+        if worker == last_body:
+            var delta: float = last_point.distance_to(worker.position)
+            walked += delta
+            if game.state.space=="court.1":
+                descent += maxf(0,last_point.y-worker.position.y)
+            if delta>.20:
+                check(false,"Discontinuous resident motion t=%.3f %.3f %s -> %s" % [game.district_elapsed,delta,last_point,worker.position])
+        last_body = worker
+        last_point = worker.position
+        if worker.row.performing: observed[worker.row.place]=true
+    elif last_body:
+        last_body = null
+    if DisplayServer.get_name()=="headless": return
+    film(worker)
+
+func shot(from: Vector3, to: Vector3) -> void:
+    camera.global_position = from
+    camera.look_at(to)
+    camera.make_current()
+
+func film(worker) -> void:
+    var t: float = game.district_elapsed
+    caption.text = "VELIN     /     %02d:%02d       %s" % [int(t)/60,int(t)%60,stage]
+    var person: Vector3 = worker.position if worker else actor.position
+    match game.state.space:
+        "court.2":
+            if t<2.1: shot(Vector3(-25.26,41.65,40.5),person+Vector3.UP)
+            elif t<3.7: shot(Vector3(-23.56,41.65,44.86),person+Vector3.UP)
+            elif t<12.5: shot(Vector3(-25.2,41.56,44.88),person+Vector3.UP*.96)
+            else: shot(Vector3(-27.94,41.8,37.7),person+Vector3.UP)
+        "court.1":
+            shot(Vector3(-27.44,42.15,45.55),person+Vector3.UP)
+        "clinic.street":
+            if t<35 and worker:
+                shot(person+Vector3(1.7,1.66,2.4),person+Vector3.UP*1.04)
+            elif t<40 and worker:
+                shot(person+Vector3(2.35,1.84,1.75),person+Vector3.UP)
+            elif t<47:
+                shot(actor.position+Vector3(1.8,2.12,-3.15),actor.position+Vector3.UP)
+            elif worker and t>110:
+                shot(person+Vector3(-1.95,1.75,-2.4),person+Vector3.UP)
+            elif worker:
+                shot(person+Vector3(-1.85,1.84,2.4),person+Vector3.UP)
+            else:
+                shot(actor.position+Vector3(-1.85,1.84,2.4),actor.position+Vector3.UP)
+        "clinic.intake":
+            if t < 46.5: shot(Vector3(-1.84,41.75,28.17),Vector3(.32,41.1,24.61))
+            elif t < 49: shot(Vector3(-1.47,41.73,25.86),Vector3(-.12,41.3,23.85))
+            else: shot(Vector3(3.92,41.63,27.76),Vector3(1.32,41.03,25.3))
+        "workshop.office":
+            if stage.begins_with("Shift office") and t<65:
+                shot(Vector3(8.27,41.73,12.53),Vector3(6.5,41.25,10.65))
+            elif worker:
+                if worker.row.place == "Break":
+                    shot(Vector3(6.7,41.43,17.36),person+Vector3.UP*.98)
+                elif worker.row.place=="Bed":
+                    shot(Vector3(5,41.6,12.6),person+Vector3.UP)
+                else:
+                    var close := .5 + .5 * cos(t * .29)
+                    shot(Vector3(6.54+close*.59,41.66,19.43),person+Vector3(0,1.15,.28))
+            else:
+                shot(Vector3(8.9,41.67,16.3),Vector3(6.6,40.65,14))
+    if stills.is_empty(): return
+    for moment in [1,3,8,14,21,23,31,34,37,42,46,49,54,63,69,80,87,93,97,100,107,115,120,128,135]:
+        if t>=moment and not captured.has(moment):
+            captured[moment]=true
+            photo.call_deferred(str(moment))
+
+func photo(label: String) -> void:
+    await RenderingServer.frame_post_draw
+    check(root.get_texture().get_image().save_jpg(stills+label+".jpg",.95)==OK,"Save "+label)

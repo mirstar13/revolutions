@@ -15,10 +15,13 @@ func _run() -> void:
     var scene = preload("res://main.tscn").instantiate()
     root.add_child(scene)
     await frames(6)
-    # Keep the original street/companion benchmark cohort when hall staff change.
-    for id in scene.state.appearances:
-        if int(id) != int(scene.state.civic.steward):
-            looks[id] = scene.state.appearances[id]
+    # Freeze the original seed-42 street/companion iteration at 736839f.
+    # Some of these residents now start indoors and leave the street budget.
+    var cohort := PackedInt32Array([1,11,17,18,19,2,22,23,24,29,3,39,4,5,6,7,8,9])
+    var fitting: Dictionary = JSON.parse_string(scene.bridge.review_appearances(cohort))
+    check(fitting.ok, "Review cohort")
+    for id in cohort:
+        looks[str(id)] = fitting.value[str(id)]
     scene.queue_free()
     await process_frame
     root.add_child(studio)

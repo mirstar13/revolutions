@@ -1,0 +1,103 @@
+extends "res://workshop_smoke.gd"
+## Physical <-> abstract ownership, physical blockage and reconstruction.
+var game
+var slot := ProjectSettings.globalize_path("user://residents-%s.db"%OS.get_process_id())
+
+func row(id: int) -> Dictionary:
+    var info: Dictionary = JSON.parse_string(game.bridge.inspect_residents()).value
+    for resident in info.agents:
+        if resident.id == id: return resident
+    check(false,"Missing persistent resident")
+    return {}
+
+func step_to(index: int) -> void:
+    for i in 13000:
+        if game.state.routines.interval >= index or game.population.halted: break
+        await physics_frame
+    check(game.state.routines.interval==index and not game.population.halted,"Reached district interval "+str(index))
+
+func reload_floor() -> void:
+    var before: Dictionary = JSON.parse_string(game.bridge.inspect_residents()).value
+    var items: Dictionary = game.state.inventory
+    var bridge = game.bridge
+    var saved: Dictionary = JSON.parse_string(bridge.save_campaign(slot))
+    check(saved.ok,"SQLite save")
+    game.queue_free()
+    await process_frame
+    game = preload("main.tscn").instantiate()
+    root.add_child(game)
+    await frames(4)
+    check(game.bridge==bridge and game.state==saved.value,"Scene replacement")
+    check(game._receive(bridge.load_campaign(slot),false,true),"SQLite load")
+    await frames(5)
+    check(JSON.parse_string(bridge.inspect_residents()).value==before and game.state.inventory==items,"No reset or extra transfer")
+    check(absf(game.district_elapsed-before.interval*3)<.3, "Local clock restored")
+    for body in game.population.bodies.values():
+        check(body.rig.appearance==body.row.appearance,"Same fitted resident")
+        check(not game.yard.block.street_residents.has(body.id),"Only one representation")
+
+func _run() -> void:
+    game=preload("main.tscn").instantiate()
+    root.add_child(game)
+    await frames(12)
+    var bridge = game.bridge
+    if game.resident_inspector:
+        var unchanged: Dictionary = JSON.parse_string(bridge.inspect_residents())
+        await key(KEY_F1)
+        await key(KEY_F2)
+        check(game.resident_inspector.visible and game.resident_inspector.label.text.contains("Tier"),"Developer selection")
+        check(JSON.parse_string(bridge.inspect_residents())==unchanged,"Read-only overlay")
+        await key(KEY_F1)
+    check(not game.state.routines.has("agents") and not game.state.campaign.has("routines"),"No private activity plan in ordinary view")
+    check(not game.population.bodies.has(2) and row(2).activity.position.space=="court.2","Abstract upstairs")
+    await step_to(11)
+    check(game.population.bodies.has(2) and row(2).activity.travel>0,"En route")
+    await reload_floor()
+    # Only the observer changes floor. Oren continues independently.
+    game.yard.pawn.reset_at(Vector3(4.2,0,10.1))
+    await key(KEY_X)
+    await frames(5)
+    check(not game.population.bodies.has(2) and row(2).activity.task.place=="Packing","Unmount while travelling")
+    game.yard.pawn.reset_at(Vector3(5,40,14))
+    await step_to(25)
+    check(game.population.bodies.has(2) and row(2).activity.performing,"Joined workshop")
+    await reload_floor()
+    for i in 2:
+        await key(KEY_X)
+        check(not game.population.bodies.has(2),"Demoted in workshop")
+        await frames(185)
+        await key(KEY_X)
+        await frames(8)
+        check(game.population.bodies.has(2),"Promoted again")
+    for i in 2000:
+        if game.population.bodies[2].row.place=="Break":break
+        await physics_frame
+    check(row(2).activity.suspended!=null,"Rest retains the unfinished job")
+    await reload_floor()
+    await key(KEY_X)
+    await step_to(39)
+    check(row(2).activity.resumptions==1 and not game.population.bodies.has(2),"Resumed while off stage")
+    await reload_floor()
+    check(game._receive(bridge.advance_days(1)), "Abstract settlement")
+    check(row(2).activity.completions>=4 and row(2).activity.resumptions==1,"No duplicate completion")
+    # New campaign with a box moved into the approach after path planning.
+    check(game._receive(bridge.initialize_district(42),false,true),"Restart")
+    game.yard.pawn.reset_at(Vector3(4.2,0,10.1))
+    await key(KEY_X)
+    game.yard.pawn.reset_at(Vector3(5,40,15))
+    await frames(30)
+    var blocker := StaticBody3D.new()
+    game.add_child(blocker)
+    game.yard._collision_box(blocker, Vector3(6.6,41,12.7),Vector3(7,2,.56))
+    await step_to(13)
+    var agent: Dictionary = row(6).activity
+    check(agent.failures==2 and agent.task==null and agent.reason=="Blocked","Bounded recovery, released desk")
+    check(game.population.navigation.requests<12 and game.population.rejected==0,"No per-frame retries")
+    blocker.queue_free()
+    check(game._receive(bridge.advance_days(1)), "Reset at next day")
+    check(row(6).activity.task.place=="Desk","New shift can claim desk")
+    game.queue_free()
+    await process_frame
+    if FileAccess.file_exists(slot): DirAccess.remove_absolute(slot)
+    if not failures: print("Resident continuity passed")
+    quit(1 if failures else 0)

@@ -1,6 +1,8 @@
 extends Node3D
 ## Presentation only. Every persistent transition goes through SimBridge.
 
+var resident_inspector: PanelContainer
+var population := preload("residents/population.gd").new()
 var spaces := preload("court/spaces.gd").new()
 var bridge
 var activity_sampler := preload("res://activity_sampler.gd").new()
@@ -18,7 +20,7 @@ const Yard = preload("res://service_yard.gd")
 
 @export var district_enabled := true
 
-const DISTRICT_DAY_SECONDS := 60.0
+const DISTRICT_DAY_SECONDS := 240.0
 var district_elapsed := 0.0
 var yard: Yard
 var journal: PanelContainer
@@ -52,6 +54,9 @@ func _ready() -> void:
     _build_district_indicators()
     _receive(JSON.stringify(response))
     _set_journal(false)
+    if OS.is_debug_build() and bridge.has_method("inspect_residents") and OS.get_cmdline_user_args().has("--inspect-residents"):
+        resident_inspector = preload("residents/inspector.gd").new()
+        journal.get_parent().add_child(resident_inspector)
 
 func _build_district_indicators() -> void:
     yard._box(yard, Vector3(6.7, 2.25, -2.00), Vector3(3.6, 1.42, 0.10), "#293439")
@@ -126,7 +131,10 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         if spaces.room: yard.flash_notice(status.text)
         return false
     var previous: String = state.get("space", "")
+    var previous_day: int = state.get("tick",-1)
     state = response.value
+    if restored or previous_day != state.tick:
+        district_elapsed = state.routines.interval * state.routines.seconds if state.has("routines") else 0.0
     if previous != state.get("space", "") or restored:
         spaces.mount(self,restored)
     var actor: Dictionary = active_person()
@@ -165,6 +173,7 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         if yard.block.quarter != null:
             yard.block.quarter.update_lending(yard, state.get("lending_office", {}))
             yard.block.quarter.update_cooperative(yard, state.get("cooperative", {}))
+    population.project(self, restored)
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
     var lines := PackedStringArray()
@@ -321,7 +330,6 @@ func _save() -> void:
 func _load() -> void:
     if _receive(bridge.load_campaign(_save_path()), false, true):
         activity_sampler.reset()
-        district_elapsed = 0.0
         status.text = "Campaign loaded · " + (spaces.room.title if spaces.room else "entrance checkpoint")
 
 func _show_dialogue(encoded: String) -> void:
@@ -406,6 +414,8 @@ func _yard_action(action: String, at: Vector3) -> void:
             yard.reset_position()
 
 func _physics_process(delta: float) -> void:
+    if yard and not yard.paused:
+        population.execute(self, delta)
     if yard and not yard.paused and not yard.console_focused:
         spaces.update(self,delta)
     if local_condition.is_empty() or yard == null or not yard.pawn.movement_enabled:
@@ -426,10 +436,21 @@ func _physical_sample(kind: String, sample: int) -> void:
 func _process(delta: float) -> void:
     if bridge == null or journal == null:
         return
+    if resident_inspector and state.has("routines"):
+        resident_inspector.update(self,delta)
     if district_enabled and not journal.visible and state.tick < 10_000:
         district_elapsed += delta
-        if district_elapsed >= DISTRICT_DAY_SECONDS:
-            district_elapsed -= DISTRICT_DAY_SECONDS
+        if state.has("routines"):
+            var beat: Dictionary = state.routines
+            var end: float = beat.seconds * beat.intervals
+            if district_elapsed >= end and beat.interval < beat.intervals-1:
+                # Explicit strategic skip resolves the unplayed remainder abstractly.
+                _receive(bridge.advance_days(1))
+            elif district_elapsed >= beat.seconds * (beat.interval+1):
+                population.step(self)
+                if state.routines.interval == beat.intervals:
+                    _receive(bridge.advance_days(1))
+        elif district_elapsed >= 60.0:
             _receive(bridge.advance_days(1))
     if observe and journal.visible:
         observe_elapsed += delta
@@ -445,6 +466,9 @@ func _input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
         return
     if event is InputEventKey and event.pressed and not event.echo:
+        if resident_inspector and state.has("routines") and resident_inspector.handle(event.physical_keycode):
+            get_viewport().set_input_as_handled()
+            return
         if event.physical_keycode in [KEY_TAB, KEY_ESCAPE]:
             _set_journal(not journal.visible)
             get_viewport().set_input_as_handled()

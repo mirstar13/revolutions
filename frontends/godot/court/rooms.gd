@@ -135,6 +135,17 @@ func works(state: Dictionary, _room: Dictionary) -> void:
     if state.campaign.version==3: return
     furniture("bench",Vector3(8.9,0,18.8),Vector3(1.8,.93,.76),"shift.pack")
     signboard(Vector3(8.56,2,20.04),"PACKING",2,-1)
+    if state.campaign.version >= 5:
+        chair(Vector3(8.7,0,15.25))
+        box(Vector3(8.3,2.95,18.3),Vector3(1.48,.08,.23),"steel")
+        box(Vector3(8.3,2.89,18.3),Vector3(1.38,.05,.16),"light")
+        pipe(Vector3(8.3,3,18.3),Vector3(8.3,4,18.3),.028,"steel")
+        var task_light := OmniLight3D.new()
+        task_light.position = Vector3(8.3,2.65,18.3)
+        task_light.omni_range = 3.8
+        task_light.light_color = Color("ffe6bf")
+        task_light.light_energy = 1.25
+        add_child(task_light)
     # Roller feed and press frame
     box(Vector3(4.75,.48,17.4),Vector3(2,.96,2.8),"teal",true)
     for i in 12:

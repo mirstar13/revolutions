@@ -16,6 +16,7 @@ func mount(game: Node3D, restored: bool) -> void:
     var yard = game.yard
     var state: Dictionary = game.state
     if room:
+        game.remove_child(room)
         room.queue_free()
         room = null
     if not street and state.has("spatial"):

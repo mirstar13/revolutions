@@ -182,6 +182,21 @@ impl SimBridge {
 
     #[cfg(debug_assertions)]
     #[func]
+    fn review_appearances(&self, ids: PackedInt32Array) -> GString {
+        response((|| {
+            let world = self.world.as_ref().ok_or("simulation not initialized")?;
+            let mut looks = serde_json::json!({});
+            for &id in ids.as_slice() {
+                let person = PersonId(u32::try_from(id).map_err(|_| "invalid appearance id")?);
+                looks[id.to_string()] =
+                    serde_json::json!(world.appearance(person).ok_or("unknown appearance")?);
+            }
+            Ok(looks)
+        })())
+    }
+
+    #[cfg(debug_assertions)]
+    #[func]
     fn inspect_residents(&self) -> GString {
         response((|| {
             let world = self.world.as_ref().ok_or("simulation not initialized")?;
