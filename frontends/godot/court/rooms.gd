@@ -1,40 +1,60 @@
 extends "kit.gd"
 
+const LANDING_HEIGHTS = {"court.stairs":{"court.1":3.2}}
+# Keys match the Rust manifest. Coordinates of local destinations are in
+# district metres, relative to this presentation volume, like the furniture.
 const PLANS = {
-    "workshop.office":["works","VELIN WORKS","brick","steel","ffcc92",4.1],
-    "clinic.intake":["clinic","CANAL CLINIC","cream","teal","d2f3ff",3.3],
-    "court.1":["home","WORKERS’ COURT  /  1","lime","sage","ffcd8e",3.2],
-    "court.2":["home","WORKERS’ COURT  /  2","ochre","wood","ffdda7",3.2]
+    "workshop.office":{
+        "builder":"works", "title":"VELIN WORKS", "height":4.1,
+        "wall":"brick", "dado":"steel", "light":"ffcc92",
+        "anchors":{"office":Vector3(6.6,0,12.5), "packing":Vector3(8.9,0,17.55),
+            "press":Vector3(6.5,0,17.4), "stock":Vector3(4.54,0,10.3)}},
+    "clinic.intake":{
+        "builder":"clinic", "title":"CANAL CLINIC", "height":3.3,
+        "wall":"cream", "dado":"teal", "light":"d2f3ff",
+        "anchors":{"reception":Vector3(0,0,25.9), "waiting":Vector3(-2.7,0,26.8),
+            "treatment.door":Vector3(2.4,0,24), "treatment.staff":Vector3(2.4,0,21.6)}},
+    "court.1":{
+        "builder":"home", "title":"WORKERS’ COURT  /  1", "height":3.2,
+        "wall":"lime", "dado":"sage", "light":"ffcd8e", "locker":2, "address":0,
+        "anchors":{"hall":Vector3(-28.2,0,44.08), "kitchen":Vector3(-25.5,0,44.08),
+            "bedroom.door":Vector3(-23.56,0,42.4), "bedroom":Vector3(-23.56,0,39.15),
+            "storage":Vector3(-21.6,0,42.22)}},
+    "court.2":{
+        "builder":"home", "title":"WORKERS’ COURT  /  2", "height":3.2,
+        "wall":"ochre", "dado":"wood", "light":"ffdda7", "locker":3, "address":1,
+        "anchors":{"hall":Vector3(-28.2,0,41.6), "kitchen":Vector3(-24.4,0,43.04),
+            "bedroom.door":Vector3(-23.56,0,42.4), "bedroom":Vector3(-23.56,0,39.15),
+            "storage":Vector3(-25.74,0,43.04)}}
 }
 var title: String
 var locker := 0
-var plan: Array
+var plan: Dictionary
 var base := 40.0
 
 func furnish(host: Node3D, room: Dictionary, state: Dictionary) -> void:
     start(host)
     position.y = base
     plan = PLANS[room.id]
-    title = plan[1]
+    title = plan.title
     var lo := Vector3(room.min.x,0,room.min.z)*.01
     var hi := Vector3(room.max.x,0,room.max.z)*.01
-    if state.campaign.version==3: hi.z=15.8
     var center := (lo+hi)*.5
     var w := hi.x-lo.x
     var depth := hi.z-lo.z
-    var h: float = plan[5]
+    var h: float = plan.height
     var tall: bool = room.id=="court.1"
     var roof := h*2 if tall else h
-    box(center-Vector3.UP*.1,Vector3(w,.2,depth),"wood" if plan[0]=="home" else "stone",true)
+    box(center-Vector3.UP*.1,Vector3(w,.2,depth),"wood" if plan.builder=="home" else "stone",true)
     box(center+Vector3.UP*(roof+.1),Vector3(w,.2,depth),"stone",true)
     for side in [-1,1]:
         var x: float = center.x+side*w*.5
         var z: float = center.z+side*depth*.5
-        box(Vector3(x,roof*.5,center.z),Vector3(.2,roof,depth),plan[2],true)
-        box(Vector3(center.x,roof*.5,z),Vector3(w,roof,.2),plan[2],true)
+        box(Vector3(x,roof*.5,center.z),Vector3(.2,roof,depth),plan.wall,true)
+        box(Vector3(center.x,roof*.5,z),Vector3(w,roof,.2),plan.wall,true)
         for y in [.08,.66,1.26,h-.12]:
             var thickness := 1.15 if y==.66 else .11
-            var skin: String = plan[3] if y==.66 else "steel"
+            var skin: String = plan.dado if y==.66 else "steel"
             box(Vector3(x-side*.11,y,center.z),Vector3(.06,thickness,depth),skin)
             box(Vector3(center.x,y,z-side*.11),Vector3(w,thickness,.06),skin)
         window(Vector3(center.x+side*(w*.5-1.42),1.96,lo.z+.2),1,true)
@@ -44,8 +64,8 @@ func furnish(host: Node3D, room: Dictionary, state: Dictionary) -> void:
     hum.configure(preload("../assets/industrial/relay_hum.wav"),2,12)
     hum.position = center+Vector3.UP*2
     add_child(hum)
-    hum.set_level(-20 if plan[0]=="works" else -33,.71 if plan[0]=="works" else 1.19)
-    call(plan[0],state,room)
+    hum.set_level(-20 if plan.builder=="works" else -33,.71 if plan.builder=="works" else 1.19)
+    call(plan.builder,state,room)
     bake()
 
 func lamp(at: Vector3) -> void:
@@ -54,8 +74,9 @@ func lamp(at: Vector3) -> void:
     var l := OmniLight3D.new()
     l.position = at-Vector3.UP*.27
     l.omni_range = 6.4
-    l.light_color = Color(plan[4])
+    l.light_color = Color(plan.light)
     l.light_energy = 1.13
+    l.shadow_enabled = at.z < 14 or (at.z>20 and at.z<24) or at.z>42
     add_child(l)
 
 func furniture(key: String, at: Vector3, size: Vector3, id: String) -> void:
@@ -75,8 +96,8 @@ func shelf(at: Vector3) -> void:
             box(a+Vector3(0,0,.203),Vector3(.24,.09,.01),"cream")
 
 func chair(at: Vector3) -> void:
-    box(at+Vector3.UP*.45,Vector3(.55,.09,.55),plan[3])
-    box(at+Vector3(0,.76,-.25),Vector3(.55,.61,.07),plan[3])
+    box(at+Vector3.UP*.45,Vector3(.55,.09,.55),plan.dado)
+    box(at+Vector3(0,.76,-.25),Vector3(.55,.61,.07),plan.dado)
     for x in [-.22,.22]:
         for z in [-.22,.22]:
             pipe(at+Vector3(x,0,z),at+Vector3(x,.46,z),.029,"steel")
@@ -89,6 +110,13 @@ func partition(x: float, z: float, left: float, right: float) -> void:
     sliding_door(Vector3(x,0,z+.14))
 
 func works(state: Dictionary, _room: Dictionary) -> void:
+    box(Vector3(6.6,.01,14.1),Vector3(1.65,.02,1.9),"steel")
+    for x in [5.8,7.4]:
+        for i in 7:
+            box(Vector3(x,.026,13.3+i*.25),Vector3(.16,.015,.14),"ochre").rotation.y=.38
+    signboard(Vector3(6.6,3.21,14.8),"↓   STREET",1.94,-1)
+    for x in [5.86,7.34]:
+        pipe(Vector3(x,3.39,14.8),Vector3(x,4.08,14.8),.025,"steel")
     sites["shift.staff"]=Vector3(6.6,0,10.3)
     furniture("bench",Vector3(6.6,0,11.3),Vector3(1.9,.95,.8),"shift.desk")
     model("monitor",Vector3(6,.94,11.3),.32)
@@ -118,6 +146,12 @@ func works(state: Dictionary, _room: Dictionary) -> void:
     box(Vector3(4.75,2,17.6),Vector3(1.3,.19,.84),"rust")
 
 func clinic(_state: Dictionary, _room: Dictionary) -> void:
+    portal(Vector3(0,0,28.76),-1,"EXIT")
+    for x in [-2.64,-1.47]:
+        box(Vector3(x,1.74,23.18),Vector3(.99,1.35,.06),"teal")
+        box(Vector3(x,1.74,23.22),Vector3(.88,1.24,.04),"linen")
+        for i in 6:
+            box(Vector3(x,2.13-i*.17,23.25),Vector3(.65-i*.054,.063,.02),"red" if i==0 else "blue")
     sites["intake.staff"]=Vector3(0,0,23.8)
     furniture("bench",Vector3(0,0,24.7),Vector3(1.95,.93,.8),"intake")
     model("monitor",Vector3(.57,.94,24.7),-.3)
@@ -139,8 +173,8 @@ func clinic(_state: Dictionary, _room: Dictionary) -> void:
 
 func home(state: Dictionary,room: Dictionary) -> void:
     var lower: bool = room.id=="court.1"
-    locker = 2 if lower else 3
-    var home_view: Dictionary = state.quarter.homes[locker-2]
+    locker = plan.locker
+    var home_view: Dictionary = state.quarter.homes[plan.address]
     var id := room.id as String
     sites["address."+id] = Vector3(home_view.at.x,0,home_view.at.z)*.01
     var cabinet: Dictionary = state.inventory.containers.filter(func(c): return c.id==locker)[0]
@@ -148,12 +182,15 @@ func home(state: Dictionary,room: Dictionary) -> void:
     sites["locker."+str(locker)] = at
     yard._collision_box(self,at+Vector3.UP*.41,Vector3(1,.82,.64))
     if lower:
+        portal(Vector3(-28.2,0,45.79),-1,"COURT")
         stairs(Vector3(-28.2,0,43.6))
         box(Vector3(-22.8,3.3,41.5),Vector3(7.6,.2,9),"stone",true)
         lamp(Vector3(-28.2,6,38.5))
         signboard(Vector3(-28.2,4.83,37.22),"02   /   LANDING",2)
+    else:
+        portal(Vector3(-28.2,0,37.22),1,"STAIRS")
     for z in [38.54,45.22]:
-        box(Vector3(-26.6,1.6,z),Vector3(.16,3.2,3.08 if z<40 else 1.56),plan[3],true)
+        box(Vector3(-26.6,1.6,z),Vector3(.16,3.2,3.08 if z<40 else 1.56),plan.dado,true)
     partition(-23.56,41,-26.6,-19)
     furniture("bed",Vector3(-20.32,0,38.78),Vector3(1.23,.7,2.1),"sleep."+id)
     box(Vector3(-20.32,.62,39.14),Vector3(1.13,.14,1.04),"rust" if lower else "teal")

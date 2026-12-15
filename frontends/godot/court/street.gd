@@ -21,7 +21,11 @@ func build(host: Node3D) -> void:
         box(Vector3(side*17.2,2,21),Vector3(.47,4,26),"brick")
         for z in [11,17,29,33]:
             box(Vector3(side*16.85,2,z),Vector3(.35,4.25,.4),"stone")
-        facade(Vector3(side*6.45,0,8.52),3,3,1,"brick" if side>0 else "stone",true)
+        facade(Vector3(side*6.45,0,8.52),3,3,1,"brick" if side>0 else "stone",true,2.66)
+    for x in [-6.45,6.45]:
+        yard._collision_box(self,Vector3(x,5.4,8.24),Vector3(7.98,7.2,.56))
+    yard._collision_box(self,Vector3(4.2,2.91,9.2),Vector3(3.1,.12,1.36))
+    yard._collision_box(self,Vector3(-2.75,2.91,25.38),Vector3(3.1,.12,1.36))
     portal(Vector3(4.2,0,8.64),1,"04   /   VELIN WORKS")
     for x in [7.6,8.9]:
         model("fan",Vector3(x,2.1,8.6)).scale=Vector3.ONE*.74
@@ -78,6 +82,33 @@ func build(host: Node3D) -> void:
         cable(Vector3(-16.9,6,z),Vector3(16.9,6,z+3))
         for x in [-16.9,16.9]:
             pipe(Vector3(x,0,z if x<0 else z+3),Vector3(x,6.15,z if x<0 else z+3),.085,"steel")
+    # Stone coping and shopfronts along both passages to the hall.
+    for side in [-1,1]:
+        var x: float = side*4.62
+        box(Vector3(x,2.05,29.1),Vector3(.09,4.08,5.97),"teal")
+        for z in [27.2,29.1,31.0]:
+            box(Vector3(x,2,z),Vector3(.28,1.94,1.42),"steel")
+            box(Vector3(x+.17*side,2,z),Vector3(.12,1.72,1.18),"glass")
+            box(Vector3(x+.24*side,1.1,z),Vector3(.29,.12,1.35),"stone")
+        for z in [38.48,55.55]:
+            box(Vector3(17.2*side,1.68,z),Vector3(.48,3.36,8.96 if z<40 else 4.12),"brick")
+            box(Vector3(17.2*side,3.42,z),Vector3(.62,.18,9 if z<40 else 4.2),"stone")
+        for z in [44,50]:
+            box(Vector3(17.2*side,2,z),Vector3(.6,4,.58),"stone")
+        box(Vector3(17.2*side,4,47),Vector3(.62,.56,6.64),"teal")
+        for z in [37.5,41.25,45]:
+            box(Vector3(11.5*side,.026,z),Vector3(9.47,.046,3.68),"stone")
+    box(Vector3(0,.013,46),Vector3(34,.022,23.4),"road")
+    box(Vector3(29.5,.018,49),Vector3(24.6,.02,15.2),"stone")
+    for z in [36,43,48]:
+        for i in 11:
+            box(Vector3(i*1.12-5.6,.031,z),Vector3(.57,.011,.92),"stone")
+    for x in [-11.4,11.4]:
+        for i in 6:
+            box(Vector3(x-1.42+i*.56,1.42,46),Vector3(.54,.44+(i%3)*.28,.73),"sage")
+    box(Vector3(0,2.1,32.13),Vector3(9.25,4.2,.16),"lime")
+    for x in [-3.34,-1.1,1.1,3.34]:
+        window(Vector3(x,2.16,32.24),1,x<0)
     paving()
     bake()
 

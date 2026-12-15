@@ -23,7 +23,8 @@ func mount(game: Node3D, restored: bool) -> void:
         game.add_child(street)
         street.build(yard)
         yard.atmosphere.sunlight.shadow_enabled = true
-        yard.atmosphere.sunlight.directional_shadow_max_distance = 42
+        yard.atmosphere.sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+        yard.atmosphere.sunlight.directional_shadow_max_distance = 28
     exits.clear()
     if restored: yard.reset_position()
     if state.has("spatial"):
@@ -32,7 +33,7 @@ func mount(game: Node3D, restored: bool) -> void:
             for i in 2:
                 if link.ends[i].space != state.space: continue
                 var source: Dictionary = link.ends[i].duplicate()
-                if link.id=="court.stairs" and i==0: source.height=3.2
+                source.height = Rooms.LANDING_HEIGHTS.get(link.id,{}).get(state.space,0.0)
                 exits.append({"id":link.id,"from":source,"to":link.ends[1-i]})
         if state.space != layout.exterior:
             var definition: Dictionary = layout.rooms.filter(func(r): return r.id==state.space)[0]
@@ -51,6 +52,8 @@ func mount(game: Node3D, restored: bool) -> void:
     yard.pending_action = ""
     if yard.companion: yard.companion.paused = yard.paused or room!=null
     yard.atmosphere.sunlight.visible = not room
+    for camera in [yard.pawn.eyes,yard.pawn.chase]:
+        camera.far = 18.0 if room else 125.0
     yard.pawn.chase_arm.spring_length = 1.86 if room else 3.2
     last_mount_us = Time.get_ticks_usec()-start
 
@@ -96,8 +99,13 @@ func interact(game: Node3D, key := 0) -> String:
             if key==KEY_G: game._yard_action("CancelShift",at)
             if action=="": return "G   Cancel shift"
     if room.sites.has("intake") and yard._near(yard.block.intake, state.district.use_cm*.01):
-        action = "DeliverParcel" if state.district.carrying>0 else "AskClinic"
         if key==KEY_B: game._physical_sample("aid",0)
+        if state.district.carrying>0:
+            action="DeliverParcel"
+        elif not state.district.briefed and state.district.relief==null:
+            action="AskClinic"
+        else:
+            return "B   First aid"
     if key==KEY_E and action!="": game._yard_action(action,at)
     return {"AskClinic":"E   Talk to intake    B   First aid","DeliverParcel":"E   Deliver parcel    B   First aid","ClaimShift":"E   Take paid shift","PackBatch":"E   Pack supplies","CompleteShift":"E   Complete shift"}.get(action,"")
 
@@ -111,4 +119,4 @@ func update(game: Node3D) -> void:
         yard.hud.text = "%s   /   Day %d\n%s" % [room.title,game.state.tick,detail]
         yard.prompt.text = interact(game)
     if not link.is_empty():
-        yard.prompt.text = (yard.prompt.text+"    " if not room and yard.prompt.text!="" else "")+"X   "+("Street" if link.to.space==game.state.spatial.exterior else Rooms.PLANS[link.to.space][1])
+        yard.prompt.text = (yard.prompt.text+"    " if not room and yard.prompt.text!="" else "")+"X   "+("Street" if link.to.space==game.state.spatial.exterior else Rooms.PLANS[link.to.space].title)
