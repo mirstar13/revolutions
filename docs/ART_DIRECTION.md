@@ -62,3 +62,9 @@ Fit a closed underlayer first. Give the open jacket an inside edge and let the h
 ## Velin residents
 
 Review the [two neutral rows and the street walk](POPULATION.md) together. Distinguish the three leads from a distance using Mira’s rust jacket and long side locks, Neri’s chalk smock and tied hair, and Ivo’s broad shoulders and saffron bib. Repeat cuts across employers and change the visible knit, sleeve volume, dye and build. Keep freckles, stubble and creases in the atlas. Match the ears, jaw and hands to each portrait. Preserve stepped silhouettes through the largest two reductions. Check the cuffs and brows again under the district sun. Inspect the first-person view down to the belt before approving any new opening or lapel.
+
+## Velin architecture
+
+Keep window sills, worktops, door heads and railings consistent with the body rig. Use warm limewash and shutters over the court, exposed brick at the works and a teal dado at the clinic. Use ochre at selected thresholds, glazed lights for occupied bays and small signs on the structure. Hang cable runs between supports. Keep stairs, counters and primary walking lanes legible at eye height. Inspect both approaches to every door with Mira carrying a case.
+
+The [reference sheet](architecture/modules.jpg) shows the plaster, service fan, guard rail and shop entrance under neutral light. The [campaign review](BUILDINGS.md) pairs the same street viewpoints across revisions. Preserve the 192 px surface tiles and nearest filtering. Future passes should break up repeated lit windows and blank boundary walls and refine contact shadows on furniture.

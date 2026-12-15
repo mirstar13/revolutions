@@ -8,9 +8,13 @@ M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 inst
 
 [Population review, walkthrough and costs](docs/POPULATION.md) · [Rebuild the wardrobe](asset_sources/characters/population/README.md) · [Run the population checks](docs/TESTING.md#population-review)
 
-Press **V** to see Mira, turn around and walk through the gate with **W**. The supply workshop is on the left as you enter the district. Continue to the clinic and look to the right for Neri. Press **V** again and look down to inspect the same outfit.
+[Connected buildings, comparison views and costs](docs/BUILDINGS.md) · [Continuous campaign walk](docs/architecture/route.mp4) · [Windows launch](#windows-launch)
 
-Use the [Windows launch](#windows-launch) steps or run `godot --path frontends/godot` after Linux preparation. Start a fresh district. With the default facing, back through the Service Yard opening using **S**, then move right with **D** to the signed Shift Office door just left of the outdoor workshop desk. Press **X**, walk forward to the upstairs desk and press **E** to reserve a shift. **Tab → Save** stores the office checkpoint. Load there and press **X** at the landing to return. The street desk now directs you to pack supplies. From the desk, **G** cancels the reservation.
+Use **S** to back out of the Service Yard, turn with the mouse and use **WASD** to walk. **V** switches perspectives. **X** at a threshold uses the signed connection. **Tab** opens the journal for saves and loads. New campaigns use Velin v4.
+
+* **Velin Works** has a brick front beside the outdoor shift desk. Press **X** at the green doors. Use **E** at the desk, turn around and pack at the far bench with **E**, then return to the desk for wages. **G** cancels a reservation there. The striped landing returns to the street.
+* **Canal Clinic** has a red cross. Enter beside intake, walk up to reception and use **E** for the briefing or delivery. **B** requests aid subject to condition and available service. **E** operates the sliding door beside reception.
+* Continue past the clinic to Civic Hall and take the west passage to the **Workers’ Quarter**. Enter the middle address under the Court sign. Turn right for Mira’s flat. Use **E** at her locker with a borrowed tool. Walk up the stairs and press **X** on the landing for the second flat. Each bedroom door slides with **E**. Step clear before closing.
 
 [Transition screenshots, architecture and Salt House migration](docs/LIVING_VELIN.md) · [Verification and transaction results](docs/TESTING.md#living-velin)
 
@@ -27,7 +31,7 @@ Ren uses the extended humanoid rig. Mara and Orra retain their original fittings
 Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. From a new PowerShell window:
 
 ```powershell
-git clone --branch living-velin-population --single-branch https://github.com/mirstar13/revolutions.git
+git clone --branch living-velin-architecture --single-branch https://github.com/mirstar13/revolutions.git
 cd revolutions
 rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
 cargo +1.100.1-x86_64-pc-windows-msvc build --locked -p godot-extension

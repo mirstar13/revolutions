@@ -288,7 +288,7 @@ cargo run --locked -p sim-cli -- replay --save "$VELIN_MILLENNIUM_SAVE"
 unset VELIN_MILLENNIUM_SAVE
 ```
 
-The current fixture uses seed 42, 100 people, the player bound at tick zero, condition, fixtures, spatial manifest and social v3. Day 1,000 has 4,368 events and canonical digest `5fe8a0fca08927a9af6a48a719e439976bbae94aa2a7ec22069be997d4873e03`. The unbound v1 and v2 fixtures above retain their reviewed digests. Both native CI jobs export a separate Godot save for an exact comparison with CLI construction, SQLite reload and strategic replay. Without the environment variable the CLI test exercises the Rust paths only.
+The historical v3 fixture uses seed 42, 100 people, the player bound at tick zero, condition, fixtures, spatial manifest and social v3. Day 1,000 has 4,368 events and canonical digest `5fe8a0fca08927a9af6a48a719e439976bbae94aa2a7ec22069be997d4873e03`. The unbound v1 and v2 fixtures above retain their reviewed digests. Both native CI jobs export a separate Godot save for an exact comparison with CLI construction, SQLite reload and strategic replay. Without the environment variable the CLI test exercises the Rust paths only.
 
 Follow the [ordinary route](../README.md#living-velin). Save after claiming, return downstairs, then load using Tab. Expect the same actor upstairs at the landing, a reserved shift and unchanged custody. Return to the street and finish or cancel through the original workstations. The smoke also frees the entire main scene and compares the remounted actor view and bridge identity. District and quay tests explicitly end each independent fixture. Rust tests in `tests/living.rs` check overlapping floors, incomplete content, historical embedded definitions, rejected contacts, borrowed inventory, exertion, tampered presence and exact replay. Motion uses tolerances. To capture the route with a display, run `VELIN_CAPTURE=/tmp/velin- godot --path frontends/godot --fixed-fps 60 --script living_smoke.gd`.
 
@@ -321,9 +321,9 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo build --locked -p godot-extension
 python3 asset_sources/characters/population/audit.py
-export VELIN_MILLENNIUM_SAVE=/tmp/velin-v3.db
-bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke
-cargo test --locked -p sim-cli --test cli current_v3_velin_1000_day_digest
+export VELIN_MILLENNIUM_SAVE=/tmp/velin-v4.db
+bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke
+cargo test --locked -p sim-cli --test cli current_v4_velin_1000_day_digest
 ```
 
 With a display, run these separately. Use an empty directory for the output and keep the trailing slash.
@@ -339,3 +339,18 @@ ffmpeg -i /tmp/people/walk.avi -an -c:v libx264 -preset fast -crf 17 -movflags +
 ```
 
 The [review](POPULATION.md) lists the measurements, camera conditions and limitations. Inspect the clinic approach, cuffs, leg contact, head turns and shadow edges. Try changing view while holding a case, crouching and turning against a wall. Headless checks cannot assess motion comfort.
+
+## Connected buildings
+
+Use the full suite in Population review above. The ordered v4 fixture at seed 42 advances 1,000 days to 4,368 events and digest `e827d6588bdae16794fda3fc07f84c9e8a23b601cfe64e9819c062d69105bf96`. The current CLI test compares the native SQLite save when VELIN_MILLENNIUM_SAVE is set. Run `cargo test --locked -p sim-cli --test cli 1000_day_digest` to include v1, v2 and v3. Use a fresh export path.
+
+`architecture_smoke.gd` sends movement and interaction input through the ordinary campaign. Headless checks include reloads, clinic bench damage, borrowed case storage, both residences, door state changes and stair clearance. Movie mode omits save/load, damage and borrowing detours to record a continuous walk. `living_smoke.gd` separately replaces the whole main scene indoors. For rendered review on Linux with a display, run from the repository root after import
+
+```sh
+mkdir -p /tmp/velin-review
+SHOTS=/tmp/velin-review/ MEASURE=1 godot --audio-driver Dummy --path frontends/godot --script architecture_review.gd
+godot --fixed-fps 20 --write-movie /tmp/velin-review/walk.avi --path frontends/godot --script architecture_smoke.gd
+ffmpeg -i /tmp/velin-review/walk.avi -c:v libx264 -preset fast -crf 25 -pix_fmt yuv420p -c:a aac -movflags +faststart /tmp/velin-review/walk.mp4
+```
+
+Check the [comparison and timings](BUILDINGS.md). For manual acceptance, approach each threshold obliquely in both cameras, return down the steps, try closing a door while standing in it, inspect foot clearance at the rise, open the journal mid-shift and load while carrying a case. Check comfort and prompt readability in motion. Automated movement tests do not establish human acceptance.

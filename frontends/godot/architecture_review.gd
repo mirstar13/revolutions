@@ -23,6 +23,8 @@ func _run() -> void:
     await photo("works",Vector3(-1,1.85,17),Vector3(6,3,8))
     await photo("homes",Vector3(-20,1.9,51),Vector3(-26,3,44))
     await photo("population",Vector3(1,1.52,10),Vector3(6,1.35,15))
+    await photo("plaza",Vector3(-6,1.9,39),Vector3(1,3.8,50))
+    await photo("passage",Vector3(-5.4,1.8,24),Vector3(-7,2.4,33))
     var pawn = scene.yard.pawn
     pawn.reset_at(Vector3(-2,0,15))
     pawn.rotation.y=PI

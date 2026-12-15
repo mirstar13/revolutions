@@ -1,4 +1,6 @@
 # Living Velin · M2.7A
+> Historical M2.7A design. See [Connected buildings](BUILDINGS.md) for v4 presentation and current controls.
+
 
 [Playable route and Windows setup](../README.md#living-velin) · [Verification](TESTING.md#living-velin)
 

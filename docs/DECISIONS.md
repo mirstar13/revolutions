@@ -182,3 +182,7 @@ Use the engine-independent compiled Velin recipe for new games and the embedded 
 ## M2.7B appearance projection
 
 The immutable Velin 3 manifest selects appearance recipe 1. Its input is already present in historical saves. Keep this recipe, its asset identifiers and the seed-42 wardrobe fixture frozen. A future generator needs explicit version dispatch and continued support for existing content. Mutable clothing would require explicit authoritative changes and replay coverage. Physical activation, animation, mesh reduction and camera switches remain local. See [population review](POPULATION.md).
+
+## M2.7C local volumes
+
+Keep one presented indoor floor at a time. This bounds scene construction, preserves the existing street and permits several rooms and a real stair run on one floor. No per-frame transform enters the journal. X confirms the spatial change after approaching a threshold. A named landing height disambiguates the bottom and top in presentation. Rust still trusts local physics for height and validates the submitted X/Z contact, identity, source and destination. Occupancy is at floor or suite granularity. Current content is v4. Old scenarios retain their embedded layouts and accepted input rules.
