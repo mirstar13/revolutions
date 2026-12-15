@@ -4,6 +4,10 @@ const LIBRARY = preload("res://assets/people/Fittings.glb")
 const BASE = preload("res://assets/characters/RenV2_RenV2.png")
 static var parts := {}
 static var materials := {}
+# Keyed by the ordered fittings and LOD, independent of dye, person or pose.
+const MAX_ASSEMBLIES := 128
+static var assemblies := {}
+static var can_join := {}
 
 static func compatible(spec: Dictionary) -> bool:
     return spec.get("version") == 1 and spec.get("body") in ["Willow","Pear","Frame","Heavy"] \
@@ -33,6 +37,20 @@ static func assemble(actor, spec: Dictionary, player: bool) -> void:
         for item: MeshInstance3D in library.find_children("*","MeshInstance3D",true,false):
             parts[String(item.name)] = [item.mesh,item.skin]
         library.free()
+        # A fitting must stay compatible at all three levels. A new skin,
+        # vertex format or morph falls back to its own submission.
+        var reference: Array = parts["Heart"]
+        for key: String in parts:
+            if key.ends_with("Level1") or key.ends_with("Level2"): continue
+            can_join[key] = true
+            for suffix in ["","Level1","Level2"]:
+                var pair: Array = parts[key+suffix]
+                var mesh: ArrayMesh = pair[0]
+                if pair[1] != reference[1] or mesh.get_surface_count() != 1 or mesh.get_blend_shape_count() != 0 \
+                    or mesh.surface_get_format(0) != reference[0].surface_get_format(0) \
+                    or mesh.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+                    can_join[key] = false
+                    break
     var fit: String = spec.body
     var sleeve := fit+("ThinSleeve" if spec.outer in ["None","Bib"] else "Sleeve")
     var names := {
@@ -56,8 +74,16 @@ static func assemble(actor, spec: Dictionary, player: bool) -> void:
         old.free()
     actor.figure.scale = Vector3.ONE * (float(spec.height_cm)/175.0)
     actor.slots.clear()
+    var groups := {}
     for key: String in names:
+        # Mira keeps per-part first-person visibility. Grip morphs also stay separate.
+        var group: String = names[key] if not player and can_join[key] else key
+        if not groups.has(group): groups[group] = PackedStringArray()
+        groups[group].append(key)
+    for fittings: PackedStringArray in groups.values():
+        var key := fittings[0]
         var node := MeshInstance3D.new()
+        node.set_meta("fittings", fittings)
         node.name = key
         node.material_override = cloth(names[key])
         actor.skeleton.add_child(node)
@@ -68,14 +94,34 @@ static func assemble(actor, spec: Dictionary, player: bool) -> void:
     actor.detail = -1
     actor.set_detail(0)
 
+static func combined(fittings: PackedStringArray, suffix: String) -> ArrayMesh:
+    if fittings.size() == 1: return parts[fittings[0]+suffix][0]
+    var key := suffix + ":" + ",".join(fittings)
+    if assemblies.has(key): return assemblies[key]
+    # Concatenate indexed vertex streams without welding UV seams or changing
+    # joints, weights, winding or triangle count.
+    var arrays: Array = parts[fittings[0]+suffix][0].surface_get_arrays(0)
+    for i in range(1, fittings.size()):
+        var next: Array = parts[fittings[i]+suffix][0].surface_get_arrays(0)
+        var offset: int = arrays[Mesh.ARRAY_VERTEX].size()
+        var indices: PackedInt32Array = next[Mesh.ARRAY_INDEX]
+        for j in indices.size(): indices[j] += offset
+        arrays[Mesh.ARRAY_INDEX].append_array(indices)
+        for channel in Mesh.ARRAY_INDEX:
+            if next[channel] != null: arrays[channel].append_array(next[channel])
+    var mesh := ArrayMesh.new()
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    if assemblies.size() >= MAX_ASSEMBLIES: assemblies.erase(assemblies.keys()[0])
+    assemblies[key] = mesh
+    return mesh
+
 static func swap(actor, level: int) -> void:
     var suffix := "" if level == 0 else "Level"+str(level)
     actor.hands.clear()
     for key: String in actor.slots:
         var node: MeshInstance3D = actor.slots[key]
-        var pair: Array = parts[key+suffix]
-        node.mesh = pair[0]
-        node.skin = pair[1]
+        node.mesh = combined(node.get_meta("fittings"), suffix)
+        node.skin = parts[key+suffix][1]
         if level == 0 and key.begins_with("Hand"):
             actor.hands.append(node)
             node.set_blend_shape_value(node.find_blend_shape_by_name("Grip"),maxf(0,actor.grasp))

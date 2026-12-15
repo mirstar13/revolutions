@@ -21,6 +21,7 @@ var route_motion := true
 var street_length := 1.0
 var resident_name := ""
 var talk_radius := 0.0
+var visibility_timer := 0.0
 
 func _ready() -> void:
     if has_meta("look"): figure.dress(get_meta("look"))
@@ -73,6 +74,9 @@ func _process(delta: float) -> void:
             clock = fposmod(clock + delta * 0.73, street_length * 2.0)
             _update_pose()
         pose_movement(0.0 if paused else 0.73)
+    visibility_timer -= delta
+    if visibility_timer > 0: return
+    visibility_timer = .16
     var camera := get_viewport().get_camera_3d()
     if camera and not figure.appearance.is_empty(): figure.update_distance(global_position.distance_to(camera.global_position))
     label.visible = camera != null and global_position.distance_squared_to(camera.global_position) < 14.0 and camera.to_local(label.global_position).z < -1.6
