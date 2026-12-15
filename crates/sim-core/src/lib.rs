@@ -1214,7 +1214,17 @@ impl World {
             .collect()
     }
     fn has_staff(&self, id: InstitutionId) -> bool {
-        !self.staff(id).is_empty()
+        self.staff(id).into_iter().any(|person| {
+            self.routine(person).is_none_or(|a| {
+                a.performing
+                    && a.task.is_some_and(|t| {
+                        matches!(
+                            t.place,
+                            routines::Place::Reception | routines::Place::Treatment
+                        )
+                    })
+            })
+        })
     }
     /// SplitMix64 v1, specified wrapping arithmetic; serialized state, no platform entropy.
     fn random(&mut self) -> u64 {

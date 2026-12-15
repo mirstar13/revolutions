@@ -444,11 +444,7 @@ impl World {
         let officer = self.institutions[&self.scenario.clinic].officer;
         if !roster.iter().any(|r| r.person == officer)
             && self.player_character != Some(officer)
-            && self
-                .scenario
-                .companion
-                .as_ref()
-                .is_none_or(|c| c.resident != officer)
+            && !self.is_accompanying(officer)
         {
             roster.to_mut().push(Resident {
                 person: officer,
@@ -458,10 +454,18 @@ impl World {
                 work: Treatment,
             });
             let market = &plan()?.places[&Market];
-            clock
-                .agents
-                .entry(officer)
-                .or_insert_with(|| Agent::new(market.clone()));
+            clock.agents.entry(officer).or_insert_with(|| {
+                let mut start = market.clone();
+                if let Some(companion) = self
+                    .scenario
+                    .companion
+                    .as_ref()
+                    .filter(|c| c.resident == officer)
+                {
+                    start.at = companion.post;
+                }
+                Agent::new(start)
+            });
         }
         clock
             .agents

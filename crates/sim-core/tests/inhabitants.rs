@@ -363,3 +363,126 @@ fn companion_needs_order_same_space_and_landing_reach() {
     assert_eq!(w.space(neri), w.space(mira));
     assert_eq!(w.replay().unwrap(), w);
 }
+
+#[test]
+fn companion_appointment_moves_the_actual_officer_instead_of_copying_the_volunteer() {
+    let mut w = campaign::velin(42).unwrap();
+    let neri = PersonId(7);
+    let context = ViewContext::Actor(PersonId(1));
+    let post = w.snapshot(context).unwrap().companion.unwrap().layout.post;
+    input(
+        &mut w,
+        neri,
+        Command::Join {
+            organization: OrgId(3),
+        },
+    )
+    .unwrap();
+    input(
+        &mut w,
+        SELA,
+        Command::Appoint {
+            institution: InstitutionId(1),
+            successor: neri,
+        },
+    )
+    .unwrap();
+    assert!(w.snapshot(context).unwrap().companion.is_none());
+    assert_eq!(w.routine(neri).unwrap().position.at, post);
+    assert_eq!(w.routine(neri).unwrap().reason, Reason::Officer);
+    assert!(
+        input(
+            &mut w,
+            PersonId(1),
+            Command::Companion {
+                action: CompanionAction::Invite,
+                at: post,
+                peer: post
+            }
+        )
+        .is_err()
+    );
+    for _ in 0..8 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert!(w.routine(neri).unwrap().performing);
+    assert_eq!(w.space(neri), Some("clinic.intake"));
+    assert_eq!(w.replay().unwrap(), w);
+}
+
+#[test]
+fn clinic_shift_needs_real_stock_and_records_a_single_daily_consumption() {
+    let mut w = campaign::velin(42).unwrap();
+    let mira = PersonId(1);
+    let view = w.snapshot(ViewContext::Actor(mira)).unwrap();
+    let clinic = view.district.unwrap().layout;
+    let yard = view.yard.unwrap().layout;
+    for _ in 0..10 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert!(w.routine(ADA).unwrap().performing);
+    assert_eq!(w.routine(ADA).unwrap().task.unwrap().place, Place::Waiting);
+    // Supply the actual clinic through the existing campaign interactions.
+    input(
+        &mut w,
+        mira,
+        Command::District {
+            action: DistrictAction::AskClinic,
+            at: clinic.intake,
+        },
+    )
+    .unwrap();
+    for (action, at) in [
+        (YardAction::ConsoleShutdown, yard.console),
+        (YardAction::OpenGate, yard.gate),
+        (YardAction::TakeCartridge, yard.cartridge_rack.unwrap()),
+        (YardAction::RestoreRelay, yard.relay),
+    ] {
+        input(&mut w, mira, Command::Yard { action, at }).unwrap();
+    }
+    input(
+        &mut w,
+        mira,
+        Command::District {
+            action: DistrictAction::TakeParcel,
+            at: clinic.loading_bay,
+        },
+    )
+    .unwrap();
+    cross(&mut w, "clinic.entry");
+    let deliver = Command::District {
+        action: DistrictAction::DeliverParcel,
+        at: clinic.intake,
+    };
+    input(&mut w, mira, deliver.clone()).unwrap();
+    assert!(input(&mut w, mira, deliver).is_err());
+    let a = w.routine(ADA).unwrap();
+    assert_eq!(a.task.unwrap().place, Place::Treatment);
+    assert!(!a.performing);
+    assert_eq!(
+        w.institutions()[&InstitutionId(1)].stock,
+        clinic.parcel_units
+    );
+    w = restore(&w);
+    for _ in 0..39 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert!(w.routine(ADA).unwrap().attended);
+    assert_eq!(
+        w.institutions()[&InstitutionId(1)].stock,
+        clinic.parcel_units
+    );
+    w.advance(1).unwrap();
+    let services: Vec<_> = w
+        .events()
+        .iter()
+        .filter(|e| matches!(e.kind, EventKind::Service { .. }))
+        .collect();
+    assert_eq!(services.len(), 1);
+    assert!(services[0].participants.contains(&ADA));
+    assert_eq!(
+        w.institutions()[&InstitutionId(1)].stock,
+        clinic.parcel_units - 2
+    );
+    assert_eq!(w.replay().unwrap(), w);
+}

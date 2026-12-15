@@ -199,7 +199,10 @@ impl World {
             .as_ref()
             .zip(self.scenario.companion.as_ref())?;
         let person = self.people.get(&layout.resident)?;
-        if actor.is_some_and(|id| id == person.id || self.people[&id].location != person.location) {
+        if self.routine(person.id).is_some()
+            || actor
+                .is_some_and(|id| id == person.id || self.people[&id].location != person.location)
+        {
             return None;
         }
         Some(CompanionView {
@@ -236,6 +239,7 @@ impl World {
         let yard_layout = self.scenario.yard.as_ref().ok_or("yard unavailable")?;
         let yard = self.yard.as_ref().ok_or("yard unavailable")?;
         if actor.id == companion.id
+            || self.routine(companion.id).is_some()
             || !actor.active
             || !companion.active
             || actor.location != companion.location
