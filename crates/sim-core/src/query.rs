@@ -167,6 +167,7 @@ impl World {
             .furniture
             .iter()
             .filter(|f| visible_site.is_none_or(|location| location == f.location))
+            .filter(|f| actor.is_none_or(|id| f.space.as_ref() == self.interiors.get(&id)))
             .map(|f| FixtureView {
                 id: f.id.clone(),
                 at: f.at,

@@ -78,6 +78,10 @@ func interact(game: Node3D, key := 0) -> String:
     if not door.is_empty():
         if key==KEY_E: room.toggle(door)
         return "E   Close door" if door.open else "E   Slide open"
+    var fixture: Dictionary = yard.fixture_contact()
+    if not fixture.is_empty():
+        if key==KEY_E: game._yard_action("ServiceFixture",at)
+        return "E   Replace bench slats" if fixture.broken else "E   Test bench slats"
     if room.locker:
         var use: Dictionary = yard.inventory.interaction(yard,room.locker)
         if key==KEY_E and use.has("transfer"):

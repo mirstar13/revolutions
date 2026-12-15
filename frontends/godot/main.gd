@@ -147,7 +147,7 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     if yard.inventory:
         for id in yard.inventory.cabinets:
             yard.inventory.cabinets[id].position.y = spaces.room.base if spaces.room and spaces.room.locker==id else 0
-    yard.sync_furniture(state.get("furniture", []), scatter, restored)
+    yard.sync_furniture(state.get("furniture", []), scatter, restored, spaces.room.base if spaces.room else 0.0)
     if yard.block != null:
         yard.block.update_neighborhood(state.get("neighborhood", {}), looks)
         yard.block.update_workshop(yard, state.get("workshop", {}))

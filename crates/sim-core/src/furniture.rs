@@ -4,6 +4,8 @@ use crate::*;
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FurnitureFixture {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space: Option<String>,
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<FixtureProfile>,
@@ -81,6 +83,13 @@ impl Scenario {
         let mut ids = std::collections::BTreeSet::new();
         for f in &self.furniture {
             if f.id.is_empty()
+                || f.space.as_ref().is_some_and(|room| {
+                    self.spatial.as_ref().is_none_or(|layout| {
+                        layout.district != f.location
+                            || layout.exterior.as_ref() == Some(room)
+                            || !layout.contains(room, f.at)
+                    })
+                })
                 || f.id.len() > 80
                 || !ids.insert(&f.id)
                 || !(50..=5000).contains(&f.profile().impact_cm_s)

@@ -203,3 +203,27 @@ fn court_stair_and_activity_replay() {
     assert_eq!(world.space(actor), Some("court.2"));
     assert_eq!(world.replay().unwrap(), world);
 }
+
+#[test]
+fn clinic_fixture_rejects_street_contact_at_the_same_coordinates() {
+    let mut world = campaign::velin(42).unwrap();
+    let test = || Command::Furniture {
+        id: "clinic.waiting.bench".into(),
+        action: FurnitureAction::LoadTest,
+        at: YardPoint { x: -270, z: 2730 },
+    };
+    let before = world.clone();
+    assert!(submit(&mut world, test()).is_err());
+    assert_eq!(before, world);
+    submit(
+        &mut world,
+        Command::Cross {
+            connection: "clinic.entry".into(),
+            destination: "clinic.intake".into(),
+            at: YardPoint { x: -275, z: 2490 },
+        },
+    )
+    .unwrap();
+    submit(&mut world, test()).unwrap();
+    assert_eq!(world.replay().unwrap(), world);
+}

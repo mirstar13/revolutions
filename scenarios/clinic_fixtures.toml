@@ -1,0 +1,7 @@
+[[furniture]]
+id = "clinic.waiting.bench"
+space = "clinic.intake"
+location = 2
+at = { x = -270, z = 2830 }
+contact = { radius_cm = 135 }
+profile = { material = "WoodSlats", impact_cm_s = 350 }

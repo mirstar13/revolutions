@@ -61,7 +61,7 @@ var furniture: Dictionary[StringName, LoadFixture]
 var fixture_audio: FixtureAudio
 var furniture_model: Array
 
-func sync_furniture(view: Array, scatter := false, restored := false) -> void:
+func sync_furniture(view: Array, scatter := false, restored := false, height := 0.0) -> void:
     furniture_model = view
     var shown := {}
     for entry: Dictionary in view:
@@ -72,13 +72,13 @@ func sync_furniture(view: Array, scatter := false, restored := false) -> void:
             fixture = LoadFixture.new()
             fixture.configure_fixture(entry)
             add_child(fixture)
-            fixture.position = Vector3(entry.at.x * 0.01, fixture.bounds.y * 0.5, entry.at.z * 0.01)
+            fixture.position = Vector3(entry.at.x * 0.01, height + fixture.bounds.y * 0.5, entry.at.z * 0.01)
             fixture.collision_layer = 1
             if fixture_audio == null:
                 fixture_audio = FixtureAudio.new()
                 add_child(fixture_audio)
             fixture.impact.connect(fixture_audio.play_contact)
-            _sign(fixture.definition.label, fixture.position + Vector3.UP * (fixture.bounds.y * 0.5 + 0.35)).reparent(fixture, true)
+            if height == 0: _sign(fixture.definition.label, fixture.position + Vector3.UP * (fixture.bounds.y * 0.5 + 0.35)).reparent(fixture, true)
             furniture[id] = fixture
         if fixture.broken != entry.broken and scatter:
             fixture_audio.play_contact(fixture.position, fixture.definition.audio, 0.85)

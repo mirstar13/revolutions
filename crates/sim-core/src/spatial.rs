@@ -115,7 +115,7 @@ impl SpatialLayout {
         Ok(())
     }
 
-    fn contains(&self, id: &str, at: YardPoint) -> bool {
+    pub(crate) fn contains(&self, id: &str, at: YardPoint) -> bool {
         self.rooms.iter().any(|r| {
             r.id == id && (r.min.x..=r.max.x).contains(&at.x) && (r.min.z..=r.max.z).contains(&at.z)
         })
@@ -190,6 +190,22 @@ impl World {
             && interiors.get(&input.actor) != interiors.get(&recipient)
         {
             return Err("transfer requires actors in the same space".into());
+        }
+        if let Command::Furniture { id, at, .. } = &input.command {
+            let f = self
+                .scenario
+                .furniture
+                .iter()
+                .find(|f| f.id == *id)
+                .ok_or("unknown fixture")?;
+            if f.space.as_ref() != interiors.get(&input.actor)
+                || f.space.as_ref().is_some_and(|room| {
+                    self.spatial_layout().is_none_or(|l| !l.contains(room, *at))
+                })
+            {
+                return Err("fixture in a different space".into());
+            }
+            return Ok(());
         }
         let Some(space) = interiors.get(&input.actor) else {
             return Ok(());

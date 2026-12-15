@@ -144,8 +144,12 @@ fn build(seed: u64, manifest: Manifest) -> Result<World> {
         condition.min.x = -3000;
         condition.max.z = 4600;
     }
-    scenario.campaign = Some(manifest.campaign);
     scenario.spatial = Some(manifest.spatial);
+    if manifest.campaign.version == 4 {
+        scenario =
+            scenario.with_furniture(include_str!("../../../scenarios/clinic_fixtures.toml"))?;
+    }
+    scenario.campaign = Some(manifest.campaign);
     let mut world = World::new(scenario, seed)?;
     world.bind_local_player()?;
     Ok(world)
