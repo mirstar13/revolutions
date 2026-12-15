@@ -6,6 +6,10 @@ M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 inst
 
 ## Living Velin
 
+[Population review, walkthrough and costs](docs/POPULATION.md) · [Rebuild the wardrobe](asset_sources/characters/population/README.md) · [Run the population checks](docs/TESTING.md#population-review)
+
+Press **V** to see Mira, turn around and walk through the gate with **W**. The supply workshop is on the left as you enter the district. Continue to the clinic and look to the right for Neri. Press **V** again and look down to inspect the same outfit.
+
 Use the [Windows launch](#windows-launch) steps or run `godot --path frontends/godot` after Linux preparation. Start a fresh district. With the default facing, back through the Service Yard opening using **S**, then move right with **D** to the signed Shift Office door just left of the outdoor workshop desk. Press **X**, walk forward to the upstairs desk and press **E** to reserve a shift. **Tab → Save** stores the office checkpoint. Load there and press **X** at the landing to return. The street desk now directs you to pack supplies. From the desk, **G** cancels the reservation.
 
 [Transition screenshots, architecture and Salt House migration](docs/LIVING_VELIN.md) · [Verification and transaction results](docs/TESTING.md#living-velin)
@@ -23,7 +27,7 @@ Ren uses the extended humanoid rig. Mara and Orra retain their original fittings
 Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. From a new PowerShell window:
 
 ```powershell
-git clone --branch living-velin-foundation --single-branch https://github.com/mirstar13/revolutions.git
+git clone --branch living-velin-population --single-branch https://github.com/mirstar13/revolutions.git
 cd revolutions
 rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
 cargo +1.100.1-x86_64-pc-windows-msvc build --locked -p godot-extension

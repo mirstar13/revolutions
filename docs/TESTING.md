@@ -310,3 +310,31 @@ Run `cargo test --release --locked -p sim-core --lib transaction_profile -- --no
 Before is commit `6be68b4`. Other columns use `b17f6ba`. Stage moves journal buffers and clones the remaining world including scenario and projections. Apply includes local validation, event emission and incremental social updates. Rejection stops before commit verification. Journal times the history index, event and input checks and associated reconstructions within validation. Other validation includes entity, content, conservation, scheduling and site invariants. Social reconstruction and canonical JSON are measured independently outside ordinary submission. The medians overlap and exclude or include different allocation, cleanup and cache effects. Do not sum them or infer frame times.
 
 For short event lists of up to eight IDs, checking earlier entries avoids allocating ordered sets while still rejecting every duplicate. Longer lists retain the ordered-set check. The largest sample remains history-bound. Next measure index reconstruction separately and test preallocating its vectors from known lengths while comparing every ID and retaining independent reconstruction. The current evidence does not justify replacing transactions or relaxing validation.
+
+## Population review
+
+From the repository root with the pinned tools, Python 3 and Pillow installed, run
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked -p godot-extension
+python3 asset_sources/characters/population/audit.py
+export VELIN_MILLENNIUM_SAVE=/tmp/velin-v3.db
+bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke
+cargo test --locked -p sim-cli --test cli current_v3_velin_1000_day_digest
+```
+
+With a display, run these separately. Use an empty directory for the output and keep the trailing slash.
+
+```sh
+mkdir -p /tmp/people
+export PEOPLE=/tmp/people/
+godot --audio-driver Dummy --path frontends/godot --resolution 1152x720 --script population_review.gd
+CROWD=1 godot --audio-driver Dummy --path frontends/godot --resolution 960x600 --disable-vsync --fixed-fps 60 --script population_review.gd
+godot --audio-driver Dummy --path frontends/godot --resolution 960x600 --disable-vsync --fixed-fps 30 --write-movie /tmp/people/walk.avi --script population_route.gd
+ffmpeg -i /tmp/people/walk.avi -an -c:v libx264 -preset fast -crf 17 -movflags +faststart -pix_fmt yuv420p /tmp/people/walk.mp4
+```
+
+The [review](POPULATION.md) lists the measurements, camera conditions and limitations. Inspect the clinic approach, cuffs, leg contact, head turns and shadow edges. Try changing view while holding a case, crouching and turning against a wall. Headless checks cannot assess motion comfort.

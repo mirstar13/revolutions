@@ -178,3 +178,7 @@ Foundry's local spatial layout gives encounter and custody contacts a stable dis
 ## M2.7A shared campaign
 
 Use the engine-independent compiled Velin recipe for new games and the embedded Scenario for restore and replay. Keep the existing World, actor-bound adapter and SQLite transaction. A lazy Godot autoload retains only the ordinary bridge. Independent regression campaigns must now end explicitly. Use existing LocationId plus local space identity, recording crossings in the accepted input stream and verifying presence against restricted crossing events. See [Living Velin](LIVING_VELIN.md).
+
+## M2.7B appearance projection
+
+The immutable Velin 3 manifest selects appearance recipe 1. Its input is already present in historical saves. Keep this recipe, its asset identifiers and the seed-42 wardrobe fixture frozen. A future generator needs explicit version dispatch and continued support for existing content. Mutable clothing would require explicit authoritative changes and replay coverage. Physical activation, animation, mesh reduction and camera switches remain local. See [population review](POPULATION.md).
