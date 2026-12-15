@@ -79,6 +79,18 @@ func _build_assembly(yard: Node3D, lamps_at: Vector3, shelves_at: Vector3) -> vo
     _build_terminal(yard, self, "WorkshopLamps", lamps_at)
     _build_terminal(yard, self, "MeetingShelves", shelves_at)
 
+    # Only the permanent rowhouses, desks and their housings exist so far.
+    # The elected improvement, lending terminals and signs remain independent.
+    var paint := {}
+    for node: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+        if node.mesh is BoxMesh and node.material_override is StandardMaterial3D:
+            var tint: Color = node.material_override.albedo_color
+            if not paint.has(tint): paint[tint] = node.material_override
+            node.material_override = paint[tint]
+    preload("static_mesh_batches.gd").build(self)
+    for node: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+        if not node.mesh: node.free()
+
     add_child(lamps)
     assembly_hum.position = Vector3(-26.6, 2.6, 53.4)
     assembly_hum.configure(LampHum, 1.8, 8.0)

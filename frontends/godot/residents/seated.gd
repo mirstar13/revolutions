@@ -1,11 +1,19 @@
 extends SkeletonModifier3D
-## Blend the animated hips into a seated pose in skeleton space. Leave the
-## upper body free for the regular breathing cycle and hand targets.
+## Add a work posture and blend into a seat before solving the hand targets.
 var weight := 0.0
+var lean := 0.0
+var gaze := 0.0
 
 func _process_modification_with_delta(_delta: float) -> void:
-    if weight <= .001: return
     var bones := get_skeleton()
+    if gaze > .001:
+        var right := (bones.global_basis.inverse()*global_basis.x).normalized()
+        for segment in ["Spine", "Neck"]:
+            var index := bones.find_bone(segment)
+            var pose := bones.get_bone_global_pose(index)
+            pose.basis = Basis(right,-(lean if segment == "Spine" else gaze)) * pose.basis
+            bones.set_bone_global_pose(index,pose)
+    if weight <= .001: return
     for side in [".L", ".R"]:
         var thigh := bones.find_bone("Thigh" + side)
         var shin := bones.find_bone("Shin" + side)

@@ -18,12 +18,19 @@ unsafe impl ExtensionLibrary for RevolutionExtension {}
 #[class(base=RefCounted)]
 struct SimBridge {
     world: Option<World>,
+    #[cfg(debug_assertions)]
+    timings: std::collections::VecDeque<(&'static str, bool, u64)>,
     base: Base<RefCounted>,
 }
 #[godot_api]
 impl IRefCounted for SimBridge {
     fn init(base: Base<RefCounted>) -> Self {
-        Self { world: None, base }
+        Self {
+            world: None,
+            #[cfg(debug_assertions)]
+            timings: Default::default(),
+            base,
+        }
     }
 }
 fn response(value: sim_core::Result<serde_json::Value>) -> GString {
@@ -79,9 +86,30 @@ fn submit_local(world: &mut World, command: Command) -> sim_core::Result<()> {
 }
 
 impl SimBridge {
-    fn submit(&mut self, command: Command) -> sim_core::Result<serde_json::Value> {
+    // Measure the actual core operation, excluding view construction and JSON.
+    // Debugging data is bounded and never enters a campaign or its input log.
+    fn apply(
+        &mut self,
+        _kind: &'static str,
+        operation: impl FnOnce(&mut World) -> sim_core::Result<()>,
+    ) -> sim_core::Result<()> {
         let world = self.world.as_mut().ok_or("simulation not initialized")?;
-        submit_local(world, command)?;
+        #[cfg(debug_assertions)]
+        let start = std::time::Instant::now();
+        let result = operation(world);
+        #[cfg(debug_assertions)]
+        {
+            let us = start.elapsed().as_micros() as u64;
+            if self.timings.len() == 160 {
+                self.timings.pop_front();
+            }
+            self.timings.push_back((_kind, result.is_ok(), us));
+        }
+        result
+    }
+
+    fn submit(&mut self, command: Command) -> sim_core::Result<serde_json::Value> {
+        self.apply("player", |w| submit_local(w, command))?;
         self.view()
     }
 
@@ -172,12 +200,17 @@ impl SimBridge {
     #[func]
     fn step_residents(&mut self, observations: GString) -> GString {
         response((|| {
-            let world = self.world.as_mut().ok_or("simulation not initialized")?;
             let frame = serde_json::from_str(&observations.to_string())
                 .map_err(|e| format!("resident contacts: {e}"))?;
-            world.step_routines(frame)?;
-            Self::local_residents(world)
+            self.apply("residents", |w| w.step_routines(frame))?;
+            Self::local_residents(self.world.as_ref().ok_or("simulation not initialized")?)
         })())
+    }
+
+    #[cfg(debug_assertions)]
+    #[func]
+    fn transaction_samples(&self) -> GString {
+        response(Ok(serde_json::json!(self.timings)))
     }
 
     #[cfg(debug_assertions)]
@@ -250,10 +283,7 @@ impl SimBridge {
     fn advance_days(&mut self, days: i64) -> GString {
         response((|| {
             let days = u64::try_from(days).map_err(|_| "days must be nonnegative")?;
-            self.world
-                .as_mut()
-                .ok_or("simulation not initialized")?
-                .advance(days)?;
+            self.apply("settlement", |w| w.advance(days))?;
             self.view()
         })())
     }

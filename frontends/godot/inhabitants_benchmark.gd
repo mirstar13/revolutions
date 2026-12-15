@@ -1,0 +1,93 @@
+extends "res://inhabitants_smoke.gd"
+## Same journey as the movement regression, followed by ordinary street play
+## through settlement. Render times include doors, LOD switches and mounts.
+
+var last_time := 0
+var last_execution := 0
+var last_path := 0
+var last_build := 0
+var last_batch := 0
+var samples := {}
+var rendered := false
+var measured_frames := 0
+
+func _run() -> void:
+    rendered = DisplayServer.get_name() != "headless"
+    if rendered: RenderingServer.frame_post_draw.connect(sample)
+    else: process_frame.connect(sample)
+    await super._run()
+
+func record(key: String, value: float) -> void:
+    if not samples.has(key): samples[key] = []
+    samples[key].append(value)
+
+func sample() -> void:
+    if not is_instance_valid(game) or game.state.is_empty(): return
+    var now := Time.get_ticks_usec()
+    var p = game.population
+    var nav = p.navigation
+    var space: String = game.state.space
+    if last_time > 0:
+        measured_frames += 1
+        if rendered:
+            var elapsed := (now-last_time)/1000.0
+            var draws := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+            record("frame_ms",elapsed)
+            record(space+".frame_ms",elapsed)
+            record(space+".draws",draws)
+        var tiers: Vector3i = p.counts(game)
+        record(space+".physical",tiers.x)
+        record(space+".light",tiers.y)
+        record(space+".abstract",tiers.z)
+        record("execution_us",p.execution_us-last_execution)
+        check(tiers.x <= 8 and tiers.x+tiers.y+tiers.z == 99,"Resident budget")
+    if nav.path_us != last_path: record("path_us_per_active_frame",nav.path_us-last_path)
+    if nav.build_us != last_build: record("grid_build_us",nav.build_us-last_build)
+    if p.transaction_us != last_batch: record("bridge_us",p.transaction_us-last_batch)
+    last_path = nav.path_us
+    last_build = nav.build_us
+    last_batch = p.transaction_us
+    last_execution = p.execution_us
+    last_time = now
+
+func distribution(values: Array) -> Dictionary:
+    values.sort()
+    var n := values.size()
+    var median: float = (values[(n-1)/2]+values[n/2])*.5
+    return {"n":n,"median":median,"p95":values[ceili(.95*n)-1],"min":values.front(),"max":values.back()}
+
+func finish_review() -> void:
+    overlay.hide()
+    actor.chase.make_current()
+    for i in 7200:
+        if game.state.tick >= 1 or game.population.halted: break
+        await physics_frame
+    # process_frame runs just before the day rolls over in the headless loop.
+    # Include the 80th batch in the bridge timing distribution as well.
+    if last_batch != game.population.transaction_us: sample()
+    if rendered: RenderingServer.frame_post_draw.disconnect(sample)
+    else: process_frame.disconnect(sample)
+    var p = game.population
+    var report: Dictionary = JSON.parse_string(game.bridge.inspect_residents()).value
+    check(report.day==1 and p.accepted==80 and not p.halted,"One complete district day")
+    var rejected := 0
+    var player := 0
+    for entry in JSON.parse_string(game.bridge.transaction_samples()).value:
+        if not entry[1]: rejected += 1
+        elif entry[0] == "player": player += 1
+        record("core_"+entry[0]+"_us",entry[2])
+    var counts := {"completions":0,"failures":0,"interruptions":0,"resumptions":0,"crossings":0}
+    for agent in report.agents:
+        for field in counts: counts[field] += int(agent.activity[field])
+    check(rejected==0 and samples.core_residents_us.size()==80 and samples.bridge_us.size()==80,"No failed or missing transactions")
+    var nav = p.navigation
+    var activity_events: int = counts.completions+counts.failures+counts.interruptions+counts.resumptions
+    print("RESIDENT_DAY ",JSON.stringify({
+        "rendered":rendered,"resolution":str(root.size),"frames":measured_frames,
+        "accepted_total":report.commands,"accepted_local_player":player,
+        "accepted_batches":p.accepted,"rejected":rejected,"journal_events":report.events,
+        "activity_events":activity_events,"activity":counts,"physical_crossings":p.crossings,
+        "paths":nav.requests,"path_total_us":nav.path_us,"grid_total_us":nav.build_us,
+        "execution_total_us":p.execution_us,"bridge_total_us":p.transaction_us}))
+    for key in samples:
+        print("RESIDENT_SAMPLE ",key," ",JSON.stringify(distribution(samples[key])))

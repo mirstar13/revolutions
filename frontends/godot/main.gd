@@ -132,6 +132,8 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         return false
     var previous: String = state.get("space", "")
     var previous_day: int = state.get("tick",-1)
+    var skipped: bool = state.has("routines") and (response.value.tick > previous_day+1 or (
+        response.value.tick != previous_day and state.routines.interval < state.routines.intervals))
     state = response.value
     if restored or previous_day != state.tick:
         district_elapsed = state.routines.interval * state.routines.seconds if state.has("routines") else 0.0
@@ -173,7 +175,7 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         if yard.block.quarter != null:
             yard.block.quarter.update_lending(yard, state.get("lending_office", {}))
             yard.block.quarter.update_cooperative(yard, state.get("cooperative", {}))
-    population.project(self, restored)
+    population.project(self, restored or skipped)
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
     var lines := PackedStringArray()

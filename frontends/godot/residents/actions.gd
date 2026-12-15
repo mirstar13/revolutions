@@ -8,6 +8,7 @@ const SEATS := {
     "Break": Vector3(8.7, .49, 15.25)
 }
 const HANDS := ["Packing", "Reception", "Desk", "Treatment"]
+const BENCH := Vector3(8.64,41.119,18.55)
 var seat := preload("seated.gd").new()
 var hands := preload("../workwear_contacts.gd").new()
 var package := Node3D.new()
@@ -16,6 +17,7 @@ var socket := Node3D.new()
 var sit := 0.0
 var seated_at := Vector3.ZERO
 var phase := 0.0
+var was_handling := false
 var door_time := 0.0
 var handle := Vector3.ZERO
 var yaw := 0.0
@@ -37,6 +39,7 @@ func setup(rig: Node3D) -> void:
     rig.skeleton.add_child(hands)
     rig.add_child(socket)
     socket.add_child(package)
+    package.top_level = true
     socket.add_child(file)
     piece(package,Vector3(.4,.23,.27),Vector3.ZERO,"ba874c")
     piece(package,Vector3(.075,.235,.276),Vector3(.07,0,0),"e5ce92")
@@ -69,32 +72,44 @@ func update(body: CharacterBody3D, delta: float, speed: float) -> void:
     if handling or sit > 0:
         body.rotation.y = lerp_angle(body.rotation.y, yaw, minf(1, delta * 9))
     seat.weight = smoothstep(0, 1, sit)
-    seat.active = sit > 0
     var stand_height: float = rig.figure.scale.y * .92
     rig.position = rig.get_parent().to_local(seated_at + Vector3.UP * (.095 - stand_height)) * seat.weight if sit > 0 else Vector3.ZERO
-    phase += delta
+    phase = phase + delta if handling and was_handling else 0.0
+    was_handling = handling
+    # Put the carton down at the end of each work beat. The hand targets
+    # follow it to the surface, and it stays there during a rest break.
+    var cycle := fposmod(phase, 3.0)
+    var lift := smoothstep(.33,1.12,cycle) * (1.0-smoothstep(1.81,2.7,cycle))
+    var slide := .122 * sin(phase * PI / 3.0)
+    var lean := .13 + .16 * (1.0-lift) if handling else .08 * sit
+    var gaze := .41 - .11 * lift if handling else .16 * sit
+    seat.lean = move_toward(seat.lean,lean,delta*.9)
+    seat.gaze = move_toward(seat.gaze,gaze,delta*1.35)
+    seat.active = sit > 0 or seat.gaze > .001
     door_time = maxf(0,door_time-delta)
-    package.visible = place == "Packing"
-    file.visible = handling and not package.visible
+    package.visible = body.row.position.space == "workshop.office" and body.row.place in ["Packing","Break"]
+    file.visible = handling and place != "Packing"
     hands.active = handling or door_time > 0 or sit > 0
     hands.grip = socket if hands.active else null
     hands.support_hand_only = door_time > 0
-    if handling:
-        var lift := .5 - .5 * cos(phase * 2.45)
-        var slide := .105 * sin(phase * 1.225)
-        if package.visible:
-            hands.grip_size = Vector3(.43,.23,.27)
-            socket.position = Vector3(slide,1.08+lift*.16,-.52+lift*.19)
-            socket.rotation.x = -.12*lift
-        else:
-            hands.grip_size = Vector3(.36,.04,.24)
-            socket.position = Vector3(slide*.6, .99 + lift*.14, -.47 + lift*.13)
-            socket.rotation.x = -.32*lift
+    socket.rotation = Vector3.ZERO
+    if package.visible:
+        package.global_transform = Transform3D(Basis(Vector3.UP,PI),BENCH)
+    if place == "Packing":
+        hands.grip_size = Vector3(.43,.23,.27)
+        var raised := Vector3(slide,1.265,-.375)
+        package.global_position = BENCH.lerp(rig.to_global(raised),lift)
+        package.rotation = Vector3(-.2*lift, PI+slide*lift,0)
+        socket.global_transform = package.global_transform
+    elif handling:
+        hands.grip_size = Vector3(.36,.04,.24)
+        socket.position = Vector3(slide*.6, 1.04 + lift*.14, -.48 + lift*.13)
+        socket.rotation.x = -.32*lift
     elif door_time > 0:
         hands.grip_size = Vector3.ZERO
         socket.global_position = handle
     elif sit > 0:
         hands.grip_size = Vector3(.45,.1,0)
         socket.position = Vector3(0,1.033,-.31)
-    rig.set_grasp(.68 if handling else 0.0)
+    rig.set_grasp(.68 if handling and cycle > .2 and cycle < 2.8 else 0.0)
     rig.pose(speed, true, handling)

@@ -25,7 +25,9 @@ func mount(game: Node3D, restored: bool) -> void:
         street.build(yard)
         yard.atmosphere.sunlight.shadow_enabled = true
         yard.atmosphere.sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-        yard.atmosphere.sunlight.directional_shadow_max_distance = 28
+        # Cover the full width of the street and near facades. More distant
+        # blocks stay visible without resubmitting them to the shadow map.
+        yard.atmosphere.sunlight.directional_shadow_max_distance = 22
     exits.clear()
     if restored: yard.reset_position()
     if state.has("spatial"):
@@ -49,6 +51,11 @@ func mount(game: Node3D, restored: bool) -> void:
             yard.pawn.reset_at(spawn)
     incoming.clear()
     if street: street.visible = not room and state.has("spatial")
+    # Freeze all street residents, including the steward, along with distant
+    # exterior fixtures. The pawn, carried items and follower belong to yard.
+    if yard.block:
+        yard.block.visible = not room
+        yard.block.process_mode = Node.PROCESS_MODE_DISABLED if room else Node.PROCESS_MODE_INHERIT
     yard.set_physics_process(not room)
     yard.pending_action = ""
     yard.atmosphere.sunlight.visible = not room

@@ -137,6 +137,11 @@ func works(state: Dictionary, _room: Dictionary) -> void:
     signboard(Vector3(8.56,2,20.04),"PACKING",2,-1)
     if state.campaign.version >= 5:
         chair(Vector3(8.7,0,15.25))
+        # Labels and packing stock on the far side of the shared bench.
+        box(Vector3(9.48,1.095,18.96),Vector3(.51,.19,.32),"wood")
+        box(Vector3(9.48,1.095,18.96),Vector3(.078,.194,.324),"linen")
+        box(Vector3(9.38,1.012,18.6),Vector3(.34,.024,.2),"cream").rotation.y = .2
+        box(Vector3(8.32,1.013,19.04),Vector3(.49,.026,.26),"sage")
         box(Vector3(8.3,2.95,18.3),Vector3(1.48,.08,.23),"steel")
         box(Vector3(8.3,2.89,18.3),Vector3(1.38,.05,.16),"light")
         pipe(Vector3(8.3,3,18.3),Vector3(8.3,4,18.3),.028,"steel")

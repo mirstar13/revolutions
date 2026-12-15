@@ -7,6 +7,7 @@ var space := ""
 var pending := false
 var accepted := 0
 var rejected := 0
+var crossings := 0
 var transaction_us := 0
 var execution_us := 0
 var halted := false
@@ -39,11 +40,6 @@ func project(game: Node3D, restored: bool) -> void:
         if not observed.has(id):
             bodies[id].free()
             bodies.erase(id)
-    # No route motion, distance checks, labels or skeleton advancement behind a floor change.
-    if game.yard.block:
-        for actor in game.yard.block.street_residents.values():
-            actor.process_mode = Node.PROCESS_MODE_DISABLED if game.spaces.room else Node.PROCESS_MODE_INHERIT
-            actor.visible = not game.spaces.room
 
 func execute(game: Node3D, delta: float) -> void:
     if not game.state.has("routines") or halted: return
@@ -78,6 +74,9 @@ func step(game: Node3D) -> void:
         push_error("Resident clock rejected: %s %s" % [last_error,frame])
         return
     accepted += 1
+    for sample in contacts.values():
+        if sample.status is Dictionary and sample.status.has("Cross"):
+            crossings += 1
     game.state.routines = result.value
     project(game, false)
 
