@@ -21,6 +21,7 @@ var door_actions := 0
 var distance_walked := 0.0
 var error := ""
 var lod_time := 0.0
+var advance_on_mount := 0.0
 
 func mount(data: Dictionary, nav: Navigation, pawn: CharacterBody3D) -> void:
     id = int(data.id)
@@ -51,6 +52,8 @@ func mount(data: Dictionary, nav: Navigation, pawn: CharacterBody3D) -> void:
     add_child(rig)
     actions.setup(rig)
     sync(data, nav)
+    advance_on_mount = float(data.get("offstage_cm", 0)) * .01
+    if advance_on_mount > 0: hide()
 
 func sync(data: Dictionary, nav: Navigation) -> void:
     var changed: bool = row.get("place", "") != data.place or row.get("connection", "") != data.connection
@@ -75,10 +78,23 @@ func flat(v: Vector3) -> Vector3:
 func plan(nav: Navigation) -> void:
     path = nav.route(position, target, obstruction)
     cursor = 0
+    if advance_on_mount > 0:
+        # Consume off-screen distance once, before the rig is visible. Never
+        # interpolate through a wall between district coordinates.
+        while cursor < path.size() and advance_on_mount > 0:
+            var step := flat(path[cursor]-position)
+            var reach := minf(advance_on_mount, step.length())
+            position += step.normalized() * reach
+            advance_on_mount -= reach
+            if reach < step.length(): break
+            cursor += 1
+        position.y = nav.height(position) + .03
+        advance_on_mount = 0.0
+        show()
     if path.is_empty():
         retry("No clear route")
     else:
-        status = "Walking"
+        status = "Walking" if cursor < path.size() else "Arrived"
         previous = position
         stalled = 0
 

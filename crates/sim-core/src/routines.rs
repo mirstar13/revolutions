@@ -7,6 +7,8 @@ use std::collections::{BTreeSet, VecDeque};
 pub const SECONDS: u8 = 3;
 pub const INTERVALS: u8 = 80;
 const CLOSE: u8 = 58;
+// In centimetres per interval. Unknown collision detours may take longer.
+const TRAVEL_CM: u32 = 390;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Place {
@@ -171,6 +173,12 @@ fn is_zero(i: &u8) -> bool {
     *i == 0
 }
 impl Agent {
+    /// Travel since the last safe checkpoint. The local executor consumes this
+    /// distance along a clear path when the floor is next brought on screen.
+    pub fn offstage_cm(&self) -> u32 {
+        u32::from(self.offstage_travel) * TRAVEL_CM
+    }
+
     fn new(position: Site) -> Self {
         Self {
             position,
@@ -643,7 +651,7 @@ impl World {
         let at = if let Some(s) = sample {
             if task.place != s.place
                 || !map.contains(&a.position.space, s.at)
-                || !s.at.near(a.position.at, 750)
+                || !s.at.near(a.position.at, 750 + i64::from(a.offstage_cm()))
             {
                 return Err("invalid resident checkpoint".into());
             }
@@ -675,7 +683,7 @@ impl World {
                 if !a
                     .position
                     .at
-                    .near(goal.contact.at, i64::from(a.offstage_travel) * 390)
+                    .near(goal.contact.at, i64::from(a.offstage_cm()))
                 {
                     return Ok(());
                 }
@@ -789,6 +797,7 @@ impl World {
         for (&id, a) in &clock.agents {
             if !self.people.contains_key(&id)
                 || !map.contains(&a.position.space, a.position.at)
+                || a.offstage_travel > INTERVALS
                 || a.task
                     .is_some_and(|t| !occupied.insert(t.place) || t.progress >= t.place.duration())
                 || a.suspended

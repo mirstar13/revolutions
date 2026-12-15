@@ -27,6 +27,14 @@ func handle(key: int) -> bool:
     refresh = 0
     return true
 
+func address(game: Node3D, site: Dictionary) -> String:
+    var room_name: String = site.space
+    for room in game.state.spatial.rooms:
+        if room.id == site.space:
+            room_name += "   %s   L%d" % [room.building,room.get("level",0)]
+            break
+    return "%s   (%d, %d) cm" % [room_name,site.at.x,site.at.z]
+
 func update(game: Node3D, delta: float) -> void:
     if not visible: return
     refresh -= delta
@@ -42,8 +50,12 @@ func update(game: Node3D, delta: float) -> void:
     var p = game.population
     var counts: Vector3i = p.counts(game)
     var body = p.bodies.get(int(row.id))
-    var tier := "A" if body else ("B" if a.courtyard_day and not game.spaces.room else "C")
+    var light: bool = not game.spaces.room and game.yard.block.street_residents.has(int(row.id))
+    var tier := "A" if body else ("B" if light else "C")
     var navigation: String = body.status + "  " + body.error if body else "Off stage"
+    if body and body.attempts: navigation += "   Retry %d / %d" % [body.attempts,body.RETRIES]
+    if not body and a.get("offstage_travel",0)>0:
+        navigation += "   %d intervals travelled" % a.offstage_travel
     var completed := 0
     var failed := 0
     var crossings := 0
@@ -55,18 +67,21 @@ func update(game: Node3D, delta: float) -> void:
         "RESIDENTS    /    F1 close    F2 next",
         "Day %d    ·    interval %d    ·    %d commands" % [info.day,info.interval,info.commands],
         "Physical %d    Light %d    Abstract %d    + Mira" % [counts.x,counts.y,counts.z],
-        "Paths %d    Crossings %d    Done %d    Failed %d" % [p.navigation.requests,crossings,completed,failed],
+        "Crossings %d    Done %d    Failed %d" % [crossings,completed,failed],
+        "Paths %d    Mean %.2f ms    Grids %.2f ms total" % [p.navigation.requests,p.navigation.path_us*.001/maxi(1,p.navigation.requests),p.navigation.build_us*.001],
         "Batches %d    Rejected %d    Mean %.2f ms" % [p.accepted,p.rejected,p.transaction_us*.001/maxi(1,p.accepted+p.rejected)],
         "",
         "#%d   %s     /     Tier %s" % [row.id,row.name,tier],
-        "%s     ·     %s" % [a.position.space,navigation],
+        address(game,a.position),navigation,
         "Fatigue %d    Stress %d    Strain %d" % [row.condition.fatigue,row.condition.stress,row.condition.strain],
         "Selection    %s" % a.reason,
     ]
     if a.task:
         lines.append("%s    %s    %d / %d" % ["Performing" if a.performing else "Travelling",a.task.place,a.task.progress,row.goal.required])
-        lines.append("Reserved    %s / %s" % [row.goal.destination.space,a.task.place])
+        lines.append("Reserved    "+address(game,row.goal.destination))
         if row.goal.connection: lines.append("Via    "+row.goal.connection)
+    if a.retry>0: lines.append("Retry in %d intervals" % a.retry)
+    if a.abandoned: lines.append("Postponed until next day")
     if a.suspended: lines.append("Suspended    %s   at %d" % [a.suspended.place,a.suspended.progress])
     if a.last: lines.append("Last    %s   %s" % [a.last[0],str(a.last[1])])
     if p.halted: lines.append(p.last_error)

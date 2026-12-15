@@ -58,6 +58,16 @@ func _run() -> void:
     await key(KEY_X)
     await frames(5)
     check(not game.population.bodies.has(2) and row(2).activity.task.place=="Packing","Unmount while travelling")
+    await step_to(13)
+    var away: Dictionary = row(2).activity
+    check(away.offstage_travel==2, "Two intervals of abstract walking")
+    await reload_floor()
+    await key(KEY_X)
+    await frames(6)
+    var worker = game.population.bodies[2]
+    var checkpoint: Vector3 = game.population.navigation.point(away.position.at)
+    check(worker.visible and worker.position.distance_to(checkpoint)>4.0, "Restored along the clear route, not back at the checkpoint")
+    await key(KEY_X)
     game.yard.pawn.reset_at(Vector3(5,40,14))
     await step_to(25)
     check(game.population.bodies.has(2) and row(2).activity.performing,"Joined workshop")
@@ -96,6 +106,22 @@ func _run() -> void:
     blocker.queue_free()
     check(game._receive(bridge.advance_days(1)), "Reset at next day")
     check(row(6).activity.task.place=="Desk","New shift can claim desk")
+    # Strategic freight reopens treatment without a scripted player delivery.
+    check(game._receive(bridge.initialize_district(42),false,true),"Restart at clinic")
+    game.yard.pawn.reset_at(Vector3(-2.75,0,24.9))
+    await key(KEY_X)
+    game.yard.pawn.reset_at(Vector3(-2,40,28))
+    for day in 7:
+        if row(5).activity.task.place=="Treatment": break
+        check(game._receive(bridge.advance_days(1)), "Wait for supplies")
+    var door: Dictionary = game.spaces.room.doors[0]
+    check(not door.open and row(5).activity.task.place=="Treatment", "Restocked on the far side of the door")
+    await step_to(16)
+    var ada = game.population.bodies[5]
+    check(ada.door_actions==1 and door.open and ada.actions.file.visible,"Ada opens treatment and handles the file")
+    check(ada.row.performing and ada.row.place=="Treatment" and row(5).activity.failures==0, "Physical treatment duty")
+    await step_to(46)
+    check(row(5).activity.attended, "Treatment completed")
     game.queue_free()
     await process_frame
     if FileAccess.file_exists(slot): DirAccess.remove_absolute(slot)

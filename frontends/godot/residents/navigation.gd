@@ -60,10 +60,14 @@ func build(game: Node3D) -> void:
 
 func point(cm: Dictionary) -> Vector3:
     var at := Vector3(cm.x * .01, base, cm.z * .01)
+    at.y = height(at)
+    return at
+
+func height(at: Vector3) -> float:
     # Same continuous support plane as the flight in court/kit.gd.
     if space == "court.1" and absf(at.x + 28.2) < 1:
-        at.y += clampf((43.6 - at.z) / 4.8, 0, 1) * 3.2
-    return at
+        return base + clampf((43.6 - at.z) / 4.8, 0, 1) * 3.2
+    return base
 
 func cell(at: Vector3) -> Vector2i:
     return Vector2i((Vector2(at.x, at.z) / pitch).round())

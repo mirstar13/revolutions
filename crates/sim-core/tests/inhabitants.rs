@@ -416,39 +416,13 @@ fn clinic_shift_needs_real_stock_and_records_a_single_daily_consumption() {
     let mira = PersonId(1);
     let view = w.snapshot(ViewContext::Actor(mira)).unwrap();
     let clinic = view.district.unwrap().layout;
-    let yard = view.yard.unwrap().layout;
+
     for _ in 0..10 {
         w.step_routines(observations(&w)).unwrap();
     }
     assert!(w.routine(ADA).unwrap().performing);
     assert_eq!(w.routine(ADA).unwrap().task.unwrap().place, Place::Waiting);
-    // Supply the actual clinic through the existing campaign interactions.
-    input(
-        &mut w,
-        mira,
-        Command::District {
-            action: DistrictAction::AskClinic,
-            at: clinic.intake,
-        },
-    )
-    .unwrap();
-    for (action, at) in [
-        (YardAction::ConsoleShutdown, yard.console),
-        (YardAction::OpenGate, yard.gate),
-        (YardAction::TakeCartridge, yard.cartridge_rack.unwrap()),
-        (YardAction::RestoreRelay, yard.relay),
-    ] {
-        input(&mut w, mira, Command::Yard { action, at }).unwrap();
-    }
-    input(
-        &mut w,
-        mira,
-        Command::District {
-            action: DistrictAction::TakeParcel,
-            at: clinic.loading_bay,
-        },
-    )
-    .unwrap();
+    collect_supplies(&mut w);
     cross(&mut w, "clinic.entry");
     let deliver = Command::District {
         action: DistrictAction::DeliverParcel,
@@ -483,6 +457,110 @@ fn clinic_shift_needs_real_stock_and_records_a_single_daily_consumption() {
     assert_eq!(
         w.institutions()[&InstitutionId(1)].stock,
         clinic.parcel_units - 2
+    );
+    assert_eq!(w.replay().unwrap(), w);
+}
+
+fn collect_supplies(w: &mut World) {
+    let mira = PersonId(1);
+    let view = w.snapshot(ViewContext::Actor(mira)).unwrap();
+    let clinic = view.district.unwrap().layout;
+    let yard = view.yard.unwrap().layout;
+    // Supply the actual clinic through the existing campaign interactions.
+    input(
+        w,
+        mira,
+        Command::District {
+            action: DistrictAction::AskClinic,
+            at: clinic.intake,
+        },
+    )
+    .unwrap();
+    for (action, at) in [
+        (YardAction::ConsoleShutdown, yard.console),
+        (YardAction::OpenGate, yard.gate),
+        (YardAction::TakeCartridge, yard.cartridge_rack.unwrap()),
+        (YardAction::RestoreRelay, yard.relay),
+    ] {
+        input(w, mira, Command::Yard { action, at }).unwrap();
+    }
+    input(
+        w,
+        mira,
+        Command::District {
+            action: DistrictAction::TakeParcel,
+            at: clinic.loading_bay,
+        },
+    )
+    .unwrap();
+}
+
+#[test]
+fn loss_of_supplies_suspends_treatment_and_one_delivery_resumes_the_same_job() {
+    let mut w = campaign::velin(42).unwrap();
+    collect_supplies(&mut w);
+    let clinic = InstitutionId(1);
+    for _ in 0..7 {
+        if w.institutions()[&clinic].stock > 0 {
+            break;
+        }
+        w.advance(1).unwrap();
+    }
+    cross(&mut w, "clinic.entry");
+    for _ in 0..14 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    let started = w.routine(ADA).unwrap().task.unwrap();
+    assert_eq!(started.place, Place::Treatment);
+    assert!(started.progress > 0);
+    let amount = w.institutions()[&clinic].stock;
+    input(
+        &mut w,
+        SELA,
+        Command::Dispatch {
+            source: clinic,
+            destination: InstitutionId(2),
+            amount,
+        },
+    )
+    .unwrap();
+    let waiting = w.routine(ADA).unwrap();
+    assert_eq!(waiting.suspended, Some(started));
+    assert_eq!(waiting.reason, Reason::NoSupplies);
+    assert_eq!(waiting.task.unwrap().place, Place::Waiting);
+    w = restore(&w);
+    let mira = PersonId(1);
+    let at = w
+        .snapshot(ViewContext::Actor(mira))
+        .unwrap()
+        .district
+        .unwrap()
+        .layout
+        .intake;
+    let delivery = Command::District {
+        action: DistrictAction::DeliverParcel,
+        at,
+    };
+    input(&mut w, mira, delivery.clone()).unwrap();
+    assert!(input(&mut w, mira, delivery).is_err());
+    let resumed = w.routine(ADA).unwrap();
+    assert_eq!(resumed.task, Some(started));
+    assert_eq!(resumed.reason, Reason::Resuming);
+    assert_eq!(resumed.resumptions, 1);
+    w.advance(1).unwrap();
+    assert_eq!(
+        w.events()
+            .iter()
+            .filter(|e| matches!(
+                e.kind,
+                EventKind::Routine {
+                    place: Place::Treatment,
+                    outcome: Outcome::Completed,
+                    ..
+                }
+            ))
+            .count(),
+        1
     );
     assert_eq!(w.replay().unwrap(), w);
 }

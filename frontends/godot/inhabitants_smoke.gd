@@ -239,8 +239,8 @@ func film(worker) -> void:
             else: shot(Vector3(-27.36,41.8,42.85),person+Vector3.UP)
         "court.1":
             if t>150:
-                if person.z>42: shot(Vector3(-27.25,43.8,39.12),person+Vector3.UP)
-                else: shot(Vector3(-27.44,42.55,45.55),person+Vector3.UP)
+                if person.z>42: shot(Vector3(-28.78,44.32,39.42),person+Vector3.UP)
+                else: shot(Vector3(-27.68,42.52,44.29),person+Vector3.UP)
             else: shot(Vector3(-27.44,42.15,45.55),person+Vector3.UP)
         "clinic.street":
             if t<35 and worker:
@@ -256,9 +256,11 @@ func film(worker) -> void:
                     shot(person+Vector3(2.42,1.71,1.32),person+Vector3.UP)
                 elif person.z>25:
                     shot(person+Vector3(-1.81,1.76,2.4),person+Vector3.UP)
+                elif person.z>18.8:
+                    shot(person+Vector3(1.84,2.68,-2.16),person+Vector3.UP)
                 else:
                     shot(person+Vector3(-1.95,1.75,-2.4),person+Vector3.UP)
-            elif worker and t>65:
+            elif worker and person.z<13.0:
                 shot(Vector3(1.37,1.91,13.43),person+Vector3.UP*1.35)
             elif worker:
                 shot(person+Vector3(-1.85,1.84,2.4),person+Vector3.UP)
@@ -284,7 +286,7 @@ func film(worker) -> void:
             else:
                 shot(Vector3(8.9,41.67,16.3),Vector3(6.6,40.65,14))
     if stills.is_empty(): return
-    for moment in [1,3,8,14,21,23,31,34,37,42,46,48,49,54,63,68,71,74,76,77,80,83,87,89,93,97,100,107,115,120,128,135,143,149,153,158,165,170,175,180,185,190,195,199,203,207,212,217,220,225,230]:
+    for moment in [1,3,8,14,21,23,31,34,37,42,46,48,49,54,58,60,62,63,64,65,66,68,71,74,76,77,80,83,87,89,93,97,100,107,115,120,128,135,143,149,153,156,158,160,165,170,175,180,185,190,195,199,203,205,207,209,211,212,214,217,220,222,225,228]:
         if t>=moment and not captured.has(moment):
             captured[moment]=true
             photo.call_deferred(str(moment))
