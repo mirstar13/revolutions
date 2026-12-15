@@ -76,7 +76,10 @@ impl SpatialLayout {
                 || room.min.z > room.max.z
                 || self.rooms[..index].iter().any(|other| {
                     other.id == room.id
-                        || (room.level == other.level
+                        || ((source.campaign.as_ref().is_none_or(|c| c.version != 4)
+                            || (Some(&room.id) != self.exterior.as_ref()
+                                && Some(&other.id) != self.exterior.as_ref()))
+                            && room.level == other.level
                             && other.min.x <= room.max.x
                             && room.min.x <= other.max.x
                             && other.min.z <= room.max.z
@@ -113,9 +116,9 @@ impl SpatialLayout {
     }
 
     fn contains(&self, id: &str, at: YardPoint) -> bool {
-        self.rooms
-            .iter()
-            .any(|r| r.id == id && self.room_on(self.district, r.level, at) == Some(r))
+        self.rooms.iter().any(|r| {
+            r.id == id && (r.min.x..=r.max.x).contains(&at.x) && (r.min.z..=r.max.z).contains(&at.z)
+        })
     }
 }
 
@@ -191,6 +194,42 @@ impl World {
         let Some(space) = interiors.get(&input.actor) else {
             return Ok(());
         };
+        // V4 shares district X/Z with street contacts. Restrict each projection
+        // before the ordinary station, custody and reach checks run.
+        if self.campaign().is_some_and(|c| c.version == 4) {
+            let at = match &input.command {
+                Command::ActivityContact { action, at }
+                    if match action {
+                        ActivityContact::FirstAid => space == "clinic.intake",
+                        ActivityContact::Work | ActivityContact::Rest => false,
+                        _ => true,
+                    } =>
+                {
+                    Some(at)
+                }
+                Command::District {
+                    action: DistrictAction::AskClinic | DistrictAction::DeliverParcel,
+                    at,
+                } if space == "clinic.intake" => Some(at),
+                Command::Inventory { transfer, at }
+                    if matches!(
+                        (space.as_str(), transfer.container),
+                        ("court.1", ContainerId(2)) | ("court.2", ContainerId(3))
+                    ) =>
+                {
+                    Some(at)
+                }
+                Command::Workshop { at, .. } if space == "workshop.office" => Some(at),
+                _ => None,
+            };
+            if let Some(at) = at {
+                return self
+                    .spatial_layout()
+                    .filter(|l| l.contains(space, *at))
+                    .map(|_| ())
+                    .ok_or_else(|| "outside room".into());
+            }
+        }
         match &input.command {
             Command::Cross { .. }
             | Command::BindPlayer { .. }

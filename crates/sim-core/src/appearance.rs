@@ -24,7 +24,7 @@ impl World {
     pub fn appearance(&self, id: PersonId) -> Option<Appearance> {
         let campaign = self.campaign()?;
         match (campaign.id.as_str(), campaign.version) {
-            ("velin", 3) => self.velin_appearance_v1(id),
+            ("velin", 3 | 4) => self.velin_appearance_v1(id),
             _ => None,
         }
     }

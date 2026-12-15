@@ -2,7 +2,7 @@ use sim_core::*;
 
 #[test]
 fn embedded_manifest_and_levels_are_checked() {
-    let world = campaign::velin(42).unwrap();
+    let world = campaign::velin_v3(42).unwrap();
     assert_eq!(world.campaign().unwrap().version, 3);
     let layout = world.spatial_layout().unwrap();
     let at = layout.workshop_desk.as_ref().unwrap().at;
@@ -48,7 +48,7 @@ fn submit(w: &mut World, command: Command) -> Result<Receipt> {
 
 #[test]
 fn crossings_validate_contact_and_reconstruct_presence() {
-    let mut world = campaign::velin(42).unwrap();
+    let mut world = campaign::velin_v3(42).unwrap();
     let actor = world.player_controller().character;
     let cross = |destination: &str, x, z| Command::Cross {
         connection: "workshop.stairs".into(),
@@ -150,7 +150,7 @@ fn crossings_validate_contact_and_reconstruct_presence() {
 
 #[test]
 fn pre_manifest_v3_uses_only_embedded_definitions() {
-    let current = campaign::velin(42).unwrap();
+    let current = campaign::velin_v3(42).unwrap();
     let mut snapshot = serde_json::to_value(current).unwrap();
     let scenario = snapshot["scenario"].as_object_mut().unwrap();
     scenario.remove("campaign");
@@ -171,4 +171,35 @@ fn pre_manifest_v3_uses_only_embedded_definitions() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn court_stair_and_activity_replay() {
+    let mut world = campaign::velin(42).unwrap();
+    let actor = world.player_controller().character;
+    let stairs = || Command::Cross {
+        connection: "court.stairs".into(),
+        destination: "court.2".into(),
+        at: YardPoint { x: -2820, z: 3800 },
+    };
+    assert!(submit(&mut world, stairs()).is_err());
+    submit(
+        &mut world,
+        Command::Cross {
+            connection: "court.entry".into(),
+            destination: "court.1".into(),
+            at: YardPoint { x: -2720, z: 4540 },
+        },
+    )
+    .unwrap();
+    submit(&mut world, stairs()).unwrap();
+    let sprint = |x| Command::ActivityContact {
+        action: ActivityContact::Sprint { distance_cm: 1200 },
+        at: YardPoint { x, z: 4100 },
+    };
+    assert!(submit(&mut world, sprint(0)).is_err());
+    submit(&mut world, sprint(-2620)).unwrap();
+    assert!(world.character_condition(actor).unwrap().fatigue > 0);
+    assert_eq!(world.space(actor), Some("court.2"));
+    assert_eq!(world.replay().unwrap(), world);
 }

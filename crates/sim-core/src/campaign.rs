@@ -22,7 +22,8 @@ struct Manifest {
 impl Campaign {
     pub(crate) fn validate(&self, s: &Scenario) -> Result<()> {
         if self.id != "velin"
-            || self.version != 3
+            || !matches!(self.version, 3 | 4)
+            || (self.version == 4 && s.spatial.as_ref() != Some(&manifest(V4)?.spatial))
             || self.schema != s.schema
             || self.rules != RULES
             || self.base != s.content_version
@@ -74,9 +75,24 @@ pub fn district_layout() -> Result<DistrictLayout> {
     DistrictLayout::parse(include_str!("../../../scenarios/clinic_district.toml"))
 }
 
+const V4: &str = include_str!("../../../scenarios/velin_v4.toml");
+
 pub fn velin(seed: u64) -> Result<World> {
-    let manifest: Manifest = toml::from_str(include_str!("../../../scenarios/velin_v3.toml"))
-        .map_err(|e| format!("Velin manifest: {e}"))?;
+    build(seed, manifest(V4)?)
+}
+
+pub fn velin_v3(seed: u64) -> Result<World> {
+    build(
+        seed,
+        manifest(include_str!("../../../scenarios/velin_v3.toml"))?,
+    )
+}
+
+fn manifest(source: &str) -> Result<Manifest> {
+    toml::from_str(source).map_err(|e| format!("Velin manifest: {e}"))
+}
+
+fn build(seed: u64, manifest: Manifest) -> Result<World> {
     let scenario = Scenario::parse(include_str!("../../../scenarios/industrial_district.toml"))?
         .with_yard(yard_layout()?)?;
     let mut scenario = {
@@ -119,6 +135,15 @@ pub fn velin(seed: u64) -> Result<World> {
             ))?)?
     };
 
+    if manifest.campaign.version == 4 {
+        let condition = scenario
+            .exertion
+            .as_mut()
+            .and_then(|e| e.condition.as_mut())
+            .ok_or("missing condition")?;
+        condition.min.x = -3000;
+        condition.max.z = 4600;
+    }
     scenario.campaign = Some(manifest.campaign);
     scenario.spatial = Some(manifest.spatial);
     let mut world = World::new(scenario, seed)?;
