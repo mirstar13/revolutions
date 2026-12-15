@@ -36,6 +36,7 @@ func _run() -> void:
     var environment: Environment = scene.yard.atmosphere.environment
     check(not environment.fog_enabled, "The entrance uses the baseline weather")
     check(is_equal_approx(quarter.assembly_hum.target_db, -80.0), "The unfunded assembly has no lamp hum")
+    var ivo_look: Dictionary = scene.state.appearances["4"]
     var prior_reserve: int = scene.state.civic.treasury_stock
     var path := OS.get_environment("REVOLUTION_QUARTER_SMOKE_SAVE")
     var remove_save := path.is_empty()
@@ -103,6 +104,7 @@ func _run() -> void:
     scene._receive(scene.bridge.advance_days(1))
     var ivo: Node3D = scene.yard.block.street_residents.get(4)
     check(ivo != null and quarter.contains(ivo.position) and ivo.label.text.contains("Home courtyard"), "Ivo's rest day projects his own public path")
+    check(ivo != null and ivo.figure.appearance == ivo_look, "The same Ivo moves from work to the courtyard")
     check(oren == null or not quarter.contains(oren.position) or oren.is_queued_for_deletion(), "Oren no longer appears at home on a work day")
     scene._receive(scene.bridge.advance_days(int(scene.state.quarter.closes_day - scene.state.tick)))
     check(scene.state.quarter.resolution == {"Built": "MeetingShelves"} and quarter.shelves.visible and not quarter.lamps.visible, "The NPC tie-break installs the alternative physical project")

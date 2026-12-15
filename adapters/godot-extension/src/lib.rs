@@ -1,11 +1,9 @@
 //! Trusted local presentation adapter. Commands are bound to the scenario session character, never a caller-selected actor.
 use godot::prelude::*;
-use sim_core::PublicSentiment;
 use sim_core::{
-    CivicContent, Command, CompanionLayout, CooperativeAction, CooperativeCharter, DistrictLayout,
-    Envelope, InventoryLayout, LendingCharter, NeighborhoodContent, OfficeId, OrgId, PersonId,
-    QuarterContent, Scenario, SocialProfiles, ViewContext, WaterfrontContent, WorkshopLayout,
-    World, YardLayout, YardPoint,
+    Command, CooperativeAction, Envelope, OfficeId, OrgId, PersonId, Scenario, ViewContext, World,
+    YardPoint,
+    campaign::{district_layout, yard_layout},
 };
 
 mod foundry;
@@ -40,84 +38,80 @@ fn response(value: sim_core::Result<serde_json::Value>) -> GString {
             .into(),
     }
 }
-fn yard_layout() -> sim_core::Result<YardLayout> {
-    YardLayout::parse(include_str!("../../../scenarios/service_yard.toml"))
-}
-
-fn district_layout() -> sim_core::Result<DistrictLayout> {
-    DistrictLayout::parse(include_str!("../../../scenarios/clinic_district.toml"))
-}
-
 fn world_for(seed: i64, district: bool) -> sim_core::Result<World> {
     let seed = u64::try_from(seed).map_err(|_| "seed must be nonnegative")?;
+    if district {
+        return sim_core::campaign::velin(seed);
+    }
     let scenario = Scenario::parse(include_str!("../../../scenarios/industrial_district.toml"))?
         .with_yard(yard_layout()?)?;
-    let scenario = if district {
-        scenario
-            .with_district(district_layout()?)?
-            .with_neighborhood(NeighborhoodContent::parse(include_str!(
-                "../../../scenarios/velin_residents.toml"
-            ))?)?
-            .with_workshop(WorkshopLayout::parse(include_str!(
-                "../../../scenarios/workshop_shift.toml"
-            ))?)?
-            .with_companion(CompanionLayout::parse(include_str!(
-                "../../../scenarios/clinic_companion.toml"
-            ))?)?
-            .with_civic(CivicContent::parse(include_str!(
-                "../../../scenarios/civic_plaza.toml"
-            ))?)?
-            .with_waterfront(WaterfrontContent::parse(include_str!(
-                "../../../scenarios/east_quay.toml"
-            ))?)?
-            .with_social_profiles(SocialProfiles::parse(include_str!(
-                "../../../scenarios/velin_social_profiles.toml"
-            ))?)?
-            .with_quarter(QuarterContent::parse(include_str!(
-                "../../../scenarios/workers_quarter.toml"
-            ))?)?
-            .with_inventory(InventoryLayout::parse(include_str!(
-                "../../../scenarios/workers_quarter_inventory.toml"
-            ))?)?
-            .with_lending_charter(LendingCharter::parse(include_str!(
-                "../../../scenarios/workers_quarter_lending.toml"
-            ))?)?
-            .with_cooperative_charter(CooperativeCharter::parse(include_str!(
-                "../../../scenarios/courtyard_cooperative.toml"
-            ))?)?
-            .with_public_sentiment(PublicSentiment::parse(include_str!(
-                "../../../scenarios/velin_public_sentiment.toml"
-            ))?)?
-    } else {
-        scenario
-    };
     let mut world = World::new(scenario, seed)?;
     world.bind_local_player()?;
     Ok(world)
 }
 
+fn physical_sample(kind: GString, amount: u16) -> sim_core::Result<sim_core::ActivityContact> {
+    use sim_core::ActivityContact::*;
+    match kind.to_string().as_str() {
+        "sprint" => Ok(Sprint {
+            distance_cm: amount,
+        }),
+        "landing" => Ok(Landing { speed_cm_s: amount }),
+        "recover" if amount == 8 => Ok(Recover { seconds: 8 }),
+        "aid" if amount == 0 => Ok(FirstAid),
+        _ => Err("unsupported physical outcome".into()),
+    }
+}
+
+// Shared by Velin and the isolated reference adapters. No caller-supplied actor or privileges.
+fn submit_local(world: &mut World, command: Command) -> sim_core::Result<()> {
+    let controller = world.player_controller();
+    let character = controller.character;
+    world.submit(
+        controller,
+        Envelope {
+            id: world.next_command_id(),
+            actor: character,
+            command,
+        },
+    )?;
+    Ok(())
+}
+
 impl SimBridge {
     fn submit(&mut self, command: Command) -> sim_core::Result<serde_json::Value> {
         let world = self.world.as_mut().ok_or("simulation not initialized")?;
-        let controller = world.player_controller();
-        let character = controller.character;
-        world.submit(
-            controller,
-            Envelope {
-                id: world.next_command_id(),
-                actor: character,
-                command,
-            },
-        )?;
+        submit_local(world, command)?;
         self.view()
     }
 
     fn view(&self) -> sim_core::Result<serde_json::Value> {
         let world = self.world.as_ref().ok_or("simulation not initialized")?;
-        serde_json::to_value(
-            world.snapshot(ViewContext::Actor(world.player_controller().character))?,
-        )
-        .map_err(|e| e.to_string())
+        let actor = world.player_controller().character;
+        let snapshot = world.snapshot(ViewContext::Actor(actor))?;
+        let mut view = serde_json::to_value(&snapshot).map_err(|e| e.to_string())?;
+        if let Some(campaign) = world.campaign() {
+            // Only disclose the actor and already projected public figures.
+            let mut looks = serde_json::json!({});
+            for id in std::iter::once(actor)
+                .chain(snapshot.companion.iter().map(|c| c.layout.resident))
+                .chain(snapshot.civic.iter().map(|c| c.steward))
+                .chain(
+                    snapshot
+                        .neighborhood
+                        .iter()
+                        .flat_map(|n| n.street.iter().map(|p| p.id)),
+                )
+            {
+                looks[id.0.to_string()] =
+                    serde_json::json!(world.appearance(id).ok_or("missing campaign appearance")?);
+            }
+            view["appearances"] = looks;
+            view["campaign"] = serde_json::json!(campaign);
+            view["space"] = serde_json::json!(world.space(actor));
+            view["spatial"] = serde_json::json!(world.spatial_layout());
+        }
+        Ok(view)
     }
 }
 #[godot_api]
@@ -144,6 +138,20 @@ impl SimBridge {
     }
     /// Explicit local observer stepping, not frame-delta driven mutation.
     #[func]
+    fn cross_connection(
+        &mut self,
+        connection: GString,
+        destination: GString,
+        x: i32,
+        z: i32,
+    ) -> GString {
+        response(self.submit(Command::Cross {
+            connection: connection.to_string(),
+            destination: destination.to_string(),
+            at: YardPoint { x, z },
+        }))
+    }
+    #[func]
     fn advance_days(&mut self, days: i64) -> GString {
         response((|| {
             let days = u64::try_from(days).map_err(|_| "days must be nonnegative")?;
@@ -152,6 +160,28 @@ impl SimBridge {
                 .ok_or("simulation not initialized")?
                 .advance(days)?;
             self.view()
+        })())
+    }
+    #[func]
+    fn service_fixture(&mut self, id: GString, rebuild: bool, x_cm: i32, z_cm: i32) -> GString {
+        response(self.submit(Command::Furniture {
+            id: id.to_string(),
+            action: if rebuild {
+                sim_core::FurnitureAction::Rebuild
+            } else {
+                sim_core::FurnitureAction::LoadTest
+            },
+            at: YardPoint { x: x_cm, z: z_cm },
+        }))
+    }
+    #[func]
+    fn report_activity(&mut self, kind: GString, amount: u16, x_cm: i32, z_cm: i32) -> GString {
+        response((|| {
+            let action = physical_sample(kind, amount)?;
+            self.submit(Command::ActivityContact {
+                action,
+                at: YardPoint { x: x_cm, z: z_cm },
+            })
         })())
     }
     #[func]
@@ -367,9 +397,9 @@ impl SimBridge {
                 return Err("save does not match the current district mode".into());
             }
             world.bind_local_player()?;
-            let value = serde_json::to_value(view).map_err(|error| error.to_string())?;
+
             self.world = Some(world);
-            Ok(value)
+            self.view()
         })())
     }
 

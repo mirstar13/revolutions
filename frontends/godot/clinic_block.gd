@@ -65,15 +65,20 @@ func update_model(snapshot: Dictionary) -> void:
     status_sign.text = "INTAKE OPEN · %d UNITS" % model.clinic_stock if model.service_ready else "LIMITED SERVICE · SUPPLY SHORTAGE"
     crate_model.visible = model.parcel_available
 
-func update_neighborhood(view: Dictionary) -> void:
+func update_neighborhood(view: Dictionary, looks := {}) -> void:
     var observed := {}
     for resident in view.get("street", []):
         var id := int(resident.id)
         observed[id] = true
         var node := street_residents.get(id) as StreetResident
+        var look: Dictionary = looks.get(str(id),{})
+        if node != null and node.figure.appearance != look:
+            node.free()
+            node = null
         if node == null:
             node = StreetResident.new()
             node.set_meta("person_id", id)
+            if looks.has(str(id)): node.set_meta("look",looks[str(id)])
             node.paused = street_paused
             add_child(node)
             street_residents[id] = node

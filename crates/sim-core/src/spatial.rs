@@ -1,0 +1,272 @@
+//! Content-addressed local spaces. Bounds use inclusive centimetres in the district frame.
+use crate::*;
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpatialRoom {
+    #[serde(default, skip_serializing_if = "ground")]
+    pub level: i16,
+    pub id: String,
+    pub building: String,
+    pub min: YardPoint,
+    pub max: YardPoint,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpatialLayout {
+    pub region: String,
+    pub settlement: String,
+    pub district: LocationId,
+    pub rooms: Vec<SpatialRoom>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exterior: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connections: Vec<Connection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workshop_desk: Option<Site>,
+}
+
+fn ground(level: &i16) -> bool {
+    *level == 0
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Site {
+    pub space: String,
+    pub at: YardPoint,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Connection {
+    pub id: String,
+    pub ends: [Site; 2],
+}
+
+impl SpatialLayout {
+    pub fn room_at(&self, location: LocationId, at: YardPoint) -> Option<&SpatialRoom> {
+        self.room_on(location, 0, at)
+    }
+
+    pub fn room_on(&self, location: LocationId, level: i16, at: YardPoint) -> Option<&SpatialRoom> {
+        if location != self.district {
+            return None;
+        }
+        self.rooms.iter().find(|room| {
+            room.level == level
+                && (room.min.x..=room.max.x).contains(&at.x)
+                && (room.min.z..=room.max.z).contains(&at.z)
+        })
+    }
+
+    pub(crate) fn validate(&self, source: &Scenario) -> Result<()> {
+        if self.region.trim().is_empty()
+            || self.settlement.trim().is_empty()
+            || self.rooms.is_empty()
+            || !source.locations.iter().any(|l| l.id == self.district)
+        {
+            return Err("invalid district spatial frame".into());
+        }
+        for (index, room) in self.rooms.iter().enumerate() {
+            if room.id.trim().is_empty()
+                || room.building.trim().is_empty() != (Some(&room.id) == self.exterior.as_ref())
+                || room.min.x > room.max.x
+                || room.min.z > room.max.z
+                || self.rooms[..index].iter().any(|other| {
+                    other.id == room.id
+                        || ((source.campaign.as_ref().is_none_or(|c| c.version != 4)
+                            || (Some(&room.id) != self.exterior.as_ref()
+                                && Some(&other.id) != self.exterior.as_ref()))
+                            && room.level == other.level
+                            && other.min.x <= room.max.x
+                            && room.min.x <= other.max.x
+                            && other.min.z <= room.max.z
+                            && room.min.z <= other.max.z)
+                })
+            {
+                return Err("ambiguous room identity or bounds".into());
+            }
+        }
+        let valid_site = |site: &Site| self.contains(&site.space, site.at);
+        if self
+            .exterior
+            .as_ref()
+            .is_some_and(|id| !self.rooms.iter().any(|r| &r.id == id && r.level == 0))
+            || (!self.connections.is_empty() && self.exterior.is_none())
+            || self.connections.iter().enumerate().any(|(i, c)| {
+                c.id.trim().is_empty()
+                    || self.connections[..i].iter().any(|other| other.id == c.id)
+                    || c.ends[0].space == c.ends[1].space
+                    || !c.ends.iter().all(valid_site)
+            })
+            || self.workshop_desk.as_ref().is_some_and(|site| {
+                !valid_site(site)
+                    || !self
+                        .connections
+                        .iter()
+                        .any(|c| c.ends.iter().any(|e| e.space == site.space))
+                    || source.workshop.as_ref().is_none_or(|w| w.desk != site.at)
+            })
+        {
+            return Err("invalid spatial connection or interaction site".into());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn contains(&self, id: &str, at: YardPoint) -> bool {
+        self.rooms.iter().any(|r| {
+            r.id == id && (r.min.x..=r.max.x).contains(&at.x) && (r.min.z..=r.max.z).contains(&at.z)
+        })
+    }
+}
+
+impl World {
+    pub fn spatial_layout(&self) -> Option<&SpatialLayout> {
+        self.scenario.spatial.as_ref()
+    }
+}
+
+impl SpatialLayout {
+    // Both live submission and journal validation use the same directed contact check.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn cross(
+        &self,
+        interiors: &mut BTreeMap<PersonId, String>,
+        actor: &Person,
+        bound: Option<PersonId>,
+        origin: Origin,
+        connection: &str,
+        destination: &str,
+        at: YardPoint,
+    ) -> Result<()> {
+        let outside = self.exterior.as_deref().ok_or("no district exterior")?;
+        let source = interiors.get(&actor.id).map_or(outside, String::as_str);
+        let ends = &self
+            .connections
+            .iter()
+            .find(|c| c.id == connection)
+            .ok_or("unknown connection")?
+            .ends;
+        let i = usize::from(ends[1].space == source);
+        if origin != Origin::External
+            || bound != Some(actor.id)
+            || actor.location != self.district
+            || ends[i].space != source
+            || ends[1 - i].space != destination
+            || !self.contains(source, at)
+        {
+            return Err("unavailable connection".into());
+        }
+        at.require_contact(ends[i].at, 145)?;
+        if destination == outside {
+            interiors.remove(&actor.id);
+        } else {
+            interiors.insert(actor.id, destination.into());
+        }
+        Ok(())
+    }
+}
+
+impl World {
+    pub fn space(&self, actor: PersonId) -> Option<&str> {
+        let layout = self.spatial_layout()?;
+        if self.people.get(&actor)?.location != layout.district {
+            return None;
+        }
+        self.interiors
+            .get(&actor)
+            .map(String::as_str)
+            .or(layout.exterior.as_deref())
+    }
+
+    pub(crate) fn check_space(
+        &self,
+        interiors: &BTreeMap<PersonId, String>,
+        input: &Envelope,
+    ) -> Result<()> {
+        if let Command::Transfer { recipient, .. } = input.command
+            && interiors.get(&input.actor) != interiors.get(&recipient)
+        {
+            return Err("transfer requires actors in the same space".into());
+        }
+        if let Command::Furniture { id, at, .. } = &input.command {
+            let f = self
+                .scenario
+                .furniture
+                .iter()
+                .find(|f| f.id == *id)
+                .ok_or("unknown fixture")?;
+            if f.space.as_ref() != interiors.get(&input.actor)
+                || f.space.as_ref().is_some_and(|room| {
+                    self.spatial_layout().is_none_or(|l| !l.contains(room, *at))
+                })
+            {
+                return Err("fixture in a different space".into());
+            }
+            return Ok(());
+        }
+        let Some(space) = interiors.get(&input.actor) else {
+            return Ok(());
+        };
+        // V4 shares district X/Z with street contacts. Restrict each projection
+        // before the ordinary station, custody and reach checks run.
+        if self.campaign().is_some_and(|c| c.version == 4) {
+            let at = match &input.command {
+                Command::ActivityContact { action, at }
+                    if match action {
+                        ActivityContact::FirstAid => space == "clinic.intake",
+                        ActivityContact::Work | ActivityContact::Rest => false,
+                        _ => true,
+                    } =>
+                {
+                    Some(at)
+                }
+                Command::District {
+                    action: DistrictAction::AskClinic | DistrictAction::DeliverParcel,
+                    at,
+                } if space == "clinic.intake" => Some(at),
+                Command::Inventory { transfer, at }
+                    if matches!(
+                        (space.as_str(), transfer.container),
+                        ("court.1", ContainerId(2)) | ("court.2", ContainerId(3))
+                    ) =>
+                {
+                    Some(at)
+                }
+                Command::Workshop { at, .. } if space == "workshop.office" => Some(at),
+                _ => None,
+            };
+            if let Some(at) = at {
+                return self
+                    .spatial_layout()
+                    .filter(|l| l.contains(space, *at))
+                    .map(|_| ())
+                    .ok_or_else(|| "outside room".into());
+            }
+        }
+        match &input.command {
+            Command::Cross { .. }
+            | Command::BindPlayer { .. }
+            | Command::Join { .. }
+            | Command::Leave { .. }
+            | Command::Transfer { .. }
+            | Command::Dispatch { .. }
+            | Command::Appoint { .. } => Ok(()),
+            Command::Workshop { action, at }
+                if *action != WorkshopAction::PackBatch
+                    && self.spatial_layout().is_some_and(|layout| {
+                        layout.contains(space, *at)
+                            && layout
+                                .workshop_desk
+                                .as_ref()
+                                .is_some_and(|desk| &desk.space == space)
+                    }) =>
+            {
+                Ok(())
+            }
+            _ => Err("interaction unavailable in this space".into()),
+        }
+    }
+}

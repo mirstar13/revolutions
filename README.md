@@ -4,6 +4,54 @@ An offline Rust simulation and a playable Godot district. Velin connects the Ser
 
 M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 institutions; autonomous affiliations, staffed production/services, conserved accounts and local stock, scheduled deliveries, an actual delayed shipment with contradictory reports, one independently resolved opportunity, an abstract territorial transition, indexed history, SQLite snapshots and exact replay. The same Rust core runs from CLI and Godot without duplicated GDScript rules.
 
+## Living Velin
+
+[Population review, walkthrough and costs](docs/POPULATION.md) · [Rebuild the wardrobe](asset_sources/characters/population/README.md) · [Run the population checks](docs/TESTING.md#population-review)
+
+[Connected buildings, comparison views and costs](docs/BUILDINGS.md) · [Continuous campaign walk](docs/architecture/route.mp4) · [Windows launch](#windows-launch)
+
+Use **S** to back out of the Service Yard, turn with the mouse and use **WASD** to walk. **V** switches perspectives. **X** at a threshold uses the signed connection. **Tab** opens the journal for saves and loads. New campaigns use Velin v4.
+
+* **Velin Works** has a brick front beside the outdoor shift desk. Press **X** at the green doors. Use **E** at the desk, turn around and pack at the far bench with **E**, then return to the desk for wages. **G** cancels a reservation there. The striped landing returns to the street.
+* **Canal Clinic** has a red cross. Enter beside intake, walk up to reception and use **E** for the briefing or delivery. **B** requests aid subject to condition and available service. **E** operates the sliding door beside reception.
+* Continue past the clinic to Civic Hall and take the west passage to the **Workers’ Quarter**. Enter the middle address under the Court sign. Turn right for Mira’s flat. Use **E** at her locker with a borrowed tool. Walk up the stairs and press **X** on the landing for the second flat. Each bedroom door slides with **E**. Step clear before closing.
+
+[Transition screenshots, architecture and Salt House migration](docs/LIVING_VELIN.md) · [Verification and transaction results](docs/TESTING.md#living-velin)
+
+The matching offline CLI start is `cargo run --locked -p sim-cli -- run --campaign velin --seed 42 --days 0`. Existing custom scenario flags still construct historical fixtures.
+
+## Last Shift at Salt House · Character Foundation V2
+
+Play as Ren Vale at Velin's tidal intake. The Quay Patrol has sealed Mara Tern inside the pump house. Cross the loading slip, confront the marshal, break the intake rail and call Mara through. If the marshal catches Ren in a discharge, Mara remains behind the barrier. Both outcomes enter the simulation's history.
+
+Ren uses the extended humanoid rig. Mara and Orra retain their original fittings. In third person, use the bracket keys for distance and Page Up or Page Down for height. Press **V** to switch cameras and **F** to lift or set down a nearby tool case. [Character sheets, recording and verification](docs/CHARACTER_FOUNDATION_V2.md)
+
+### Windows launch
+
+Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. From a new PowerShell window:
+
+```powershell
+git clone --branch living-velin-architecture --single-branch https://github.com/mirstar13/revolutions.git
+cd revolutions
+rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
+cargo +1.100.1-x86_64-pc-windows-msvc build --locked -p godot-extension
+$godot = (Get-Command Godot_v4.7.2-stable_win64_console.exe).Source
+py -3 tools/prepare-godot.py --godot $godot
+& $godot --path frontends/godot
+```
+
+For the independent Salt House reference, use the same build and run
+
+```powershell
+& $godot --path frontends/godot res://salt_house/last_shift.tscn
+```
+
+With a prepared Linux checkout, run `godot --path frontends/godot res://salt_house/last_shift.tscn`. The campaign and Echo Court retain their existing entry points.
+
+**Controls.** WASD moves, Shift runs, Ctrl crouches, Space jumps and the mouse looks. Left-click fires Ren's issued carbine. V switches cameras. E calls Mara through the broken rail from the intake. Esc opens save, load, restart, large captions and reduced effects. F1 shows the current phase, command count and replay result. Shift saves use a dedicated SQLite file in Godot's user data directory.
+
+[Recording and screenshots](docs/CHARACTER_FOUNDATION_V2.md) · [Action specifications](docs/ACTION_DESIGN.md)
+
 ## Requirements
 
 Validated on Linux x86_64 with Rust **1.100.1** (pinned in `rust-toolchain.toml`), GCC **14.2.0**, Godot **4.7.2**, godot-rust **0.5.6** (`api-4-7`), and rusqlite **0.43.0** with bundled SQLite. Cargo.lock pins transitive dependencies. Rust/C compiler/linker are required for the CLI and SQLite; Godot/GPU are not. Godot is required only to run the frontend. Initial Cargo downloads need crates.io access; ordinary runtime does not download anything or use API keys.

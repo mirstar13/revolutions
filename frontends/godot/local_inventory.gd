@@ -56,19 +56,29 @@ func update_model(yard: Node3D, view: Dictionary) -> void:
             shown[item] = true
             var offset := (float(index) - float(contents.size() - 1) * 0.5) * 0.49
             var surface_height := 1.0 if container.has("sale") else 0.82
-            placement.place(item, Case, cabinets[id], Vector3(offset, surface_height, 0))
+            placement.place_case(item, Case, cabinets[id], Vector3(offset, surface_height, 0), false)
+    var fitted: bool = not yard.pawn.body_mesh.appearance.is_empty()
+    if fitted:
+        yard.pawn.contacts.grip = null
+        yard.pawn.body_mesh.set_grasp(0.65 if view.carried != null else 0.0)
     if view.carried != null:
         var id := int(view.carried.id)
         shown[id] = true
-        placement.place(id, Case, yard.pawn.head, Vector3(-0.42, -0.46, -0.62), 0.85)
+        var offset := Vector3(0,-0.56,-0.34) if fitted else Vector3(-0.42,-0.46,-0.62)
+        placement.place_case(id, Case, yard.pawn.head, offset, true)
+        if fitted:
+            yard.pawn.contacts.grip = placement.items[id]
+            yard.pawn.contacts.grip_size = placement.items[id].bounds
     placement.keep(shown)
 
 func _point(point: Dictionary) -> Vector3:
     return Vector3(point.x * 0.01, 0, point.z * 0.01)
 
-func interaction(yard: Node3D) -> Dictionary:
+func interaction(yard: Node3D, only := 0) -> Dictionary:
     for container in model.containers:
         var at := _point(container.at)
+        if only and container.id != only: continue
+        at.y = cabinets[int(container.id)].global_position.y
         if not yard._near(at, container.use_cm * 0.01) or not yard._visible_target(at):
             continue
         if model.carried != null and container.can_store:

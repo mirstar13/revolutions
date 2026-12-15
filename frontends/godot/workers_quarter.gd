@@ -41,7 +41,7 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     for home in snapshot.homes:
         var at := _point(home.at)
         _build_home(yard, at)
-        home_signs.push_back(_sign(yard, self, "", at + Vector3(0, 2.78, 2.72)))
+        home_signs.push_back(_sign(yard, self, "", at + Vector3(0, 2.78, 2.97)))
     _build_assembly(yard, _point(snapshot.lamps_station), _point(snapshot.shelves_station))
     _sign(yard, self, "CIVIC PLAZA  →", Vector3(-18.75, 2.83, 47.0))
     update_model(snapshot)

@@ -4,11 +4,30 @@ use std::collections::{BTreeMap, BTreeSet};
 fn unique<T: Ord>(ids: impl Iterator<Item = T>, expected: usize) -> bool {
     ids.collect::<BTreeSet<_>>().len() == expected
 }
+
+// Most journal reference lists have zero to three elements. Avoid allocating
+// three trees per event while retaining bounded work for large participant sets.
+fn unique_references<T: Ord>(ids: &[T]) -> bool {
+    if ids.len() <= 8 {
+        ids.iter().enumerate().all(|(i, id)| !ids[..i].contains(id))
+    } else {
+        unique(ids.iter(), ids.len())
+    }
+}
+
 impl Scenario {
     pub fn validate(&self) -> Result<()> {
+        if let Some(campaign) = &self.campaign {
+            campaign.validate(self)?;
+        }
+        if let Some(layout) = &self.spatial {
+            layout.validate(self)?;
+        }
+        self.validate_furniture()?;
         if let Some(stations) = self.exertion {
             stations.validate(self)?;
         }
+        self.validate_encounters()?;
         if self.schema != SCHEMA {
             return Err("unsupported scenario schema".into());
         }
@@ -31,7 +50,7 @@ impl Scenario {
                 return Err("invalid faction emblem".into());
             }
         }
-        let max_people = if self.neighborhood.is_some() { 128 } else { 30 };
+        let max_people = 10_000;
         let max_sites = if self.waterfront.is_some() {
             5
         } else if self.civic.is_some() {
@@ -135,6 +154,7 @@ impl Scenario {
         if let Some(charter) = &self.lending_charter {
             charter.validate(self)?;
         }
+        self.validate_charters()?;
         if let Some(charter) = &self.cooperative_charter {
             charter.validate(self)?;
         }
@@ -236,7 +256,22 @@ fn validate_entities(
     Ok(())
 }
 impl World {
+    /// Verify stored projections against the complete journal at import/export boundaries.
     pub fn validate(&self) -> Result<()> {
+        self.validate_committed_state()?;
+        let mut reconstructed = BTreeMap::new();
+        if self.projects_social_state() {
+            for event in &self.events {
+                relationships::project_event(&self.scenario, event, &mut reconstructed);
+            }
+        }
+        if reconstructed != self.social_experience {
+            return Err("social experience disagrees with participant history".into());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn validate_committed_state(&self) -> Result<()> {
         if self.schema != SCHEMA || self.rules != RULES {
             return Err("unsupported snapshot schema/rules".into());
         }
@@ -282,6 +317,12 @@ impl World {
             .iter()
             .map(|org| (org.id, org.clone()))
             .collect();
+        for &id in self.registry.keys() {
+            let template = self
+                .registry_charter(id)
+                .ok_or("unknown association template in registry")?;
+            expected_organizations.insert(id, template.organization_for(id)?);
+        }
         let cooperative_id = self.scenario.cooperative_charter.as_ref().map(|charter| {
             let org = &charter.organization;
             if self.organizations.contains_key(&org.id) {
@@ -361,214 +402,7 @@ impl World {
         {
             return Err("allocator watermark mismatch".into());
         }
-        let mut history = HistoryIndex::default();
-        let mut inventory_history = self.scenario.inventory.as_ref().map(InventoryState::new);
-        let mut inventory_commands = self.scenario.inventory.as_ref().map(|_| {
-            self.accepted
-                .iter()
-                .filter(|input| matches!(input.envelope.command, Command::Inventory { .. }))
-        });
-        let mut lending_history = self
-            .scenario
-            .lending_charter
-            .as_ref()
-            .map(|_| LendingState::default());
-        let mut lending_commands = self.scenario.lending_charter.as_ref().map(|_| {
-            self.accepted
-                .iter()
-                .filter(|input| matches!(input.envelope.command, Command::LendingOffice { .. }))
-        });
-        let mut last_tick = 0;
-        for (index, e) in self.events.iter().enumerate() {
-            if e.id.0 as usize != index + 1
-                || e.tick < last_tick
-                || e.tick > self.tick
-                || !self.locations.contains_key(&e.location)
-                || e.participants.iter().any(|p| !self.people.contains_key(p))
-                || e.institutions
-                    .iter()
-                    .any(|i| !self.institutions.contains_key(i))
-                || e.organizations
-                    .iter()
-                    .any(|o| !self.organizations.contains_key(o))
-                || e.causes.iter().any(|c| c.0 == 0 || c.0 >= e.id.0)
-            {
-                return Err("invalid history identity, order or reference".into());
-            }
-            if matches!(
-                e.kind,
-                EventKind::QuarterBallot { .. } | EventKind::QuarterClosed { .. }
-            ) && self
-                .scenario
-                .quarter
-                .as_ref()
-                .is_none_or(|layout| e.location != layout.location)
-            {
-                return Err("history references a quarter outside the scenario".into());
-            }
-            if let Audience::Restricted(ids) = &e.audience
-                && ids.iter().any(|id| !self.people.contains_key(id))
-            {
-                return Err("invalid history audience".into());
-            }
-            if !unique(e.participants.iter(), e.participants.len())
-                || !unique(e.organizations.iter(), e.organizations.len())
-                || !unique(e.institutions.iter(), e.institutions.len())
-            {
-                return Err("duplicate history participant".into());
-            }
-            if matches!(
-                e.kind,
-                EventKind::InventoryMoved { .. } | EventKind::StockPurchased { .. }
-            ) {
-                self.validate_item_event(
-                    &mut inventory_history,
-                    inventory_commands.as_mut().and_then(Iterator::next),
-                    e,
-                    lending_history
-                        .as_ref()
-                        .is_some_and(|state| state.opens_at(e.tick)),
-                )?;
-            }
-            match e.kind {
-                EventKind::SupportShifted { .. } if self.scenario.public_sentiment.is_none() => {
-                    return Err("support change without public sentiment rules".into());
-                }
-                EventKind::CooperativeChanged { .. }
-                    if cooperative_id.is_none_or(|id| e.organizations != [id]) =>
-                {
-                    return Err("cooperative event without its charter identity".into());
-                }
-                EventKind::LendingOfficeChanged { .. } => self.validate_lending_event(
-                    &mut lending_history,
-                    lending_commands.as_mut().and_then(Iterator::next),
-                    e,
-                )?,
-                EventKind::LendingTermExpired { .. } => {
-                    self.validate_lending_event(&mut lending_history, None, e)?
-                }
-                _ => {}
-            }
-            history.add(e);
-            last_tick = e.tick;
-        }
-        if history != self.history {
-            return Err("history index mismatch".into());
-        }
-        self.validate_exertion_history()?;
-        self.validate_cooperative_history()?;
-        self.validate_public_sentiment()?;
-        if inventory_history != self.inventory
-            || inventory_commands
-                .as_mut()
-                .is_some_and(|commands| commands.next().is_some())
-        {
-            return Err("inventory custody disagrees with transfer history".into());
-        }
-        if lending_history != self.lending_office
-            || lending_history
-                .as_ref()
-                .is_some_and(|state| !state.term_is_current(self.tick))
-            || lending_commands
-                .as_mut()
-                .is_some_and(|commands| commands.next().is_some())
-        {
-            return Err("lending office disagrees with its term history".into());
-        }
-        let mut previous_tick = 0;
-        let mut bound_character = None;
-        let mut bindings = self
-            .events
-            .iter()
-            .filter(|event| event.kind == EventKind::PlayerControlBound);
-        for (index, a) in self.accepted.iter().enumerate() {
-            if a.envelope.id != index as u64 + 1
-                || a.tick < previous_tick
-                || a.tick > self.tick
-                || !self.people.contains_key(&a.envelope.actor)
-            {
-                return Err("invalid accepted input stream".into());
-            }
-            match a.envelope.command {
-                Command::Cooperative { .. } => {
-                    self.validate_cooperative_input(a, bound_character)?
-                }
-                Command::Join { organization } | Command::Leave { organization }
-                    if Some(organization) == cooperative_id =>
-                {
-                    return Err("cooperative membership bypasses its registry".into());
-                }
-                Command::LendingOffice { .. } => self.validate_lending_input(a, bound_character)?,
-                Command::Inventory { .. } if self.scenario.inventory.is_none() => {
-                    return Err("inventory command without an inventory layout".into());
-                }
-                Command::BindPlayer { character } => {
-                    let before = a.envelope.actor;
-                    let people = if character == before {
-                        vec![before]
-                    } else {
-                        vec![before, character]
-                    };
-                    if a.origin != Origin::External
-                        || before != bound_character.unwrap_or(self.scenario.neutral_actor)
-                        || bound_character == Some(character)
-                        || !self.people.contains_key(&character)
-                        || bindings.next().is_none_or(|event| {
-                            event.tick != a.tick
-                                || event.participants != people
-                                || event.audience
-                                    != Audience::Restricted(people.into_iter().collect())
-                        })
-                    {
-                        return Err("invalid local player assignment history".into());
-                    }
-                    bound_character = Some(character);
-                }
-                Command::Join { .. } | Command::Leave { .. }
-                    if a.origin == Origin::Autonomous
-                        && bound_character == Some(a.envelope.actor) =>
-                {
-                    return Err("autonomous affiliation command for controlled character".into());
-                }
-                Command::QuarterBallot { .. } => {
-                    let quarter = self
-                        .scenario
-                        .quarter
-                        .as_ref()
-                        .ok_or("ballot without a quarter layout")?;
-                    let timed = match a.origin {
-                        Origin::External => a.tick < quarter.closes_day,
-                        Origin::Autonomous => {
-                            a.tick == quarter.closes_day
-                                && bound_character != Some(a.envelope.actor)
-                        }
-                    };
-                    if !timed {
-                        return Err("invalid quarter ballot timing or actor".into());
-                    }
-                }
-                _ => {}
-            }
-            previous_tick = a.tick;
-        }
-        if bound_character != self.player_character || bindings.next().is_some() {
-            return Err("local player binding does not match history".into());
-        }
-        for c in &self.claims {
-            if c.about.0 == 0
-                || c.about.0 >= self.next_event
-                || !self.people.contains_key(&c.source)
-                || c.tick > self.tick
-                || c.confidence > 100
-            {
-                return Err("invalid claim reference".into());
-            }
-            if let Audience::Restricted(ids) = &c.audience
-                && ids.iter().any(|id| !self.people.contains_key(id))
-            {
-                return Err("invalid claim audience".into());
-            }
-        }
+        self.validate_journal(cooperative_id)?;
         for s in &self.shipments {
             if !self.institutions.contains_key(&s.source)
                 || !self.institutions.contains_key(&s.destination)
@@ -628,5 +462,289 @@ impl World {
             _ => return Err("district snapshot does not match scenario".into()),
         }
         Ok(())
+    }
+
+    pub(crate) fn validate_journal(&self, cooperative_id: Option<OrgId>) -> Result<()> {
+        let mut history = HistoryIndex::default();
+        let mut inventory_history = self.scenario.inventory.as_ref().map(InventoryState::new);
+        let mut inventory_commands = self.scenario.inventory.as_ref().map(|_| {
+            self.accepted
+                .iter()
+                .filter(|input| matches!(input.envelope.command, Command::Inventory { .. }))
+        });
+        let mut lending_history = self
+            .scenario
+            .lending_charter
+            .as_ref()
+            .map(|_| LendingState::default());
+        let mut lending_commands = self.scenario.lending_charter.as_ref().map(|_| {
+            self.accepted
+                .iter()
+                .filter(|input| matches!(input.envelope.command, Command::LendingOffice { .. }))
+        });
+        let mut last_tick = 0;
+        for (index, e) in self.events.iter().enumerate() {
+            if e.id.0 as usize != index + 1
+                || e.tick < last_tick
+                || e.tick > self.tick
+                || !self.locations.contains_key(&e.location)
+                || e.participants.iter().any(|p| !self.people.contains_key(p))
+                || e.institutions
+                    .iter()
+                    .any(|i| !self.institutions.contains_key(i))
+                || e.organizations
+                    .iter()
+                    .any(|o| !self.organizations.contains_key(o))
+                || e.causes.iter().any(|c| c.0 == 0 || c.0 >= e.id.0)
+            {
+                return Err("invalid history identity, order or reference".into());
+            }
+            if matches!(
+                e.kind,
+                EventKind::QuarterBallot { .. } | EventKind::QuarterClosed { .. }
+            ) && self
+                .scenario
+                .quarter
+                .as_ref()
+                .is_none_or(|layout| e.location != layout.location)
+            {
+                return Err("history references a quarter outside the scenario".into());
+            }
+            if let Audience::Restricted(ids) = &e.audience
+                && ids.iter().any(|id| !self.people.contains_key(id))
+            {
+                return Err("invalid history audience".into());
+            }
+            if !unique_references(&e.participants)
+                || !unique_references(&e.organizations)
+                || !unique_references(&e.institutions)
+            {
+                return Err("duplicate history participant".into());
+            }
+            if matches!(
+                e.kind,
+                EventKind::InventoryMoved { .. } | EventKind::StockPurchased { .. }
+            ) {
+                self.validate_item_event(
+                    &mut inventory_history,
+                    inventory_commands.as_mut().and_then(Iterator::next),
+                    e,
+                    lending_history
+                        .as_ref()
+                        .is_some_and(|state| state.opens_at(e.tick)),
+                )?;
+            }
+            match e.kind {
+                EventKind::AssociationChanged { .. } if self.scenario.charters.is_empty() => {
+                    return Err("association event without charters".into());
+                }
+                EventKind::SupportShifted { .. } if self.scenario.public_sentiment.is_none() => {
+                    return Err("support change without public sentiment rules".into());
+                }
+                EventKind::CooperativeChanged { .. }
+                    if cooperative_id.is_none_or(|id| e.organizations != [id]) =>
+                {
+                    return Err("cooperative event without its charter identity".into());
+                }
+                EventKind::LendingOfficeChanged { .. } => self.validate_lending_event(
+                    &mut lending_history,
+                    lending_commands.as_mut().and_then(Iterator::next),
+                    e,
+                )?,
+                EventKind::LendingTermExpired { .. } => {
+                    self.validate_lending_event(&mut lending_history, None, e)?
+                }
+                _ => {}
+            }
+            history.add(e);
+            last_tick = e.tick;
+        }
+        if history != self.history {
+            return Err("history index mismatch".into());
+        }
+        self.validate_encounter_history()?;
+        self.validate_exertion_history()?;
+        self.verify_furniture()?;
+        self.validate_cooperative_history()?;
+        self.validate_registry()?;
+        self.validate_public_sentiment()?;
+        if inventory_history != self.inventory
+            || inventory_commands
+                .as_mut()
+                .is_some_and(|commands| commands.next().is_some())
+        {
+            return Err("inventory custody disagrees with transfer history".into());
+        }
+        if lending_history != self.lending_office
+            || lending_history
+                .as_ref()
+                .is_some_and(|state| !state.term_is_current(self.tick))
+            || lending_commands
+                .as_mut()
+                .is_some_and(|commands| commands.next().is_some())
+        {
+            return Err("lending office disagrees with its term history".into());
+        }
+        let mut previous_tick = 0;
+        let mut bound_character = None;
+        let mut interiors = BTreeMap::new();
+        let mut crossings = self
+            .events
+            .iter()
+            .filter(|e| matches!(e.kind, EventKind::SpaceEntered { .. }));
+        let mut bindings = self
+            .events
+            .iter()
+            .filter(|event| event.kind == EventKind::PlayerControlBound);
+        for (index, a) in self.accepted.iter().enumerate() {
+            if a.envelope.id != index as u64 + 1
+                || a.tick < previous_tick
+                || a.tick > self.tick
+                || !self.people.contains_key(&a.envelope.actor)
+            {
+                return Err("invalid accepted input stream".into());
+            }
+            self.check_space(&interiors, &a.envelope)?;
+            match a.envelope.command {
+                Command::Cross {
+                    ref connection,
+                    ref destination,
+                    at,
+                } => {
+                    let actor = &self.people[&a.envelope.actor];
+                    let layout = self
+                        .scenario
+                        .spatial
+                        .as_ref()
+                        .ok_or("missing spatial layout")?;
+                    layout.cross(
+                        &mut interiors,
+                        actor,
+                        bound_character,
+                        a.origin,
+                        connection,
+                        destination,
+                        at,
+                    )?;
+                    let event = crossings.next().ok_or("missing crossing event")?;
+                    if event.tick != a.tick
+                        || event.location != layout.district
+                        || event.participants != [actor.id]
+                        || event.audience != Audience::Restricted([actor.id].into())
+                        || event.kind
+                            != (EventKind::SpaceEntered {
+                                connection: connection.clone(),
+                                destination: destination.clone(),
+                            })
+                    {
+                        return Err("invalid crossing history".into());
+                    }
+                }
+                Command::Association { .. } if self.scenario.charters.is_empty() => {
+                    return Err("association command without charters".into());
+                }
+                Command::Association { .. }
+                    if a.origin == Origin::Autonomous
+                        && bound_character == Some(a.envelope.actor) =>
+                {
+                    return Err("autonomous charter action for controlled person".into());
+                }
+                Command::Cooperative { .. } => {
+                    self.validate_cooperative_input(a, bound_character)?
+                }
+                Command::Join { organization } | Command::Leave { organization }
+                    if Some(organization) == cooperative_id
+                        || self.registry_charter(organization).is_some() =>
+                {
+                    return Err("organization membership bypasses its registry".into());
+                }
+                Command::LendingOffice { .. } => self.validate_lending_input(a, bound_character)?,
+                Command::Inventory { .. } if self.scenario.inventory.is_none() => {
+                    return Err("inventory command without an inventory layout".into());
+                }
+                Command::BindPlayer { character } => {
+                    let before = a.envelope.actor;
+                    let people = if character == before {
+                        vec![before]
+                    } else {
+                        vec![before, character]
+                    };
+                    if a.origin != Origin::External
+                        || before != bound_character.unwrap_or(self.scenario.neutral_actor)
+                        || bound_character == Some(character)
+                        || !self.people.contains_key(&character)
+                        || bindings.next().is_none_or(|event| {
+                            event.tick != a.tick
+                                || event.participants != people
+                                || event.audience
+                                    != Audience::Restricted(people.into_iter().collect())
+                        })
+                    {
+                        return Err("invalid local player assignment history".into());
+                    }
+                    bound_character = Some(character);
+                }
+                Command::Join { .. } | Command::Leave { .. }
+                    if a.origin == Origin::Autonomous
+                        && bound_character == Some(a.envelope.actor) =>
+                {
+                    return Err("autonomous affiliation command for controlled character".into());
+                }
+                Command::QuarterBallot { .. } => {
+                    let quarter = self
+                        .scenario
+                        .quarter
+                        .as_ref()
+                        .ok_or("ballot without a quarter layout")?;
+                    let timed = match a.origin {
+                        Origin::External => a.tick < quarter.closes_day,
+                        Origin::Autonomous => {
+                            a.tick == quarter.closes_day
+                                && bound_character != Some(a.envelope.actor)
+                        }
+                    };
+                    if !timed {
+                        return Err("invalid quarter ballot timing or actor".into());
+                    }
+                }
+                _ => {}
+            }
+            previous_tick = a.tick;
+        }
+        if interiors != self.interiors || crossings.next().is_some() {
+            return Err("presence disagrees with crossing history".into());
+        }
+        if bound_character != self.player_character || bindings.next().is_some() {
+            return Err("local player binding does not match history".into());
+        }
+        for c in &self.claims {
+            if c.about.0 == 0
+                || c.about.0 >= self.next_event
+                || !self.people.contains_key(&c.source)
+                || c.tick > self.tick
+                || c.confidence > 100
+            {
+                return Err("invalid claim reference".into());
+            }
+            if let Audience::Restricted(ids) = &c.audience
+                && ids.iter().any(|id| !self.people.contains_key(id))
+            {
+                return Err("invalid claim audience".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn journal_uniqueness_matches_tree_for_short_and_long_lists() {
+    for size in 0..=32 {
+        let mut ids: Vec<_> = (0..size).collect();
+        assert!(unique_references(&ids));
+        for duplicate in 0..size {
+            ids.push(duplicate);
+            assert!(!unique_references(&ids));
+            ids.pop();
+        }
     }
 }

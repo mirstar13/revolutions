@@ -248,3 +248,109 @@ The quarter test checks that a funded project changes support with a causal reco
 The rendered review checked character framing, the counter price, the assembly monitor and the co-op charter at 800 × 600 and 1280 × 800 window sizes. At the populated quarter checkpoint on day 1, the Godot 4.7.2 Compatibility renderer averaged 19.02 ms and 25.90 ms per frame respectively over 120 frames with Linux Mesa llvmpipe. These measurements describe the cloud software renderer.
 
 To check the live inspector, launch `cargo run --locked -p sim-cli -- developer-observe --save <path>`. Open the printed address, step one day, run and pause, advance 30 days, and start again with another seed. Check event totals, journal buffer memory, timing and the active Legends route after stepping. Replay the source save to verify its digest after the session.
+
+Run the complete Rust workspace tests plus the Godot motion and Foundry suites for this cycle. The operator-change test changes the live clinic operator between service days, then validates the full support stream. Inventory tests compare merchant sale and organizational loan title after restore and replay.
+
+### Social projection costs
+
+Run `cargo run --release --locked -p sim-core --example social_read_cost` for the two social rules on the 12-person industrial fixture with seed 42. A Linux cloud run with 365 days and 931 events measured a median developer snapshot of 67 µs under v2 and 2 µs under v3 across 15 reads per world. Comprehensive verification took 142 µs and 304 µs respectively. Canonical snapshots grew from 216,833 to 223,970 bytes. These measurements cover a small resident roster and single-process CPU execution. At 30 days and 94 events, corresponding read times were 8 µs and 2 µs and verification times were 19 µs and 34 µs. Full validation deliberately reconstructs social records across all events.
+
+### Millennium replay and population costs
+
+The full version 2 Velin fixture uses the reviewed campaign's version 2 profiles, inventory and public sentiment with seed 42. The 1,000-day digest is `4b89cd676ee08ad50f2c79030e568058df0e7df43abbbc9a6cec6f667fe8ef67`. Its regression saves to SQLite, loads and replays the journal. Both OS workflows run the test. The separate version 1 digest remains `3ce3a52b3f1f47dd0e8796fda4a7f7ad2953bdb78617989a915a086c3626b3ab`. Reproduce with `cargo test --locked -p sim-cli --test cli 1000_day_digest`.
+
+Run `cargo run --locked -p sim-core --example population_cost` for six synthetic industrial-district workloads. These runs clone ordinary residents and retain full validation. A debug Linux run on AMD EPYC 9V74 produced the following elapsed milliseconds. Advance includes one comprehensive validation. Accept and reject are individual transactions. Serialize covers the developer snapshot JSON. Canonical bytes and event counts are emitted by the program.
+
+| People | Days | Advance | Accept | Reject | Full validation | Snapshot | Serialize |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+|100|7|1.28|0.62|0.07|0.51|0.05|0.51|
+|100|60|5.69|2.45|0.07|2.33|0.05|0.45|
+|1,000|7|8.61|5.27|0.48|4.75|0.45|4.10|
+|1,000|60|52.38|21.46|0.55|20.63|0.37|4.15|
+|10,000|7|96.93|53.69|5.01|48.00|4.27|42.86|
+|10,000|60|607.51|223.94|5.78|251.37|3.58|39.99|
+
+Peak resident memory across the six workloads was 73.6 MiB. The longest generated 80,151 events. Production profile cost and repeated social reads use the separate social benchmark above. The cost of validation grows with history even when handling a single accepted transfer.
+
+## Living Velin
+
+Use Rust 1.100.1, the committed lockfile and Godot 4.7.2. From the repository root on Linux run
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked -p godot-extension
+export VELIN_MILLENNIUM_SAVE="$(mktemp -d)/velin.db"
+bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke
+cargo test --locked -p sim-cli --test cli 1000_day_digest
+cargo run --locked -p sim-cli -- replay --save "$VELIN_MILLENNIUM_SAVE"
+unset VELIN_MILLENNIUM_SAVE
+```
+
+The historical v3 fixture uses seed 42, 100 people, the player bound at tick zero, condition, fixtures, spatial manifest and social v3. Day 1,000 has 4,368 events and canonical digest `5fe8a0fca08927a9af6a48a719e439976bbae94aa2a7ec22069be997d4873e03`. The unbound v1 and v2 fixtures above retain their reviewed digests. Both native CI jobs export a separate Godot save for an exact comparison with CLI construction, SQLite reload and strategic replay. Without the environment variable the CLI test exercises the Rust paths only.
+
+Follow the [ordinary route](../README.md#living-velin). Save after claiming, return downstairs, then load using Tab. Expect the same actor upstairs at the landing, a reserved shift and unchanged custody. Return to the street and finish or cancel through the original workstations. The smoke also frees the entire main scene and compares the remounted actor view and bridge identity. District and quay tests explicitly end each independent fixture. Rust tests in `tests/living.rs` check overlapping floors, incomplete content, historical embedded definitions, rejected contacts, borrowed inventory, exertion, tampered presence and exact replay. Motion uses tolerances. To capture the route with a display, run `VELIN_CAPTURE=/tmp/velin- godot --path frontends/godot --fixed-fps 60 --script living_smoke.gd`.
+
+### Transaction phase measurements
+
+Run `cargo test --release --locked -p sim-core --lib transaction_profile -- --nocapture`. Debug tests use the smallest synthetic population plus Velin. The Linux x86-64 cloud sample below used AMD EPYC 9V74, Rust 1.100.1 release, seed 42, seven repetitions and medians in microseconds. The synthetic rows duplicate ordinary industrial residents as in population_cost. The last two rows exercise the actual campaign. A one-credit local transfer succeeds and a maximum-amount transfer fails. Each sample starts from equivalent state and verifies rollback. Event counts precede the transfer.
+
+| People | Days | Events | Accept before | Accept after | Reject | Stage | Apply / deny | Validate | Journal | Social rebuild | JSON |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|100|7|120|59|47|13|13|0.42 / 0.26|33|15|—|72|
+|100|60|951|261|237|15|15|0.63 / 0.46|160|85|—|386|
+|1,000|7|1,020|612|566|116|87|0.89 / 0.60|332|191|—|729|
+|1,000|60|8,151|2,291|1,519|112|90|1.02 / 0.72|1,336|1,086|—|3,160|
+|10,000|7|10,020|5,959|5,377|1,419|1,022|2.51 / 1.53|4,183|2,233|—|6,566|
+|10,000|60|80,150|30,983|22,023|1,410|1,179|3.92 / 1.93|16,390|13,487|—|41,850|
+|Velin 100|7|100|117|99|34|34|0.54 / 0.27|52|20|48|151|
+|Velin 100|1,000|4,368|1,471|1,059|39|36|0.80 / 0.51|899|851|3,840|1,690|
+
+Before is commit `6be68b4`. Other columns use `b17f6ba`. Stage moves journal buffers and clones the remaining world including scenario and projections. Apply includes local validation, event emission and incremental social updates. Rejection stops before commit verification. Journal times the history index, event and input checks and associated reconstructions within validation. Other validation includes entity, content, conservation, scheduling and site invariants. Social reconstruction and canonical JSON are measured independently outside ordinary submission. The medians overlap and exclude or include different allocation, cleanup and cache effects. Do not sum them or infer frame times.
+
+For short event lists of up to eight IDs, checking earlier entries avoids allocating ordered sets while still rejecting every duplicate. Longer lists retain the ordered-set check. The largest sample remains history-bound. Next measure index reconstruction separately and test preallocating its vectors from known lengths while comparing every ID and retaining independent reconstruction. The current evidence does not justify replacing transactions or relaxing validation.
+
+## Population review
+
+From the repository root with the pinned tools, Python 3 and Pillow installed, run
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked -p godot-extension
+python3 asset_sources/characters/population/audit.py
+export VELIN_MILLENNIUM_SAVE=/tmp/velin-v4.db
+bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke
+cargo test --locked -p sim-cli --test cli current_v4_velin_1000_day_digest
+```
+
+With a display, run these separately. Use an empty directory for the output and keep the trailing slash.
+
+```sh
+mkdir -p /tmp/people
+export PEOPLE=/tmp/people/
+godot --audio-driver Dummy --path frontends/godot --resolution 1152x720 --script population_review.gd
+VELIN_PLAZA_CAPTURE=/tmp/people/plaza.png godot --audio-driver Dummy --path frontends/godot --resolution 960x600 --disable-vsync --fixed-fps 60 --script civic_smoke.gd
+CROWD=1 godot --audio-driver Dummy --path frontends/godot --resolution 960x600 --disable-vsync --fixed-fps 60 --script population_review.gd
+godot --audio-driver Dummy --path frontends/godot --resolution 960x600 --disable-vsync --fixed-fps 30 --write-movie /tmp/people/walk.avi --script population_route.gd
+ffmpeg -i /tmp/people/walk.avi -an -c:v libx264 -preset fast -crf 17 -movflags +faststart -pix_fmt yuv420p /tmp/people/walk.mp4
+```
+
+The [review](POPULATION.md) lists the measurements, camera conditions and limitations. Inspect the clinic approach, cuffs, leg contact, head turns and shadow edges. Try changing view while holding a case, crouching and turning against a wall. Headless checks cannot assess motion comfort.
+
+## Connected buildings
+
+Use the full suite in Population review above. The ordered v4 fixture at seed 42 advances 1,000 days to 4,368 events and digest `e827d6588bdae16794fda3fc07f84c9e8a23b601cfe64e9819c062d69105bf96`. The current CLI test compares the native SQLite save when VELIN_MILLENNIUM_SAVE is set. Run `cargo test --locked -p sim-cli --test cli 1000_day_digest` to include v1, v2 and v3. Use a fresh export path.
+
+`architecture_smoke.gd` sends movement and interaction input through the ordinary campaign. Headless checks include reloads, clinic bench damage, shortage and treatment after courier arrival, borrowed case storage, both residences, door state changes, ascent and third-person descent. Movie mode omits save/load, treatment, damage, borrowing and descent detours to record a continuous walk. `living_smoke.gd` separately replaces the whole main scene indoors. For rendered review on Linux with a display, run from the repository root after import
+
+```sh
+mkdir -p /tmp/velin-review
+SHOTS=/tmp/velin-review/ MEASURE=1 godot --audio-driver Dummy --path frontends/godot --script architecture_review.gd
+godot --fixed-fps 20 --write-movie /tmp/velin-review/walk.avi --path frontends/godot --script architecture_smoke.gd
+ffmpeg -i /tmp/velin-review/walk.avi -c:v libx264 -preset fast -crf 25 -pix_fmt yuv420p -c:a aac -movflags +faststart /tmp/velin-review/walk.mp4
+```
+
+Check the [comparison and timings](BUILDINGS.md). For manual acceptance, approach each threshold obliquely in both cameras, return down the steps, try closing a door while standing in it, inspect foot clearance at the rise, open the journal mid-shift and load while carrying a case. Check comfort and prompt readability in motion. Automated movement tests do not establish human acceptance.

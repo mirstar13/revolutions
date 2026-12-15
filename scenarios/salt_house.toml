@@ -1,0 +1,226 @@
+schema = 1
+content_version = "salt-house-1"
+name = "Salt House"
+control_day = 10
+incident_day = 2
+incident_location = 101
+incident_source = 103
+clinic = 101
+factory = 102
+courier = 103
+neutral_actor = 101
+membership_period = 7
+production_per_day = 3
+service_per_day = 2
+shipment_days = 1
+
+[exertion]
+location = 101
+work = { x = -530, z = -821 }
+rest = { x = -820, z = 370 }
+contact = { radius_cm = 145 }
+condition = { severity = 1, min = { x = -1700, z = -1585 }, max = { x = 1700, z = 1760 }, aid = { x = 1030, z = -500 } }
+
+[[furniture]]
+id = "sluice.seal"
+location = 101
+at = { x = 0, z = -540 }
+profile = { material = "SteelRail", impact_cm_s = 550 }
+contact = { radius_cm = 240 }
+
+[[organizations]]
+id = 101
+name = "District Works Authority"
+
+[[organizations]]
+id = 102
+name = "Pump Workers"
+
+[[organizations]]
+id = 103
+name = "Quay Patrol"
+
+[[locations]]
+id = 1
+name = "Velin tidal works"
+controller = 101
+successor = 102
+support = { factions = { 101 = 2500, 102 = 2500, 103 = 2500 }, neutral = 2500 }
+welfare = 45
+condition = 70
+
+[[locations]]
+id = 101
+parent = 1
+name = "Salt House"
+controller = 101
+successor = 102
+support = { factions = { 101 = 2500, 102 = 2500, 103 = 2500 }, neutral = 2500 }
+welfare = 45
+condition = 70
+
+[[institutions]]
+id = 101
+name = "First aid room"
+kind = "Clinic"
+location = 101
+owner = 101
+operator = 103
+officer = 102
+stock = 10
+
+[[institutions]]
+id = 102
+name = "Fabrication shop"
+kind = "Factory"
+location = 101
+owner = 101
+operator = 101
+officer = 103
+stock = 12
+
+[[people]]
+id = 101
+name = "Ren Vale"
+location = 101
+active = true
+balance = 0
+memberships = []
+
+[[people]]
+id = 102
+name = "Orra Dain"
+location = 101
+active = true
+balance = 0
+memberships = [103]
+employment = 101
+
+[[people]]
+id = 103
+name = "Mara Tern"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[encounters]]
+id = 41
+location = 101
+helper = 102
+witness = 103
+name = "Last shift at Salt House"
+briefing = "They sealed the night shift inside. Mara is still at the intake."
+task = "Get Mara out of the pump house"
+desk = { x = 0, z = 750 }
+station = { x = 0, z = -540 }
+contact = { radius_cm = 240 }
+exit_fixture = "sluice.seal"
+inductors = [211, 212]
+[[people]]
+id = 104
+name = "Lio Marsh"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 105
+name = "Tavi Bell"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 106
+name = "Ira Venn"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 107
+name = "Renna Holt"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 108
+name = "Pavel Orra"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 109
+name = "Nell Daro"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 110
+name = "Ari Penn"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 111
+name = "Lena Ross"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+[[people]]
+id = 112
+name = "Jori Lin"
+location = 101
+active = true
+balance = 0
+memberships = [101]
+employment = 102
+
+
+[inventory]
+version = 2
+[[inventory.containers]]
+id = 241
+name = "Quartermaster's cabinet"
+location = 101
+at = { x = 600, z = -800 }
+capacity = 2
+contact = { radius_cm = 120 }
+access = { Personal = { resident = 102 } }
+
+[[inventory.items]]
+id = 211
+name = "Kestrel fork inductor"
+initial_container = 241
+owner = 101
+issued_to = 101
+
+[[inventory.items]]
+id = 212
+name = "Custodian arc inductor"
+initial_container = 241
+organization_owner = 103
+issued_to = 102

@@ -218,7 +218,9 @@ impl World {
         at: YardPoint,
         peer: YardPoint,
     ) -> Result<DialogueLine> {
-        if listener == speaker
+        if self.interiors.contains_key(&listener)
+            || self.interiors.contains_key(&speaker)
+            || listener == speaker
             || !self
                 .people
                 .get(&listener)
@@ -247,26 +249,32 @@ impl World {
         if !peer.near(nearest, 20) {
             return Err("resident is away from that spot".into());
         }
-        let text = match self
-            .shared_experiences(speaker)
-            .find(|(_, id, _)| *id == listener)
-        {
-            Some((_, _, MemoryKind::AskedToDeputize)) => {
+        let text = match self.latest_peer_memory(speaker, listener) {
+            Some(MemoryKind::ResolvedIncident) => "Thanks for seeing that job through with me.",
+            Some(MemoryKind::AbandonedIncident) => "You left before we could finish that job.",
+            Some(MemoryKind::LeftIncident) => "I left before we could finish that job.",
+            Some(MemoryKind::LostDelegation) => {
+                "I still remember when you took me off cabinet duty."
+            }
+            Some(MemoryKind::EndedDelegation) => {
+                "We used to share cabinet duty. We should talk about that."
+            }
+            Some(MemoryKind::AskedToDeputize) => {
                 "You asked me to help run the lending cabinet. I remember."
             }
-            Some((_, _, MemoryKind::AppointedDeputy)) => {
+            Some(MemoryKind::AppointedDeputy) => {
                 "Thanks for helping me look after the lending cabinet."
             }
-            Some((_, _, MemoryKind::DeliveredClinicSupplies)) => {
+            Some(MemoryKind::DeliveredClinicSupplies) => {
                 "I remember bringing those supplies to the clinic with you."
             }
-            Some((_, _, MemoryKind::WorkshopCrew)) => {
+            Some(MemoryKind::WorkshopCrew) => {
                 "We've worked on the same workshop crew. I'm off duty today."
             }
-            Some((_, _, MemoryKind::SoldAtCounter)) => {
+            Some(MemoryKind::SoldAtCounter) => {
                 "You bought the bench tools from my counter. I hope they're serving you well."
             }
-            Some((_, _, MemoryKind::BoughtAtCounter)) => {
+            Some(MemoryKind::BoughtAtCounter) => {
                 "I remember buying the bench tools from your counter."
             }
             None => "I'm spending my day off at home. See you around the quarter.",

@@ -1,0 +1,64 @@
+version = 2
+
+[[containers]]
+id = 1
+name = "Tool lending cabinet"
+location = 6
+at = { x = -2680, z = 5100 }
+contact = { radius_cm = 145 }
+capacity = 2
+access = "QuarterResidents"
+
+[[containers]]
+id = 2
+name = "Home locker"
+location = 6
+at = { x = -2064, z = 4202 }
+contact = { radius_cm = 128 }
+capacity = 1
+access = { Personal = { resident = 1 } }
+
+[[containers]]
+id = 3
+name = "Home locker"
+location = 6
+at = { x = -2574, z = 4202 }
+contact = { radius_cm = 128 }
+capacity = 1
+access = { Personal = { resident = 2 } }
+
+[[containers]]
+id = 4
+name = "Home locker"
+location = 6
+at = { x = -3084, z = 4202 }
+contact = { radius_cm = 128 }
+capacity = 1
+access = { Personal = { resident = 4 } }
+
+[[containers]]
+id = 5
+name = "Oren's Repair Counter"
+location = 6
+at = { x = -2950, z = 4680 }
+contact = { radius_cm = 135 }
+capacity = 1
+access = "Public"
+sale = { merchant = 2, price = 18 }
+
+[[items]]
+id = 1
+name = "Repair tools"
+initial_container = 1
+organization_owner = 3
+
+[[items]]
+id = 2
+name = "Spare tool kit"
+initial_container = 1
+organization_owner = 3
+
+[[items]]
+id = 3
+name = "Bench tool case"
+initial_container = 5

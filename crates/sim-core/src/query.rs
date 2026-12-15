@@ -47,7 +47,15 @@ pub struct PersonView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub winded: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub condition: Option<CharacterCondition>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mobility_percent: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub profile: Option<ResidentProfile>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub relationships: Vec<RelationshipView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initial_beliefs: Option<PoliticalPositions>,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct LocationView {
@@ -61,6 +69,8 @@ pub struct LocationView {
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct SnapshotView {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub furniture: Vec<FixtureView>,
     pub tick: u64,
     pub actor: Option<PersonId>,
     pub people: Vec<PersonView>,
@@ -96,6 +106,8 @@ pub struct SnapshotView {
     pub lending_office: Option<LendingView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cooperative: Option<CooperativeView>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub associations: Vec<AssociationView>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub memories: Vec<SharedMemory>,
 }
@@ -147,7 +159,25 @@ impl World {
                 positions: charter.positions,
             });
         }
+        let visible_site = actor
+            .and_then(|id| self.people.get(&id))
+            .map(|person| person.location);
+        let furniture = self
+            .scenario
+            .furniture
+            .iter()
+            .filter(|f| visible_site.is_none_or(|location| location == f.location))
+            .filter(|f| actor.is_none_or(|id| f.space.as_ref() == self.interiors.get(&id)))
+            .map(|f| FixtureView {
+                id: f.id.clone(),
+                at: f.at,
+                radius_cm: f.contact.radius_cm,
+                profile: f.profile(),
+                broken: self.broken_furniture.contains(&f.id),
+            })
+            .collect();
         Ok(SnapshotView {
+            furniture,
             tick: self.tick,
             exertion_stations: self.scenario.exertion,
             actor,
@@ -158,6 +188,17 @@ impl World {
                     id: p.id,
                     name: p.name.clone(),
                     active: p.active,
+                    mobility_percent: if actor.is_none() || actor == Some(p.id) {
+                        self.character_condition(p.id)
+                            .map(CharacterCondition::mobility_percent)
+                    } else {
+                        None
+                    },
+                    condition: if actor.is_none() || actor == Some(p.id) {
+                        self.character_condition(p.id)
+                    } else {
+                        None
+                    },
                     winded: self
                         .scenario
                         .exertion
@@ -171,10 +212,19 @@ impl World {
                         && self.player_character != Some(p.id)
                         && p.active)
                         .then(|| self.resident_activity(p)),
-                    profile: profiles
-                        .filter(|_| actor.is_none_or(|id| id == p.id))
-                        .and_then(|profiles| profiles.resident(p.id))
-                        .cloned(),
+                    profile: actor
+                        .is_none_or(|id| id == p.id)
+                        .then(|| self.current_profile(p.id))
+                        .flatten(),
+                    initial_beliefs: profiles
+                        .filter(|s| s.version >= 2 && actor.is_none_or(|id| id == p.id))
+                        .and_then(|_| self.baseline_profile(p.id))
+                        .map(|profile| profile.beliefs),
+                    relationships: if actor.is_none_or(|id| id == p.id) {
+                        self.relationships(p.id)
+                    } else {
+                        Vec::new()
+                    },
                 })
                 .collect(),
             organizations: self.organizations.values().cloned().collect(),
@@ -223,6 +273,7 @@ impl World {
             inventory: self.inventory_view(actor),
             lending_office: self.lending_view(actor),
             cooperative: self.cooperative_view(actor),
+            associations: self.association_views(),
             memories: actor.map_or_else(Vec::new, |id| self.shared_memories(id)),
             own_balance: actor.map(|a| self.people[&a].balance),
             opportunity: self.opportunity.as_ref().map(|o| {

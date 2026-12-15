@@ -1,4 +1,5 @@
 extends "res://quarter_smoke.gd"
+const PhysicalProp = preload("res://foundry/physical_prop.gd")
 
 func _run() -> void:
     var scene = (load("res://main.tscn") as PackedScene).instantiate()
@@ -26,6 +27,7 @@ func _run() -> void:
         quit(1)
         return
     var first_case: Node3D = inventory.placement.items[1]
+    check(first_case is PhysicalProp and first_case.instance_id == &"item/1" and first_case.collision_layer == 0, "Held Velin tool uses the shared physical definition and stable identity")
     check(first_case.get_parent() == pawn.head and scene.state.inventory.containers[0].items.size() == 1, "The borrowed case moves into hand")
     await _capture("carried")
     pawn.rotation.y = 0
@@ -38,6 +40,7 @@ func _run() -> void:
     await key(KEY_E)
     var stored: Array = scene.state.inventory.containers[1].items
     check(scene.state.inventory.carried == null and stored.size() == 1 and int(stored[0].id) == 1, "Tool case stored in the home locker")
+    check(first_case.collision_layer == 4 and first_case.freeze, "Stored tool has its physical collider back")
     check(first_case.get_parent() == inventory.cabinets[2], "The same rendered case is in the locker")
     pawn.rotation.y = -PI / 2.0
     pawn.head.rotation.x = -0.42

@@ -58,7 +58,7 @@ func update_model(snapshot: Dictionary) -> void:
     batch.visible = model.status in ["PackBatch", "ReturnToDesk"]
 
 func contact(yard: Node3D) -> String:
-    if model.status == "PackBatch" and yard._near(bench, model.use_cm * 0.01) and yard._visible_target(bench):
+    if model.status == "PackBatch" and yard._near(bench, model.use_cm * 0.01) and yard._visible_target(bench + Vector3.UP*yard.pawn.position.y):
         return "PackBatch"
     if at_desk(yard):
         if model.status == "Available":
@@ -71,4 +71,4 @@ func can_cancel(yard: Node3D) -> bool:
     return model.status in ["PackBatch", "ReturnToDesk"] and at_desk(yard)
 
 func at_desk(yard: Node3D) -> bool:
-    return yard._near(desk, model.use_cm * 0.01) and yard._visible_target(desk)
+    return yard._near(desk, model.use_cm * 0.01) and yard._visible_target(desk + Vector3.UP*yard.pawn.position.y)

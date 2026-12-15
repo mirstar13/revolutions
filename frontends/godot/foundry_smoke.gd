@@ -120,6 +120,19 @@ func _run() -> void:
     check(scene.state.digest == baseline and not scene.interactions.props.has(&"spawn/1") and not paused, "Scenario reset removes spawned bodies and restores exact native state")
     scene.set_panel(false)
 
+    await pose_at(scene, Vector3(-7.0, 0.03, 12.4))
+    Input.action_press(&"yard_run")
+    await walk(&"yard_right", 140)
+    Input.action_release(&"yard_run")
+    check(scene.state.condition.fatigue > 0 and scene.state.commands <= 3, "Measured sprint batches condition by travelled distance")
+    scene._advance_recovery()
+    check(scene.state.condition.fatigue == 0, "One strategic day eases moderate exertion")
+    await pose_at(scene, Vector3(-7.2, 4.2, 11.0))
+    await frames(80)
+    check(scene.state.condition.strain > 0, "A hard physical landing is recorded")
+    scene.reset_scenario()
+    await frames(8)
+
     var remote: Dictionary = JSON.parse_string(scene.bridge.use_activity_station(false, 0, 0))
     check(not remote.ok and not campaign.has_method("use_activity_station"), "Activity contacts reject remote use and stay outside campaign tooling")
     await pose_at(scene, Vector3(-5.3, 0.03, -7.05))
@@ -268,6 +281,73 @@ func _run() -> void:
     scene.reset_scenario()
     await frames(4)
     check(scene.state.digest == baseline and not scene.state.checkpoint and scene.state.inventory.containers[0].items.size() == 1, "Reset clears the Foundry checkpoint and returns the tagged item")
+    await pose_at(scene, Vector3(1.85, 0.02, -9.22), -0.66)
+    var bench := scene.fixtures[&"hall.load_bench"]
+    var bench_identity := bench.get_instance_id()
+    check(scene.interactions.target() == bench, "The slat test bench is physically reachable")
+    await key(KEY_E)
+    check(bench.broken and bench.fragments.size() == 2, "Overloading the actual bench detaches two authored slats")
+    var damaged: String = scene.state.digest
+    scene._checkpoint()
+    await capture("failed-seat")
+    await pose_at(scene, Vector3(1.85, 0.02, -9.22), -0.60)
+    await key(KEY_E)
+    check(not bench.broken and bench.fragments.is_empty(), "Contextual reconstruction clears the debris")
+    var test_load := scene.interactions.props[&"courtyard.crate"]
+    test_load.position = bench.position + Vector3.UP * 1.65
+    test_load.sleeping = false
+    test_load.linear_velocity = Vector3.DOWN * 4.2
+    await frames(40)
+    check(bench.broken and bench.fragments.size() == 2, "A falling shipping crate can break the same slats through a physical contact")
+    scene._restore()
+    check(bench.broken and bench.get_instance_id() == bench_identity and bench.fragments.is_empty() and scene.state.digest == damaged, "Restoring reconstructs damage on the same fixture without transient fragments")
+    check(JSON.parse_string(scene.bridge.verify_replay()).ok, "Damaged fixture replays exactly")
+    await pose_at(scene, Vector3(-4.2, 0.02, 8.3))
+    var worker: CharacterBody3D = scene.crew.workers[102].body
+    var identity := worker.get_instance_id()
+    await key(KEY_E)
+    check(scene.state.encounters[0].phase == "Begin", "The desk starts a private, co-operative incident")
+    var start := worker.position
+    var crew_kit := scene.interactions.props[&"crew.102.kit"]
+    var kit_start := crew_kit.position
+    await frames(24)
+    check(worker.position.distance_to(start) > 0.12, "Crew walks toward the field contact when assigned")
+    check(crew_kit.position.distance_to(kit_start) > 0.1 and crew_kit.position.y > 0.35, "Crew handles a real movable case from the shared prop catalog")
+    await key(KEY_H)
+    check(scene.state.encounters[0].phase == "Interrupt", "Dispatcher can suspend the work")
+    scene._checkpoint()
+    await key(KEY_H)
+    check(scene.state.encounters[0].phase == "Abandon", "A suspended incident can be abandoned")
+    scene._restore()
+    await key(KEY_E)
+    await pose_at(scene, Vector3(-7.4, 0.02, 9.7))
+    await key(KEY_E)
+    check(scene.state.encounters[0].phase == "Assist" and scene.state.condition.fatigue > 0, "Manual resolution records exertion and history")
+    check(worker.get_instance_id() == identity, "Resident persists through suspension, restoration and resolution")
+    await capture("lamp-crew")
+    await pose_at(scene, Vector3(-12.0, 0.02, -3.08))
+    await key(KEY_E)
+    check(scene.state.encounters[1].available, "Carrying the case opens the receiving incident")
+    await pose_at(scene, Vector3(3.4, 0.02, -2.35))
+    await key(KEY_E)
+    await key(KEY_E)
+    check(scene.state.encounters[1].phase == "Assign", "Delegation queues work for the persistent helper")
+    var wrong_worker: Dictionary = JSON.parse_string(scene.bridge.crew_arrival(2, 102, -1, 330, -680))
+    var remote_worker: Dictionary = JSON.parse_string(scene.bridge.crew_arrival(2, 103, -1, 340, -350))
+    check(not wrong_worker.ok and not remote_worker.ok, "Completion requires the assigned identity and station contact")
+    for frame in 2200:
+        if scene.state.encounters[1].phase == "Delegate":
+            break
+        await physics_frame
+    check(scene.state.encounters[1].phase == "Delegate", "Receiving crew resolves the second configuration by delegation")
+    var before_unload: String = scene.state.digest
+    var worker_id: int = scene.crew.workers[103].body.get_instance_id()
+    await pose_at(scene, Vector3(-16.1, 0.02, 15.9))
+    check(scene.crew.workers[103].body == null and scene.state.digest == before_unload, "Far helper leaves active physics with strategic identity preserved")
+    await pose_at(scene, Vector3(3.8, 0.02, 4.9))
+    check(scene.crew.workers[103].body.get_instance_id() == worker_id and scene.state.encounters[1].helper_room == "court", "Returning to the dock restores the same participant in its recorded room")
+    var incident_replay: Dictionary = JSON.parse_string(scene.bridge.verify_replay())
+    check(incident_replay.ok and incident_replay.value.digest == scene.state.digest, "Both configurations share exact strategic replay")
     check(JSON.parse_string(campaign.snapshot()) == other, "Foundry operations leave an independent Velin session equal")
     scene.queue_free()
     await process_frame

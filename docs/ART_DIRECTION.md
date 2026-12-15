@@ -44,3 +44,27 @@ Faction appearance is public scenario data. The yard shows the controller’s of
 ## Scripted prop models
 
 Use Sculta for rigid props, furniture, machinery and modular architecture with repeatable dimensions and materials. Use Blender for rigged characters, skeletal animation and organic geometry. Godot consumes the exported glTF scenes. Keep the editable source and export settings with the model. The Godot scene owns placement and collision, and the simulation owns object custody. [Velin model sources](../asset_sources/README.md)
+
+## Salt House character and equipment standard
+
+The Beta Decay references guide proportion, faceted silhouettes and readable texels. Keep Velin faces, tailoring and equipment original. Judge the figures at eye height under broad neutral light before grading the pump floor. A nose needs a bridge and a projecting tip in profile. The jaw should narrow into a separate neck. Paint eyelids, brow ridges, lip separation, beard shadow and age into diffuse UVs. Keep highlights broad enough that lit cheeks retain skin colour.
+
+Ren's short tobacco jacket sits over knitwear. Mara wears a petrol-blue work suit and a canvas bib. Orra's dark uniform has an extended skirt and a high collar. Separate pocket flaps, hems, cuffs and headwear where they affect the outline. Put stitching, shallow creases and abrasion in the atlas. Reserve high contrast for closures and edges that receive wear. Use nearest sampling at close range. Inspect the back of each coat and the inside of a bent elbow.
+
+For firearms, borrow the external design language of worn wood furniture and blued steel, or coated alloy and moulded polymer. Keep models solid, original and readable in side silhouette. Use the same exterior mesh in both cameras. Rust continues to own issued possessions and recorded outcomes.
+
+## Ren V2 review standard
+
+Start from an adult silhouette with room for the pelvis to shift between planted feet. Check a neutral turn before painting. Follow the brow, lids, nostril wings and mouth with edge loops. Read the ear and jaw in profile and check that the nape continues into the collar. Preserve an identifiable face in flat light. Use separate temple paint and actual eye geometry. Keep the angular outline of individual locks while varying their direction and length.
+
+Fit a closed underlayer first. Give the open jacket an inside edge and let the hem and cuffs stand off the layer beneath. Spend geometry on the collar, pocket flaps, elbow compression and ankle break. Check the seated waist, raised armholes and wrists against the actual props. Compare a clean orthographic turn with an ungraded capture from the playable camera. Use [Ren V2](CHARACTER_FOUNDATION_V2.md) for the review process. Resolve the outstanding movement and contact issues before rolling this fitting out to other residents.
+
+## Velin residents
+
+Review the [two neutral rows and the street walk](POPULATION.md) together. Distinguish the three leads from a distance using Mira’s rust jacket and long side locks, Neri’s chalk smock and tied hair, and Ivo’s broad shoulders and saffron bib. Repeat cuts across employers and change the visible knit, sleeve volume, dye and build. Keep freckles, stubble and creases in the atlas. Match the ears, jaw and hands to each portrait. Preserve stepped silhouettes through the largest two reductions. Check the cuffs and brows again under the district sun. Inspect the first-person view down to the belt before approving any new opening or lapel.
+
+## Velin architecture
+
+Keep window sills, worktops, door heads and railings consistent with the body rig. Use warm limewash and shutters over the court, exposed brick at the works and a teal dado at the clinic. Use ochre at selected thresholds, glazed lights for occupied bays and small signs on the structure. Hang cable runs between supports. Keep stairs, counters and primary walking lanes legible at eye height. Inspect both approaches to every door with Mira carrying a case.
+
+The [reference sheet](architecture/modules.jpg) shows the plaster, service fan, guard rail and shop entrance under neutral light. The [campaign review](BUILDINGS.md) pairs the same street viewpoints across revisions. Preserve the 192 px surface tiles and nearest filtering. Future passes should break up repeated lit windows and blank boundary walls and refine contact shadows on furniture.

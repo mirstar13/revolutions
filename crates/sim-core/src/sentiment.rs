@@ -19,7 +19,7 @@ impl PublicSentiment {
     }
 
     pub(crate) fn validate(&self) -> Result<()> {
-        if self.version != 1
+        if !(1..=2).contains(&self.version)
             || [
                 self.clinic_full,
                 self.clinic_short,
@@ -35,9 +35,14 @@ impl PublicSentiment {
         Ok(())
     }
 
-    fn response(&self, scenario: &Scenario, event: &Event) -> Option<SupportResponse> {
-        let (institution, points) = match event.kind {
-            EventKind::Service { consumed, .. } if event.institutions == [scenario.clinic] => {
+    pub(crate) fn outcome(
+        &self,
+        scenario: &Scenario,
+        kind: &EventKind,
+        institutions: &[InstitutionId],
+    ) -> Option<(InstitutionId, i16)> {
+        Some(match *kind {
+            EventKind::Service { consumed, .. } if institutions == [scenario.clinic] => {
                 let points = if consumed >= scenario.service_per_day {
                     self.clinic_full
                 } else {
@@ -60,12 +65,20 @@ impl PublicSentiment {
                 ..
             } if supplies_spent > 0 => (scenario.civic.as_ref()?.office, self.assembly_funded),
             _ => return None,
+        })
+    }
+
+    fn response(&self, scenario: &Scenario, event: &Event) -> Option<SupportResponse> {
+        let (institution, points) = self.outcome(scenario, &event.kind, &event.institutions)?;
+        let organization = if self.version == 2 {
+            *event.organizations.first()?
+        } else {
+            scenario
+                .institutions
+                .iter()
+                .find(|entry| entry.id == institution)?
+                .operator
         };
-        let organization = scenario
-            .institutions
-            .iter()
-            .find(|entry| entry.id == institution)?
-            .operator;
         Some(SupportResponse {
             cause: event.id,
             tick: event.tick,
@@ -165,6 +178,14 @@ impl World {
             .collect();
         let mut expected = VecDeque::<SupportResponse>::new();
         for event in &self.events {
+            if rules.version == 2
+                && rules
+                    .outcome(&self.scenario, &event.kind, &event.institutions)
+                    .is_some()
+                && event.organizations.len() != 1
+            {
+                return Err("missing historical service operator".into());
+            }
             if expected
                 .front()
                 .is_some_and(|change| change.tick < event.tick)
@@ -209,5 +230,56 @@ impl World {
             return Err("public support disagrees with service history".into());
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn operator_changes_do_not_reassign_prior_clinic_outcomes() {
+        let mut scenario =
+            Scenario::parse(include_str!("../../../scenarios/industrial_district.toml"))
+                .unwrap()
+                .with_public_sentiment(
+                    PublicSentiment::parse(include_str!(
+                        "../../../scenarios/velin_public_sentiment_v2.toml"
+                    ))
+                    .unwrap(),
+                )
+                .unwrap();
+        let clinic = scenario.clinic;
+        scenario
+            .institutions
+            .iter_mut()
+            .find(|i| i.id == clinic)
+            .unwrap()
+            .stock = 50;
+        let mut world = World::new(scenario, 42).unwrap();
+        let original = world.institutions[&clinic].operator;
+        let successor = *world
+            .organizations
+            .keys()
+            .find(|id| **id != original)
+            .unwrap();
+        world.advance(1).unwrap();
+        let officer = world.institutions[&clinic].officer;
+        world
+            .people
+            .get_mut(&officer)
+            .unwrap()
+            .memberships
+            .insert(successor);
+        world.institutions.get_mut(&clinic).unwrap().operator = successor;
+        world.advance(1).unwrap();
+        let operators: Vec<_> = world
+            .events
+            .iter()
+            .filter(|e| matches!(e.kind, EventKind::Service { .. }))
+            .map(|e| e.organizations.clone())
+            .collect();
+        assert_eq!(operators, [vec![original], vec![successor]]);
+        world.validate_public_sentiment().unwrap();
     }
 }

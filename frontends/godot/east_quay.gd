@@ -32,6 +32,9 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     for key in ["controls", "spares", "signal_a", "signal_b", "market"]:
         stations[key] = _point(snapshot.layout[key])
     yard._box(self, Vector3(29.67, -0.25, 49.2), Vector3(25.15, 0.5, 16.25), "#626b64", true)
+    var rail := preload("res://guard_rail.tscn").instantiate() as StaticBody3D
+    add_child(rail)
+    rail.position = Vector3(32.4, 0, 54.9)
     for z in [41.1, 57.3]:
         yard._box(self, Vector3(29.7, 1.65, z), Vector3(25.1, 3.3, 0.45), "#596763", true)
     if snapshot.get("freight") != null:

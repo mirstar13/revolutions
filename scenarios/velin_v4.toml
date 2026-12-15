@@ -1,0 +1,76 @@
+[campaign]
+id = "velin"
+version = 4
+schema = 1
+rules = "m0-daily-1-splitmix64"
+base = "industrial-district-2"
+
+[spatial]
+region = "canal-basin"
+settlement = "velin"
+district = 2
+exterior = "clinic.street"
+
+[[spatial.rooms]]
+id = "clinic.street"
+building = ""
+min = { x = -10000, z = -10000 }
+max = { x = 10000, z = 10000 }
+
+[[spatial.rooms]]
+id = "workshop.office"
+building = "workshop"
+level = 1
+min = { x = 310, z = 880 }
+max = { x = 1010, z = 2030 }
+
+[[spatial.connections]]
+id = "workshop.stairs"
+ends = [
+  { space = "clinic.street", at = { x = 420, z = 1010 } },
+  { space = "workshop.office", at = { x = 660, z = 1410 } }
+]
+
+[spatial.workshop_desk]
+space = "workshop.office"
+at = { x = 660, z = 1130 }
+
+[[spatial.rooms]]
+id = "clinic.intake"
+building = "canal.clinic"
+min = { x = -450, z = 2000 }
+max = { x = 450, z = 2900 }
+
+[[spatial.rooms]]
+id = "court.1"
+building = "workers.court"
+min = { x = -3000, z = 3700 }
+max = { x = -1900, z = 4600 }
+
+[[spatial.rooms]]
+id = "court.2"
+building = "workers.court"
+level = 1
+min = { x = -3000, z = 3700 }
+max = { x = -1900, z = 4600 }
+
+[[spatial.connections]]
+id = "clinic.entry"
+ends = [
+  { space = "clinic.street", at = { x = -275, z = 2490 } },
+  { space = "clinic.intake", at = { x = 0, z = 2780 } }
+]
+
+[[spatial.connections]]
+id = "court.entry"
+ends = [
+  { space = "clinic.street", at = { x = -2720, z = 4540 } },
+  { space = "court.1", at = { x = -2820, z = 4500 } }
+]
+
+[[spatial.connections]]
+id = "court.stairs"
+ends = [
+  { space = "court.1", at = { x = -2820, z = 3800 } },
+  { space = "court.2", at = { x = -2820, z = 3800 } }
+]

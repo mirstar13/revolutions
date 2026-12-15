@@ -21,6 +21,15 @@ fn good(args: &[&str]) -> Output {
 
 #[test]
 fn full_velin_campaign_has_the_same_1000_day_digest() {
+    velin_digest(false);
+}
+
+#[test]
+fn full_v2_velin_campaign_has_the_same_1000_day_digest() {
+    velin_digest(true);
+}
+
+fn velin_digest(current: bool) {
     let scenario = fixture();
     let content = scenario.parent().unwrap();
     let mut args = vec![
@@ -47,11 +56,36 @@ fn full_velin_campaign_has_the_same_1000_day_digest() {
         ("--cooperative-charter", "courtyard_cooperative.toml"),
         ("--public-sentiment", "velin_public_sentiment.toml"),
     ]
-    .map(|(flag, file)| (flag, content.join(file)));
+    .map(|(flag, file)| {
+        let path = if current
+            && matches!(
+                flag,
+                "--social-profiles" | "--inventory" | "--public-sentiment"
+            ) {
+            content.join(file.replace(".toml", "_v2.toml"))
+        } else {
+            content.join(file)
+        };
+        (flag, path)
+    });
     for (flag, path) in &fixtures {
         args.extend([*flag, path.to_str().unwrap()]);
     }
+    let directory = std::env::temp_dir().join(format!("velin-v2-digest-{}", std::process::id()));
+    let save = directory.join("world.db");
+    if current {
+        std::fs::create_dir_all(&directory).unwrap();
+        args.extend(["--save", save.to_str().unwrap()]);
+    }
     let output: serde_json::Value = serde_json::from_slice(&good(&args).stdout).unwrap();
+    if current {
+        let digest = "4b89cd676ee08ad50f2c79030e568058df0e7df43abbbc9a6cec6f667fe8ef67";
+        assert_eq!(output["digest"], digest);
+        let replay = good(&["replay", "--save", save.to_str().unwrap()]);
+        assert!(String::from_utf8_lossy(&replay.stdout).contains(digest));
+        std::fs::remove_dir_all(directory).unwrap();
+        return;
+    }
     assert_eq!(output["events"].as_array().unwrap().len(), 17_451);
     assert_eq!(
         output["digest"],
@@ -299,4 +333,114 @@ fn developer_report_preserves_campaign_text_and_large_quantities() {
     );
     good(&["replay", "--save", save]);
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn registry_report_shows_runtime_charters_offices_and_completed_work() {
+    let root = std::env::temp_dir().join(format!(
+        "revolutions-registry-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&root).unwrap();
+    let save = root.join("registry.db");
+    let page = root.join("report.html");
+    let scenario = fixture();
+    let charter = scenario.with_file_name("velin_inspection_charter.toml");
+    let run = good(&[
+        "run",
+        "--scenario",
+        scenario.to_str().unwrap(),
+        "--association-charter",
+        charter.to_str().unwrap(),
+        "--seed",
+        "19",
+        "--days",
+        "60",
+        "--save",
+        save.to_str().unwrap(),
+    ]);
+    let result: serde_json::Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(
+        result["digest"],
+        "0716df9993ec18717c4fd10960eb18b065b856ebc882518ba1d109e239049985"
+    );
+    good(&["replay", "--save", save.to_str().unwrap()]);
+    good(&[
+        "developer-report",
+        "--save",
+        save.to_str().unwrap(),
+        "--out",
+        page.to_str().unwrap(),
+    ]);
+    let html = std::fs::read_to_string(page).unwrap();
+    let data = html
+        .split_once("id=\"campaign-data\">")
+        .unwrap()
+        .1
+        .split_once("</script>")
+        .unwrap()
+        .0;
+    let report: serde_json::Value = serde_json::from_str(data).unwrap();
+    let charters = report["snapshot"]["associations"].as_array().unwrap();
+    assert_eq!(charters.len(), 3);
+    for (index, entry) in charters.iter().enumerate() {
+        assert_eq!(entry["organization"], 11 + index);
+        if index > 0 {
+            assert_eq!(entry["template"], 11);
+        }
+        assert_eq!(entry["inspection"]["certified"], true);
+        assert_eq!(entry["inspection"]["visits"], 2);
+        assert_eq!(entry["offices"][0]["selection"], "Appointment");
+        assert_eq!(entry["offices"][1]["selection"], "Majority");
+        assert_ne!(entry["offices"][0]["holder"], entry["offices"][1]["holder"]);
+    }
+    assert!(html.contains("Stock inspection") && html.contains("Founding template"));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn v3_velin_1000_day_digest() {
+    let mut world = sim_core::campaign::velin_v3(42).unwrap();
+    world.advance(1000).unwrap();
+    assert_eq!(
+        world.digest().unwrap(),
+        "5fe8a0fca08927a9af6a48a719e439976bbae94aa2a7ec22069be997d4873e03"
+    );
+    assert_eq!(world.replay().unwrap(), world);
+}
+
+#[test]
+fn current_v4_velin_1000_day_digest() {
+    let save = std::env::temp_dir().join(format!("velin-v4-{}.db", std::process::id()));
+    let path = save.to_str().unwrap();
+    let output: serde_json::Value = serde_json::from_slice(
+        &good(&[
+            "run",
+            "--campaign",
+            "velin",
+            "--days",
+            "1000",
+            "--save",
+            path,
+        ])
+        .stdout,
+    )
+    .unwrap();
+    let digest = "e827d6588bdae16794fda3fc07f84c9e8a23b601cfe64e9819c062d69105bf96";
+    assert_eq!(output["digest"], digest);
+    let restored = sim_store::load(&save).unwrap();
+    let mut expected = sim_core::campaign::velin(42).unwrap();
+    expected.advance(1000).unwrap();
+    assert_eq!(restored, expected);
+    if let Some(godot) = std::env::var_os("VELIN_MILLENNIUM_SAVE") {
+        assert_eq!(sim_store::load(godot).unwrap(), expected);
+    }
+    assert_eq!(restored.replay().unwrap(), expected);
+    std::fs::remove_file(save).unwrap();
+    assert!(
+        !run(&["run", "--campaign", "velin", "--scenario", "other"])
+            .status
+            .success()
+    );
 }

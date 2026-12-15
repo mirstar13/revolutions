@@ -12,7 +12,8 @@ const affiliations = (ids, lookup) => ids.map((id) => lookup.get(id) ?? `#${id}`
 const label = (name) => name.replace(/([a-z])([A-Z])/g, "$1 $2");
 const platforms = new Map((snapshot.faction_platforms ?? []).map(({ organization, positions }) => [organization, positions]));
 const cooperative = snapshot.cooperative;
-const showLifecycle = cooperative && cooperative.phase !== "Proposed";
+const associations = new Map((snapshot.associations ?? []).map(entry => [entry.organization, entry]));
+const showLifecycle = (cooperative && cooperative.phase !== "Proposed") || associations.size > 0;
 const figures = {
   person: new Map(snapshot.people.map((person) => [person.id, person])),
   organization: new Map(snapshot.organizations.map((faction) => [faction.id, faction])),
@@ -44,6 +45,21 @@ function supportShares(support) {
 
 function eventTitle(event) {
   const [kind, fields] = eventFields(event);
+  if (kind === "AssociationChanged") {
+    const action = fields.action;
+    if (typeof action === "string") return { Found: "Association founded", Join: "Joined association", Leave: "Left association", Revoke: "Revoked admissions delegation" }[action];
+    if ("Constitute" in action) return `Founded chapter of ${factionNames.get(action.Constitute.template)}`;
+    if ("Inspect" in action) return `Counted ${action.Inspect.stock} local supplies`;
+    if ("Office" in action) {
+      const duty = action.Office.action;
+      if (typeof duty === "string") return duty === "Certify" ? "Certified stock inspection" : "Revoked office delegation";
+      const [method, person] = Object.entries(duty)[0];
+      return `${{ Appoint: "Appointed", Vote: "Voted for", Delegate: "Delegated office duty to", Commission: "Assigned stock inspection to" }[method]} ${personNames.get(person)}`;
+    }
+    if ("SetAdmissions" in action) return action.SetAdmissions ? "Opened admissions" : "Closed admissions";
+    const [operation, target] = Object.entries(action)[0];
+    return `${{ Appoint: "Appointed", Vote: "Voted for", Delegate: "Delegated admissions to" }[operation]} ${personNames.get(target)}`;
+  }
   if (kind === "CooperativeChanged") {
     return fields.phase === "Dissolved" ? "Cooperative dissolved" : {
       Found: "Cooperative founded", Join: "Joined cooperative", Leave: "Left cooperative",
@@ -105,6 +121,36 @@ function legendProfile(type, subject) {
     ["Current members", memberCount(subject.id)],
     ["Public platform", showPositions(platforms.get(subject.id))],
   ];
+  if (type === "person" && subject.condition) {
+    const { fatigue, stress, strain, impairment } = subject.condition;
+    facts.push(["Energy", 100 - fatigue], ["Stress", stress], ["Strain", strain], ["Mobility impairment", impairment ? "Present" : "Clear"]);
+  }
+  const charter = type === "organization" && associations.get(subject.id);
+  if (charter) {
+    facts.unshift(["Status", charter.phase], ["Position", charter.position], ["Selection", charter.selection],
+      ["Holder", personNames.get(charter.holder) ?? "Vacant"], ["Deputy for admissions", personNames.get(charter.delegate) ?? "Vacant"],
+      ["Term ends", charter.term_end ?? "—"], ["Admissions", charter.admissions_open ? "Open" : "Closed"]);
+    if (charter.template) facts.push(["Founding template", factionNames.get(charter.template)]);
+    for (const office of charter.offices ?? []) {
+      facts.push([office.name, [office.selection, label(office.responsibility), personNames.get(office.holder) ?? "Vacant",
+        office.deputy ? `Deputy ${personNames.get(office.deputy)}` : null, office.term_end ? `Until day ${office.term_end}` : null].filter(Boolean).join(" · ")]);
+    }
+    if (charter.objective) {
+      const task = charter.inspection;
+      facts.push(["Stock inspection", [
+        institutionNames.get(charter.objective.institution), task?.certified ? "Certified" : task ? "In progress" : "Pending assignment",
+        `${task?.visits ?? 0}/${charter.objective.visits} visits`, task ? personNames.get(task.worker) : null,
+        task?.stock != null ? `Last count ${task.stock}` : null,
+      ].filter(Boolean).join(" · ")]);
+    }
+  }
+  if (type === "person" && subject.initial_beliefs) {
+    facts.push(["Initial beliefs", showPositions(subject.initial_beliefs)], ["Current beliefs", showPositions(subject.profile.beliefs)]);
+    for (const tie of subject.relationships ?? []) {
+      const peer = figures.person.get(tie.peer);
+      facts.push([peer?.name ?? String(tie.peer), `Familiarity ${tie.familiarity} · Trust ${tie.trust} · Respect ${tie.respect} · Affection ${tie.affection} · Resentment ${tie.resentment}`]);
+    }
+  }
   if (type === "organization" && subject.id === cooperative?.organization) {
     facts.unshift(["Status", cooperative.phase]);
     const founding = ids.map((id) => eventsById.get(id)).find(({ kind }) => kind.CooperativeChanged?.action === "Found");
@@ -158,7 +204,7 @@ const views = {
       legendLink("organization", faction),
       memberCount(faction.id),
       showPositions(platforms.get(faction.id)),
-      ...(showLifecycle ? [faction.id === cooperative.organization ? cooperative.phase : "Active"] : []),
+      ...(showLifecycle ? [faction.id === cooperative?.organization ? cooperative.phase : associations.get(faction.id)?.phase ?? "Active"] : []),
     ]),
   },
   institutions: {

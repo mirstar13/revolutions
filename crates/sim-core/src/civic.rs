@@ -271,6 +271,9 @@ impl World {
         organization: OrgId,
         join: bool,
     ) -> Result<EventKind> {
+        if self.registry_charter(organization).is_some() {
+            return Err("use the association registry".into());
+        }
         if self
             .scenario
             .cooperative_charter

@@ -50,7 +50,11 @@ pub struct ItemLayout {
     pub name: String,
     pub initial_container: ContainerId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issued_to: Option<PersonId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<PersonId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organization_owner: Option<OrgId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +67,7 @@ pub struct InventoryLayout {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ItemPlace {
+    Issued(PersonId),
     Stored(ContainerId),
     Carried(PersonId),
 }
@@ -86,6 +91,8 @@ pub struct InventoryTransfer {
 #[serde(deny_unknown_fields)]
 pub(crate) struct InventoryState {
     places: BTreeMap<ItemId, ItemPlace>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    personal_owners: BTreeMap<ItemId, PersonId>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -95,6 +102,8 @@ pub struct ItemView {
     pub place: ItemPlace,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub owner: Option<PersonId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organization_owner: Option<OrgId>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -119,6 +128,8 @@ pub struct SaleView {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct InventoryView {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub issued: Vec<ItemView>,
     pub carried: Option<ItemView>,
     pub containers: Vec<ContainerView>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -131,7 +142,7 @@ impl InventoryLayout {
     }
 
     pub(crate) fn validate(&self, scenario: &Scenario) -> Result<()> {
-        if self.version != 1 || self.containers.is_empty() || self.items.is_empty() {
+        if !(1..=2).contains(&self.version) || self.containers.is_empty() || self.items.is_empty() {
             return Err("invalid inventory version or empty layout".into());
         }
         let mut containers = BTreeSet::new();
@@ -180,6 +191,23 @@ impl InventoryLayout {
                 || !items.insert(item.id)
                 || item.name.trim().is_empty()
                 || !containers.contains(&item.initial_container)
+                || item.issued_to.is_some_and(|id| {
+                    self.version < 2
+                        || !scenario.people.iter().any(|p| p.id == id && p.active)
+                        || self
+                            .containers
+                            .iter()
+                            .any(|c| c.id == item.initial_container && c.sale.is_some())
+                })
+                || item.organization_owner.is_some_and(|id| {
+                    self.version < 2
+                        || item.owner.is_some()
+                        || !scenario.organizations.iter().any(|o| o.id == id)
+                        || self
+                            .containers
+                            .iter()
+                            .any(|c| c.id == item.initial_container && c.sale.is_some())
+                })
                 || item.owner.is_some_and(|owner| {
                     !scenario.people.iter().any(|person| person.id == owner)
                         || self.containers.iter().any(|container| {
@@ -194,7 +222,7 @@ impl InventoryLayout {
             let count = self
                 .items
                 .iter()
-                .filter(|item| item.initial_container == container.id)
+                .filter(|item| item.issued_to.is_none() && item.initial_container == container.id)
                 .count();
             if count > usize::from(container.capacity) {
                 return Err("initial inventory exceeds container capacity".into());
@@ -218,15 +246,37 @@ impl Scenario {
 impl InventoryState {
     pub(crate) fn new(layout: &InventoryLayout) -> Self {
         Self {
+            personal_owners: layout
+                .items
+                .iter()
+                .filter(|_| layout.version == 2)
+                .filter_map(|item| {
+                    let owner = item.owner.or_else(|| {
+                        layout
+                            .containers
+                            .iter()
+                            .find(|c| c.id == item.initial_container)?
+                            .sale
+                            .map(|sale| sale.merchant)
+                    })?;
+                    Some((item.id, owner))
+                })
+                .collect(),
             places: layout
                 .items
                 .iter()
-                .map(|item| (item.id, ItemPlace::Stored(item.initial_container)))
+                .map(|item| {
+                    (
+                        item.id,
+                        item.issued_to
+                            .map_or(ItemPlace::Stored(item.initial_container), ItemPlace::Issued),
+                    )
+                })
                 .collect(),
         }
     }
 
-    fn carried(&self, actor: PersonId) -> Option<ItemId> {
+    pub(crate) fn carried(&self, actor: PersonId) -> Option<ItemId> {
         self.places
             .iter()
             .find_map(|(&item, &place)| (place == ItemPlace::Carried(actor)).then_some(item))
@@ -264,12 +314,27 @@ impl InventoryState {
                 );
             }
         };
+        if transfer.action == InventoryAction::Buy
+            && let Some(owner) = self.personal_owners.get_mut(&transfer.item)
+        {
+            if container.sale.is_none_or(|sale| sale.merchant != *owner) {
+                return Err("merchant does not own this item".into());
+            }
+            *owner = actor;
+        }
         self.places.insert(transfer.item, destination);
         Ok(())
     }
 }
 
 impl World {
+    pub fn item_is_issued(&self, actor: PersonId, item: ItemId) -> bool {
+        self.inventory
+            .as_ref()
+            .and_then(|state| state.places.get(&item))
+            == Some(&ItemPlace::Issued(actor))
+    }
+
     fn inventory_access(
         &self,
         container: &ContainerLayout,
@@ -321,6 +386,14 @@ impl World {
         if !self.inventory_access(container, actor, public_lending) && !returning {
             return Err("inventory container unavailable to this actor".into());
         }
+        if let Some(layout) = &self.scenario.spatial
+            && layout.district == container.location
+            && (layout.room_at(container.location, container.at).is_none()
+                || layout.room_at(container.location, at)
+                    != layout.room_at(container.location, container.at))
+        {
+            return Err("inventory contact requires the same district and room".into());
+        }
         at.require_contact(container.at, container.contact.radius())?;
         Ok(container)
     }
@@ -348,6 +421,18 @@ impl World {
                     .is_some_and(|state| state.opens_at(self.tick)),
             )?
             .clone();
+        if self
+            .scenario
+            .spatial
+            .as_ref()
+            .is_some_and(|layout| layout.district == container.location)
+            && self
+                .people
+                .get(&actor)
+                .is_none_or(|p| p.location != container.location)
+        {
+            return Err("actor outside inventory district".into());
+        }
         self.inventory
             .as_mut()
             .ok_or("inventory unavailable")?
@@ -406,7 +491,8 @@ impl World {
             id: item.id,
             name: item.name.clone(),
             place: state.places[&item.id],
-            owner: item.owner,
+            owner: state.personal_owners.get(&item.id).copied().or(item.owner),
+            organization_owner: item.organization_owner,
         };
         let carried = actor
             .and_then(|actor| state.carried(actor))
@@ -450,6 +536,12 @@ impl World {
             })
             .collect();
         Some(InventoryView {
+            issued: layout
+                .items
+                .iter()
+                .filter(|item| actor.is_some_and(|id| self.item_is_issued(id, item.id)))
+                .map(item_view)
+                .collect(),
             carried,
             containers,
             developer_items: actor

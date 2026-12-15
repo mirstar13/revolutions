@@ -1,5 +1,5 @@
 schema = 1
-content_version = "foundry-01-2"
+content_version = "foundry-01-4"
 name = "Foundry 01"
 control_day = 10
 incident_day = 2
@@ -19,6 +19,13 @@ location = 101
 work = { x = -530, z = -821 }
 rest = { x = -820, z = 370 }
 contact = { radius_cm = 145 }
+condition = { receiver_shock = true, severity = 1, min = { x = -1700, z = -1585 }, max = { x = 1700, z = 1760 }, aid = { x = 1030, z = -500 } }
+
+[[furniture]]
+id = "hall.load_bench"
+location = 101
+at = { x = 185, z = -1080 }
+contact = { radius_cm = 240 }
 
 [[organizations]]
 id = 101
@@ -59,7 +66,7 @@ location = 101
 owner = 101
 operator = 103
 officer = 102
-stock = 0
+stock = 10
 
 [[institutions]]
 id = 102
@@ -177,3 +184,121 @@ active = true
 balance = 0
 memberships = [101]
 employment = 102
+
+[[encounters]]
+id = 1
+location = 101
+helper = 102
+name = "Lamp calibration"
+briefing = "The test lamp is drifting. Check the amber contact or ask Elo to finish."
+route = [{ x = -355, z = 710 }, { x = -355, z = 1040 }, { x = -675, z = 1040 }]
+task = "Align the lamp contact"
+desk = { x = -420, z = 730 }
+station = { x = -740, z = 870 }
+contact = { radius_cm = 145 }
+
+[[encounters]]
+id = 2
+location = 101
+helper = 103
+name = "Receiving discrepancy"
+briefing = "The tagged case triggered a discrepancy. Verify the reader or delegate the tally."
+route = [{ x = 405, z = -350 }, { x = 0, z = -200 }, { x = 0, z = 235 }]
+task = "Verify the receiving reader"
+desk = { x = 340, z = -350 }
+station = { x = 460, z = 380 }
+contact = { radius_cm = 145 }
+requires_load = 101
+
+[[charters]]
+organization = { id = 110, name = "Shift Stewards" }
+location = 101
+eligible = [102, 103, 104]
+selection = "Appointment"
+position = "Shift coordinator"
+term_days = 4
+activation_day = 1
+
+[[charters]]
+organization = { id = 111, name = "Workshop Assembly" }
+location = 101
+eligible = [105, 106, 107]
+selection = "Majority"
+position = "Assembly representative"
+term_days = 5
+activation_day = 2
+
+[charters.program]
+version = 1
+branch_name = "Receiving Chapter"
+branch_limit = 2
+founding_quorum = 3
+capacity = 3
+objective = { institution = 102, minimum_stock = 3, visits = 2 }
+
+[[charters.program.offices]]
+id = 1
+name = "Survey convener"
+selection = "Appointment"
+responsibility = "CommissionInspection"
+term_days = 16
+
+[[charters.program.offices]]
+id = 2
+name = "Accounts reviewer"
+selection = "Majority"
+responsibility = "CertifyInspection"
+term_days = 20
+
+[[furniture]]
+id = "hall.rail_test"
+location = 101
+at = { x = -240, z = -1150 }
+contact = { radius_cm = 200 }
+profile = { material = "SteelRail", impact_cm_s = 550 }
+
+[[encounters]]
+id = 3
+location = 101
+helper = 104
+name = "Echo court"
+briefing = "Tag Lio's receiver three times. Move clear when the echo starts to chime."
+task = "Play the echo round"
+desk = { x = 660, z = 1190 }
+station = { x = 680, z = 800 }
+contact = { radius_cm = 145 }
+signal = { restore_receivers = true, emitters = [151,152], rival_emitter = 153, partner = { person = 102, emitter = 154 }, shields = 3, radius_cm = 590 }
+
+[spatial]
+region = "foundry.range"
+settlement = "foundry.grounds"
+district = 101
+
+[[spatial.rooms]]
+id = "court"
+building = "apron"
+min = { x = -1700, z = 101 }
+max = { x = 1700, z = 1760 }
+
+[[spatial.rooms]]
+id = "hall"
+building = "works"
+min = { x = -899, z = -1400 }
+max = { x = 899, z = 100 }
+
+[[spatial.rooms]]
+id = "shop"
+building = "annex.west"
+min = { x = -1500, z = -920 }
+max = { x = -900, z = 100 }
+
+[[spatial.rooms]]
+id = "office"
+building = "annex.east"
+min = { x = 900, z = -750 }
+max = { x = 1500, z = 100 }
+
+[social_profiles]
+version = 3
+residents = []
+platforms = [{ organization = 102, positions = { local_autonomy = 5, worker_representation = 45, public_services = 20 } }]

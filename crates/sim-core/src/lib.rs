@@ -1,11 +1,29 @@
 //! Single-writer, engine-independent strategic simulation. One tick is one day.
 //! All persisted ordering is explicit. No I/O, wall clock, engine or database lives here.
+pub mod appearance;
+pub mod campaign;
+mod charter;
+mod charter_program;
+pub use charter::{
+    AssociationCharter, AssociationView, CharterAction, ProgramOfficeView, RegistryEntry, Selection,
+};
+pub use charter_program::{
+    InspectionRecord, OfficeAction, ProgramOffice, RegistryProgram, Responsibility, StockInspection,
+};
 mod civic;
 mod companion;
 mod cooperative;
 mod district;
+mod encounter;
+pub use encounter::{
+    EncounterAction, EncounterDefinition, EncounterId, EncounterView, SignalRules, SignalScore,
+};
 mod exertion;
-pub use exertion::{ActivityContact, ExertionStations};
+pub use exertion::{ActivityContact, CharacterCondition, ConditionPolicy, ExertionStations};
+mod furniture;
+pub use furniture::{
+    FixtureMaterial, FixtureProfile, FixtureView, FurnitureAction, FurnitureFixture,
+};
 mod inventory;
 mod lending;
 mod model;
@@ -15,6 +33,8 @@ mod query;
 mod relationships;
 mod sentiment;
 mod society;
+mod spatial;
+pub use spatial::{SpatialLayout, SpatialRoom};
 mod transaction;
 mod validation;
 mod waterfront;
@@ -43,7 +63,7 @@ pub use quarter::{
     QuarterContent, QuarterLayout, QuarterProject, QuarterResolution, QuarterView, Residence,
 };
 pub use query::*;
-pub use relationships::{MemoryKind, SharedMemory};
+pub use relationships::{MemoryKind, RelationshipView, SharedMemory};
 pub use sentiment::PublicSentiment;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -74,6 +94,8 @@ pub struct World {
     schema: u32,
     rules: String,
     scenario: Scenario,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    interiors: BTreeMap<PersonId, String>,
     seed: u64,
     rng: u64,
     tick: u64,
@@ -81,6 +103,8 @@ pub struct World {
     next_event: u32,
     people: BTreeMap<PersonId, Person>,
     organizations: BTreeMap<OrgId, Organization>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    registry: BTreeMap<OrgId, RegistryEntry>,
     locations: BTreeMap<LocationId, Location>,
     institutions: BTreeMap<InstitutionId, Institution>,
     shipments: Vec<Shipment>,
@@ -88,11 +112,17 @@ pub struct World {
     events: Vec<Event>,
     claims: Vec<Claim>,
     history: HistoryIndex,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    social_experience: BTreeMap<PersonId, relationships::SocialExperience>,
     accepted: Vec<Accepted>,
     produced: u64,
     consumed: u64,
     initial_stock: u64,
     initial_money: u64,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    broken_furniture: std::collections::BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    conditions: BTreeMap<PersonId, CharacterCondition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     yard: Option<YardState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -208,6 +238,7 @@ impl Scenario {
 impl World {
     pub fn new(mut scenario: Scenario, seed: u64) -> Result<Self> {
         scenario.validate()?;
+        scenario.charters.sort_by_key(|c| c.organization.id);
         scenario.people.sort_by_key(|p| p.id);
         scenario.organizations.sort_by_key(|o| o.id);
         scenario.locations.sort_by_key(|l| l.id);
@@ -238,10 +269,13 @@ impl World {
                 .map(|_| LendingState::default()),
             rules: RULES.into(),
             scenario: scenario.clone(),
+            interiors: BTreeMap::new(),
             seed,
             rng: seed,
             tick: 0,
+            broken_furniture: Default::default(),
             next_command: 1,
+            registry: BTreeMap::new(),
             next_event: 1,
             people: scenario.people.iter().map(|p| (p.id, p.clone())).collect(),
             organizations: scenario
@@ -264,6 +298,7 @@ impl World {
             events: vec![],
             claims: vec![],
             history: HistoryIndex::default(),
+            social_experience: BTreeMap::new(),
             accepted: vec![],
             produced: 0,
             consumed: 0,
@@ -285,6 +320,7 @@ impl World {
                 .companion
                 .as_ref()
                 .map(|_| CompanionState::default()),
+            conditions: BTreeMap::new(),
             initial_money: checked_sum(
                 scenario.people.iter().map(|p| p.balance).chain(
                     scenario
@@ -455,7 +491,42 @@ impl World {
         let mut location = actor.location;
         let mut audience = Audience::Public;
         let mut causes = vec![];
+        self.check_space(&self.interiors, &envelope)?;
         let kind = match envelope.command.clone() {
+            Command::Cross {
+                connection,
+                destination,
+                at,
+            } => {
+                let layout = self
+                    .scenario
+                    .spatial
+                    .as_ref()
+                    .ok_or("no local connections")?;
+                layout.cross(
+                    &mut self.interiors,
+                    &actor,
+                    self.player_character,
+                    origin,
+                    &connection,
+                    &destination,
+                    at,
+                )?;
+                audience = Audience::Restricted([actor.id].into());
+                EventKind::SpaceEntered {
+                    connection,
+                    destination,
+                }
+            }
+            Command::Association {
+                organization,
+                action,
+            } => {
+                self.association_action(organization, &actor, action)?;
+                people = action.participants(actor.id);
+                organizations.push(organization);
+                EventKind::AssociationChanged { action }
+            }
             Command::BindPlayer { character } => {
                 if origin != Origin::External
                     || actor.id != self.player_controller().character
@@ -475,10 +546,29 @@ impl World {
                 EventKind::PlayerControlBound
             }
 
+            Command::Encounter {
+                encounter,
+                action,
+                at,
+            } => {
+                let (helper, partner, previous) =
+                    self.encounter_contact(&actor, encounter, action, at)?;
+                self.record_incident_effort(action, actor.id, encounter)?;
+                people.push(helper);
+                people.extend(partner);
+                causes.extend(previous);
+                audience = Audience::Restricted(people.iter().copied().collect());
+                EventKind::EncounterChanged { encounter, action }
+            }
             Command::ActivityContact { action, at } => {
                 self.exertion_contact(&actor, action, at)?;
                 audience = Audience::Restricted([actor.id].into());
                 EventKind::ExertionChanged { action }
+            }
+            Command::Furniture { id, action, at } => {
+                self.check_fixture_source(&id, actor.id, action)?;
+                self.change_furniture(actor.location, &id, action, at)?;
+                EventKind::FurnitureChanged { id, action }
             }
             Command::Quay { action, at } => {
                 let outcome = self.apply_quay(&actor, action, at)?;
@@ -517,12 +607,20 @@ impl World {
             }
             Command::LendingOffice { office, action, at } => {
                 let charter = self.lending_plan(office)?.clone();
+                if let Some(state) = &self.lending_office {
+                    people.extend(
+                        state.counterpart(
+                            action,
+                            self.scenario
+                                .social_profiles
+                                .as_ref()
+                                .is_some_and(|s| s.version >= 2),
+                        ),
+                    );
+                }
                 causes = self.lending_action(&charter, actor.id, action, at, origin)?;
                 location = charter.location;
                 organizations.push(charter.organization);
-                if let LendingAction::Delegate { to } = action {
-                    people.push(to);
-                }
                 EventKind::LendingOfficeChanged { office, action }
             }
             Command::Cooperative { action, at } => {
@@ -879,6 +977,8 @@ impl World {
         self.update_public_sentiment(day_events_start)?;
         self.lending_day()?;
         self.cooperative_day()?;
+        self.association_day()?;
+        self.advance_crew_routes()?;
         // Phase 3: deterministic NPC decisions, stable ID order, using the command gateway.
         if self.tick.is_multiple_of(self.scenario.membership_period) {
             let people: Vec<_> = self
@@ -1055,6 +1155,9 @@ impl World {
             .values()
             .filter(|p| {
                 p.active
+                    && self
+                        .character_condition(p.id)
+                        .is_none_or(|c| !c.impairment && c.fatigue < 90)
                     && self.works_today(p)
                     && !self.is_accompanying(p.id)
                     && p.employment == Some(id)
@@ -1090,6 +1193,18 @@ impl World {
             .next_event
             .checked_add(1)
             .ok_or("event allocator exhausted")?;
+        let mut organizations = organizations;
+        if let Some(rules) = &self.scenario.public_sentiment
+            && rules.version == 2
+            && let Some((institution, _)) = rules.outcome(&self.scenario, &kind, &institutions)
+        {
+            organizations.push(
+                self.institutions
+                    .get(&institution)
+                    .ok_or("missing service operator")?
+                    .operator,
+            );
+        }
         let event = Event {
             id,
             tick: self.tick,
@@ -1101,6 +1216,9 @@ impl World {
             causes,
             audience,
         };
+        if self.projects_social_state() {
+            relationships::project_event(&self.scenario, &event, &mut self.social_experience);
+        }
         self.history.add(&event);
         self.events.push(event);
         Ok(id)

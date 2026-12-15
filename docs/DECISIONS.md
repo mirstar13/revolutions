@@ -170,3 +170,19 @@ When a proposed choice conflicts with approved design, preserve approved design 
 - Authored caution affects the threshold for joining a faction. Aspirations and recent shared experience with current members contribute to joining utility. Profiles without optional traits and aspirations preserve their original utility. Player control still reserves affiliation choices to the player.
 - A sale fixture uses the same item placements and contact validation as lending. Payment transfers existing credits to the recorded merchant in the same transaction that moves the item. Buyer and seller can view the sale. Public stock and prices remain readable as the counter sells out.
 - The live observer binds a loopback port and loads a separate in-memory world. Step and reseed use Rust's campaign APIs. The original SQLite save remains the source for each session. The memory reading covers the primary event and accepted-input vector buffers. The network-facing authorization model remains a future multiplayer dependency.
+
+The content embedded in each campaign selects its social, service attribution and commerce rules. Version 2 records the institution operator at delivery in the service event and uses that record for later political credit. Personal title changes on purchase. Storage and borrowing preserve title. Old rules and their digest fixtures remain available.
+
+Foundry's local spatial layout gives encounter and custody contacts a stable district, building and room frame in centimetres. Authored rooms have disjoint bounds. Inventory transfer validates both room contact and the acting character's district. Equipment issued to a persistent character occupies an explicit item place. Issuing a Foundry emitter leaves title with Foundry Operations and preserves the actor’s carrying capacity. A camera switch only changes its presentation.
+
+## M2.7A shared campaign
+
+Use the engine-independent compiled Velin recipe for new games and the embedded Scenario for restore and replay. Keep the existing World, actor-bound adapter and SQLite transaction. A lazy Godot autoload retains only the ordinary bridge. Independent regression campaigns must now end explicitly. Use existing LocationId plus local space identity, recording crossings in the accepted input stream and verifying presence against restricted crossing events. See [Living Velin](LIVING_VELIN.md).
+
+## M2.7B appearance projection
+
+The immutable Velin 3 manifest selects appearance recipe 1. Its input is already present in historical saves. Keep this recipe, its asset identifiers and the seed-42 wardrobe fixture frozen. A future generator needs explicit version dispatch and continued support for existing content. Mutable clothing would require explicit authoritative changes and replay coverage. Physical activation, animation, mesh reduction and camera switches remain local. See [population review](POPULATION.md).
+
+## M2.7C local volumes
+
+Keep one presented indoor floor at a time. This bounds scene construction, preserves the existing street and permits several rooms and a real stair run on one floor. No per-frame transform enters the journal. X confirms the spatial change after approaching a threshold. A named landing height disambiguates the bottom and top in presentation. Rust still trusts local physics for height and validates the submitted X/Z contact, identity, source and destination. Occupancy is at floor or suite granularity. Current content is v4. Old scenarios retain their embedded layouts and accepted input rules.

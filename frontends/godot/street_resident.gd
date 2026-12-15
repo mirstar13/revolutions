@@ -23,11 +23,14 @@ var resident_name := ""
 var talk_radius := 0.0
 
 func _ready() -> void:
+    if has_meta("look"): figure.dress(get_meta("look"))
     add_child(figure)
     var id := int(get_meta("person_id"))
-    figure.scale = Vector3.ONE * 0.8
-    figure.set_coat(Color(COAT_COLORS[id % COAT_COLORS.size()]))
-    label.position = Vector3(0, 1.65, 0)
+    if figure.appearance.is_empty():
+        figure.scale = Vector3.ONE * 0.8
+        figure.set_appearance(id)
+        figure.set_coat(Color(COAT_COLORS[id % COAT_COLORS.size()]))
+    label.position = Vector3(0, 2.04, 0)
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.font_size = 30
     label.outline_size = 9
@@ -44,7 +47,7 @@ func assign(resident: Dictionary) -> void:
     var new_start := _point(resident.start)
     var new_finish := _point(resident.end)
     var lateral := (new_finish - new_start).normalized().cross(Vector3.UP)
-    var offset := (float(resident.slot) - (float(resident.slots) - 1.0) * 0.5) * 0.33
+    var offset := (float(resident.slot) - (float(resident.slots) - 1.0) * 0.5) * 0.60
     var lane_start := new_start + lateral * offset
     var lane_end := new_finish + lateral * offset
     if start == lane_start and finish == lane_end:
@@ -71,4 +74,5 @@ func _process(delta: float) -> void:
             _update_pose()
         pose_movement(0.0 if paused else 0.73)
     var camera := get_viewport().get_camera_3d()
-    label.visible = camera != null and global_position.distance_squared_to(camera.global_position) < 14.0
+    if camera and not figure.appearance.is_empty(): figure.update_distance(global_position.distance_to(camera.global_position))
+    label.visible = camera != null and global_position.distance_squared_to(camera.global_position) < 14.0 and camera.to_local(label.global_position).z < -1.6

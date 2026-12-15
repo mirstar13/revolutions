@@ -1,7 +1,10 @@
 extends Node3D
 ## Presentation only. Every persistent transition goes through SimBridge.
 
+var spaces := preload("court/spaces.gd").new()
 var bridge
+var activity_sampler := preload("res://activity_sampler.gd").new()
+var local_condition: Dictionary
 var state: Dictionary
 var terminal: RichTextLabel
 var status: Label
@@ -24,17 +27,22 @@ var observe := false
 var observe_elapsed := 0.0
 
 func _ready() -> void:
+    process_physics_priority = 1
     if OS.get_cmdline_user_args().has("--yard-only"):
         district_enabled = false
-    bridge = ClassDB.instantiate("SimBridge")
-    if bridge == null:
-        push_error("SimBridge unavailable. Build and register the native extension first.")
-        return
-    var response: Dictionary = JSON.parse_string(bridge.initialize_district(42) if district_enabled else bridge.initialize(42))
+    var response: Dictionary
+    if district_enabled:
+        var session = get_node("/root/CampaignSession")
+        response = session.resume()
+        bridge = session.bridge
+    else:
+        bridge = ClassDB.instantiate("SimBridge")
+        response = JSON.parse_string(bridge.initialize(42))
     if not response.ok:
         push_error(str(response.error))
         return
     yard = Yard.new()
+    yard.player_look = response.value.get("appearances",{}).get(str(int(response.value.actor)),{})
     yard.model = response.value.yard
     yard.district_model = response.value.get("district", {})
     add_child(yard)
@@ -110,23 +118,45 @@ func _button(parent: Node, title: String, action: Callable) -> Button:
     parent.add_child(button)
     return button
 
-func _receive(encoded: String) -> bool:
+func _receive(encoded: String, scatter := false, restored := false) -> bool:
     var response: Dictionary = JSON.parse_string(encoded)
     if not response.get("ok", false):
         status.text = str(response.get("error", "Invalid native response"))
         yard.prompt.text = status.text
+        if spaces.room: yard.flash_notice(status.text)
         return false
+    var previous: String = state.get("space", "")
     state = response.value
+    if previous != state.get("space", "") or restored:
+        spaces.mount(self,restored)
     var actor: Dictionary = active_person()
     status.text = "Day %d · actor: %s · Observe: %s" % [state.tick, actor.name, observe]
+    local_condition = actor.get("condition", {})
+    yard.pawn.movement_factor = float(actor.get("mobility_percent", 100)) / 100.0
+    yard.pawn.condition_allows_jump = not local_condition.get("impairment", false)
+    yard.pawn.condition_allows_sprint = yard.pawn.condition_allows_jump and local_condition.get("fatigue", 0) < 90
     yard.district_model = state.get("district", {})
-    yard.update_companion(state.get("companion", {}))
+    var looks: Dictionary = state.get("appearances",{})
+    var companion: Dictionary = state.get("companion", {})
+    var player_look: Dictionary = looks.get(str(int(state.actor)),{})
+    if player_look != yard.player_look:
+        yard.player_look = player_look
+        yard.pawn.refit(player_look)
+    yard.update_companion(companion, {} if companion.is_empty() else looks.get(str(int(companion.layout.resident)),{}))
     yard.update_model(state.yard)
     yard.update_inventory(state.get("inventory", {}))
+    if yard.inventory:
+        for id in yard.inventory.cabinets:
+            yard.inventory.cabinets[id].position.y = spaces.room.base if spaces.room and spaces.room.locker==id else 0
+    yard.sync_furniture(state.get("furniture", []), scatter, restored, spaces.room.base if spaces.room else 0.0)
     if yard.block != null:
-        yard.block.update_neighborhood(state.get("neighborhood", {}))
+        yard.block.update_neighborhood(state.get("neighborhood", {}), looks)
         yard.block.update_workshop(yard, state.get("workshop", {}))
         yard.block.update_civic(yard, state.get("civic", {}), state.organizations, actor.memberships)
+        if yard.block.plaza:
+            var id := int(state.civic.steward)
+            var elsewhere := id == int(state.actor) or yard.block.street_residents.has(id)
+            yard.block.plaza.show_steward({} if elsewhere else looks.get(str(id),{}))
         yard.block.update_waterfront(yard, state.get("waterfront", {}))
         yard.block.update_quarter(yard, state.get("quarter", {}))
         if yard.block.quarter != null:
@@ -135,6 +165,8 @@ func _receive(encoded: String) -> bool:
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
     var lines := PackedStringArray()
+    if not local_condition.is_empty():
+        lines.append("Energy %d/100 · stress %d · strain %d\nRest briefly to catch your breath. B at clinic intake requests first aid." % [100 - local_condition.fatigue, local_condition.stress, local_condition.strain])
     if state.has("inventory") and state.inventory.carried != null:
         lines.append("Carrying %s" % state.inventory.carried.name)
         lines.append("")
@@ -284,10 +316,10 @@ func _save() -> void:
         status.text = "Campaign saved"
 
 func _load() -> void:
-    if _receive(bridge.load_campaign(_save_path())):
-        yard.reset_position()
+    if _receive(bridge.load_campaign(_save_path()), false, true):
+        activity_sampler.reset()
         district_elapsed = 0.0
-        status.text = "Campaign loaded · entrance checkpoint"
+        status.text = "Campaign loaded · " + (spaces.room.title if spaces.room else "entrance checkpoint")
 
 func _show_dialogue(encoded: String) -> void:
     var answer: Dictionary = JSON.parse_string(encoded)
@@ -305,6 +337,11 @@ func _yard_action(action: String, at: Vector3) -> void:
         return
     if action == "ReadQuarterNotice":
         yard.flash_notice(yard.block.quarter.notice())
+        return
+    if action == "ServiceFixture":
+        var fixture: Dictionary = yard.fixture_contact()
+        if not fixture.is_empty():
+            _receive(bridge.service_fixture(fixture.id, fixture.broken, x_cm, z_cm), true)
         return
     if action == "Inventory":
         var use: Dictionary = yard.inventory.interaction(yard)
@@ -365,6 +402,24 @@ func _yard_action(action: String, at: Vector3) -> void:
         if action == "ReturnToEntrance":
             yard.reset_position()
 
+func _physics_process(delta: float) -> void:
+    if yard and not yard.paused and not yard.console_focused:
+        spaces.update(self,delta)
+    if local_condition.is_empty() or yard == null or not yard.pawn.movement_enabled:
+        activity_sampler.reset()
+        return
+    var sites: Dictionary = state.exertion_stations
+    var at := yard.pawn.position * 100.0
+    var bounds: Dictionary = sites.condition
+    if at.x < bounds.min.x or at.x > bounds.max.x or at.z < bounds.min.z or at.z > bounds.max.z:
+        activity_sampler.reset()
+        return
+    activity_sampler.sample(yard.pawn, delta, local_condition, _physical_sample)
+
+func _physical_sample(kind: String, sample: int) -> void:
+    var at := yard.pawn.position * 100.0
+    _receive(bridge.report_activity(kind, sample, roundi(at.x), roundi(at.z)))
+
 func _process(delta: float) -> void:
     if bridge == null or journal == null:
         return
@@ -397,6 +452,12 @@ func _input(event: InputEvent) -> void:
                 terminal.add_theme_font_size_override("normal_font_size", mini(size + 1, 28))
             elif event.keycode == KEY_MINUS:
                 terminal.add_theme_font_size_override("normal_font_size", maxi(size - 1, 13))
+        elif event.physical_keycode == KEY_X:
+            spaces.cross(self)
+        elif spaces.room and event.physical_keycode != KEY_V:
+            spaces.interact(self,event.physical_keycode)
+        elif event.physical_keycode == KEY_B and not local_condition.is_empty():
+            _physical_sample("aid", 0)
         elif event.physical_keycode == KEY_V:
             yard.pawn.set_third_person(not yard.pawn.third_person)
         elif event.physical_keycode == KEY_E:
@@ -416,5 +477,5 @@ func _input(event: InputEvent) -> void:
     if not journal.visible:
         if event is InputEventMouseMotion:
             yard.pawn.look_motion(event.relative)
-        if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+        if not spaces.room and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
             yard.pending_action = "pulse"

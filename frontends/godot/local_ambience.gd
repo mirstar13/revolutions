@@ -19,7 +19,7 @@ func configure(clip: AudioStreamWAV, falloff: float, reach: float) -> void:
 func set_level(level_db: float, speed: float = 1.0) -> void:
     target_db = level_db
     pitch_scale = speed
-    if target_db > SILENCE and not playing and AudioServer.get_driver_name() != "Dummy":
+    if target_db > SILENCE and not playing and (AudioServer.get_driver_name() != "Dummy" or not Engine.get_write_movie_path().is_empty()):
         play()
     set_process(volume_db != target_db)
 

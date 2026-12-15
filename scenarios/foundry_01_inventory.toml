@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 [[containers]]
 id = 101
@@ -23,3 +23,31 @@ id = 101
 name = "Tagged work case"
 initial_container = 101
 owner = 101
+
+[[items]]
+id = 151
+name = "Echo hoop"
+initial_container = 101
+issued_to = 101
+organization_owner = 101
+
+[[items]]
+id = 152
+name = "Prism caster"
+initial_container = 101
+issued_to = 101
+organization_owner = 101
+
+[[items]]
+id = 153
+name = "Echo hoop"
+initial_container = 101
+issued_to = 104
+organization_owner = 101
+
+[[items]]
+id = 154
+name = "Relay hoop"
+initial_container = 101
+issued_to = 102
+organization_owner = 101

@@ -1,0 +1,6 @@
+[[furniture]]
+id = "velin.yard.west_barrier"
+location = 2
+at = { x = -850, z = 685 }
+contact = { radius_cm = 185 }
+profile = { material = "SteelRail", impact_cm_s = 550 }

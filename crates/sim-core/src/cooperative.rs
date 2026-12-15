@@ -30,6 +30,16 @@ pub enum CooperativePhase {
 }
 
 impl CooperativePhase {
+    pub(crate) fn from_register(registered: bool, members: usize) -> Self {
+        if !registered {
+            Self::Proposed
+        } else if members == 0 {
+            Self::Dissolved
+        } else {
+            Self::Active
+        }
+    }
+
     fn after(self, action: CooperativeAction, member: bool, members: usize) -> Result<Self> {
         match (self, action, member) {
             (Self::Proposed, CooperativeAction::Found, false)
@@ -136,13 +146,7 @@ impl World {
     }
 
     fn cooperative_phase(&self, id: OrgId, members: usize) -> CooperativePhase {
-        if !self.organizations.contains_key(&id) {
-            CooperativePhase::Proposed
-        } else if members == 0 {
-            CooperativePhase::Dissolved
-        } else {
-            CooperativePhase::Active
-        }
+        CooperativePhase::from_register(self.organizations.contains_key(&id), members)
     }
 
     fn can_use_cooperative(&self, actor: &Person) -> bool {

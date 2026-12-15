@@ -79,6 +79,9 @@ enum Action {
 }
 #[derive(Args)]
 struct NewWorld {
+    /// Start the same offline Velin campaign as Godot, including local control.
+    #[arg(long, value_parser = ["velin"], conflicts_with_all = ["scenario", "yard_layout", "district_layout", "neighborhood", "workshop_layout", "companion_layout", "civic_plaza", "waterfront", "social_profiles", "quarter", "inventory", "lending_charter", "cooperative_charter", "association_charter", "public_sentiment"])]
+    campaign: Option<String>,
     #[arg(long, default_value = "scenarios/industrial_district.toml")]
     scenario: PathBuf,
     #[arg(long, default_value_t = 42)]
@@ -123,6 +126,9 @@ struct NewWorld {
     /// Add a cooperative registry with autonomous founding and recruitment.
     #[arg(long, requires = "quarter")]
     cooperative_charter: Option<PathBuf>,
+    /// Add a reserved charter and its optional runtime chapter program.
+    #[arg(long)]
+    association_charter: Option<PathBuf>,
     /// Let visible service outcomes change public support.
     #[arg(long)]
     public_sentiment: Option<PathBuf>,
@@ -145,6 +151,18 @@ impl View {
     }
 }
 fn create(options: &NewWorld) -> sim_core::Result<World> {
+    let mut world = if options.campaign.is_some() {
+        sim_core::campaign::velin(options.seed)?
+    } else {
+        custom_world(options)?
+    };
+    world.advance(options.days)?;
+    if let Some(path) = &options.save {
+        sim_store::save(path, &world)?;
+    }
+    Ok(world)
+}
+fn custom_world(options: &NewWorld) -> sim_core::Result<World> {
     let text =
         std::fs::read_to_string(&options.scenario).map_err(|e| format!("read scenario: {e}"))?;
     let mut scenario = Scenario::parse(&text)?;
@@ -200,6 +218,14 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
             .map_err(|error| format!("read lending charter: {error}"))?;
         scenario = scenario.with_lending_charter(LendingCharter::parse(&content)?)?;
     }
+    if let Some(path) = &options.association_charter {
+        let content = std::fs::read_to_string(path)
+            .map_err(|error| format!("read association charter: {error}"))?;
+        scenario
+            .charters
+            .push(sim_core::AssociationCharter::parse(&content)?);
+        scenario.validate()?;
+    }
     if let Some(path) = &options.cooperative_charter {
         let content = std::fs::read_to_string(path)
             .map_err(|error| format!("read cooperative charter: {error}"))?;
@@ -211,12 +237,7 @@ fn create(options: &NewWorld) -> sim_core::Result<World> {
             .map_err(|error| format!("read public sentiment: {error}"))?;
         scenario = scenario.with_public_sentiment(sim_core::PublicSentiment::parse(&content)?)?;
     }
-    let mut world = World::new(scenario, options.seed)?;
-    world.advance(options.days)?;
-    if let Some(path) = &options.save {
-        sim_store::save(path, &world)?;
-    }
-    Ok(world)
+    World::new(scenario, options.seed)
 }
 
 fn observer(world: &World) -> sim_core::Result<()> {
