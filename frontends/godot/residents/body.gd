@@ -31,7 +31,7 @@ func mount(data: Dictionary, nav: Navigation, neighbours: PackedVector3Array) ->
         position = nav.landing(position,nav.point(data.target.at),neighbours)
     previous = position
     collision_layer = 8
-    collision_mask = 1 | 8
+    collision_mask = 1 | 4 | 8 # World, movable props, other residents.
     floor_snap_length = .36
     floor_constant_speed = true
     var capsule := CapsuleShape3D.new()

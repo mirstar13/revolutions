@@ -124,19 +124,44 @@ func _run() -> void:
     await reload_floor()
     check(game._receive(bridge.advance_days(1)), "Abstract settlement")
     check(row(2).activity.completions>=4 and row(2).activity.resumptions==1,"No duplicate completion")
-    # New campaign with a box moved into the approach after path planning.
+    # A movable body enters Lev's already planned approach. The unobstructed
+    # side of the desk remains reachable through a second local path.
+    check(game._receive(bridge.initialize_district(42),false,true),"Restart for detour")
+    game.yard.pawn.reset_at(Vector3(4.2,0,10.1))
+    await key(KEY_X)
+    game.yard.pawn.reset_at(Vector3(5,40,15))
+    var crate := RigidBody3D.new()
+    crate.freeze = true
+    crate.collision_layer = 4
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(.85,1.8,.85)
+    var box := CollisionShape3D.new()
+    box.shape = shape
+    crate.add_child(box)
+    crate.position = Vector3(4.5,40.9,18.9)
+    game.add_child(crate)
+    await step_to(3)
+    await frames(4)
+    var clerk = game.population.bodies[6]
+    check(clerk.status=="Walking","Clerk has a route")
+    crate.position = Vector3(5.55,40.9,12.6)
+    await step_to(7)
+    check(clerk.attempts in [1,2] and clerk.row.performing and row(6).activity.failures==0,"Walked around a moved crate")
+    crate.queue_free()
+    # Now cut off the entire corridor. No indefinite planning or wall walking.
     check(game._receive(bridge.initialize_district(42),false,true),"Restart")
     game.yard.pawn.reset_at(Vector3(4.2,0,10.1))
     await key(KEY_X)
     game.yard.pawn.reset_at(Vector3(5,40,15))
     await frames(30)
+    var previous_requests: int = game.population.navigation.requests
     var blocker := StaticBody3D.new()
     game.add_child(blocker)
     game.yard._collision_box(blocker, Vector3(6.6,41,12.7),Vector3(7,2,.56))
     await step_to(13)
     var agent: Dictionary = row(6).activity
     check(agent.failures==2 and agent.task==null and agent.reason=="Blocked","Bounded recovery, released desk")
-    check(game.population.navigation.requests<12 and game.population.rejected==0,"No per-frame retries")
+    check(game.population.navigation.requests-previous_requests<=6 and game.population.rejected==0,"No per-frame retries")
     blocker.queue_free()
     check(game._receive(bridge.advance_days(1)), "Reset at next day")
     check(row(6).activity.task.place=="Desk","New shift can claim desk")

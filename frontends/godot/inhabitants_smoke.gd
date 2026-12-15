@@ -97,7 +97,7 @@ func _run() -> void:
     await cross("clinic.street")
     note("Velin Works    /    approach")
     await walk(-2.75,16)
-    await walk(5.14,10.1)
+    await walk(2.42,11.02)
     await frames(28)
     check(game.population.bodies.has(2),"Oren still walking to work after the clinic visit")
     for frame in 1300:
@@ -107,6 +107,8 @@ func _run() -> void:
     var entering: Dictionary = JSON.parse_string(game.bridge.inspect_residents()).value.agents[0].activity
     check(entering.position.space=="workshop.office","Oren entered the Works from the street")
     note("Velin Works    /    upstairs to packing")
+    await walk(4.2,10.1)
+    await frames(20)
     await cross("workshop.office")
     await walk(5.2,14.75)
     check(game.population.bodies.has(6) and game.population.bodies[6].row.performing, "Lev at the shift desk")
@@ -192,17 +194,17 @@ func finish_review() -> void:
 func observe_route() -> void:
     var worker = game.population.bodies.get(2)
     if worker:
-        if worker == last_body:
+        if worker == last_body and worker.visible:
             var delta: float = last_point.distance_to(worker.position)
             walked += delta
             if game.state.space=="court.1":
                 descent += maxf(0,last_point.y-worker.position.y)
             if delta>.20:
                 check(false,"Discontinuous resident motion t=%.3f %.3f %s -> %s" % [game.district_elapsed,delta,last_point,worker.position])
-        last_body = worker
+        last_body = worker if worker.visible else null
         last_point = worker.position
         if worker.row.performing: observed[worker.row.place]=true
-    elif last_body:
+    else:
         last_body = null
     if DisplayServer.get_name()=="headless": return
     film(worker)
@@ -222,16 +224,16 @@ func film(worker) -> void:
         if worker.row.place == "Break": label = "Fatigue    /    setting the batch aside"
         if worker.row.place == "Packing" and stage.begins_with("Rest"): label = "Returning to the bench"
     caption.text = "VELIN     /     %02d:%02d       %s" % [int(t)/60,int(t)%60,label]
-    var person: Vector3 = worker.position if worker else actor.position
+    var person: Vector3 = worker.position if worker and worker.visible else actor.position
     match game.state.space:
         "court.2":
             if t>150:
-                if person.z<40.85 and person.x>-26.52:
+                if person.z<40.35 and person.x>-26.52:
                     shot(Vector3(-24.44,41.53,40.46),person+Vector3.UP*.95)
                 elif person.x<-26.52:
                     shot(Vector3(-27.6,41.55,43.72),person+Vector3.UP)
                 else:
-                    shot(Vector3(-24.8,41.55,44.88),person+Vector3.UP)
+                    shot(Vector3(-25.26,41.55,44.88),person+Vector3.UP)
             elif t<2.1: shot(Vector3(-25.26,41.65,40.5),person+Vector3.UP)
             elif t<3.7: shot(Vector3(-23.56,41.65,44.86),person+Vector3.UP)
             elif t<12.8: shot(Vector3(-25.2,41.56,44.88),person+Vector3.UP*.96)
@@ -261,7 +263,7 @@ func film(worker) -> void:
                 else:
                     shot(person+Vector3(-1.95,1.75,-2.4),person+Vector3.UP)
             elif worker and person.z<13.0:
-                shot(Vector3(1.37,1.91,13.43),person+Vector3.UP*1.35)
+                shot(Vector3(6.7,2.3,13.23),person+Vector3.UP*1.15)
             elif worker:
                 shot(person+Vector3(-1.85,1.84,2.4),person+Vector3.UP)
             else:
