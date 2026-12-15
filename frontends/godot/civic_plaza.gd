@@ -27,6 +27,25 @@ var east_gate := StaticBody3D.new()
 var quay_sign: Label3D
 var west_gate := StaticBody3D.new()
 var quarter_sign: Label3D
+const Resident = preload("res://street_resident.gd")
+var steward: Resident
+
+# A public office projection. Control and scheduled street paths take priority.
+func show_steward(look: Dictionary) -> void:
+    var id := int(model.steward)
+    if steward and (steward.get_meta("person_id") != id or steward.figure.appearance != look):
+        steward.free()
+        steward = null
+    if steward or look.is_empty():
+        return
+    steward = Resident.new()
+    steward.set_meta("person_id",id)
+    steward.set_meta("look",look)
+    steward.route_motion = false
+    steward.position = terminal + Vector3(1.38,0,0.12)
+    steward.rotation.y = 0.32
+    steward.label.text = model.steward_name
+    add_child(steward)
 
 func build(yard: Node3D, snapshot: Dictionary, orgs: Array, member_ids: Array) -> void:
     organizations = orgs

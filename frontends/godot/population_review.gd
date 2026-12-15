@@ -15,7 +15,10 @@ func _run() -> void:
     var scene = preload("res://main.tscn").instantiate()
     root.add_child(scene)
     await frames(6)
-    looks = scene.state.appearances
+    # Keep the original street/companion benchmark cohort when hall staff change.
+    for id in scene.state.appearances:
+        if int(id) != int(scene.state.civic.steward):
+            looks[id] = scene.state.appearances[id]
     scene.queue_free()
     await process_frame
     root.add_child(studio)

@@ -95,6 +95,7 @@ impl SimBridge {
             let mut looks = serde_json::json!({});
             for id in std::iter::once(actor)
                 .chain(snapshot.companion.iter().map(|c| c.layout.resident))
+                .chain(snapshot.civic.iter().map(|c| c.steward))
                 .chain(
                     snapshot
                         .neighborhood

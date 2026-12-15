@@ -332,6 +332,7 @@ With a display, run these separately. Use an empty directory for the output and 
 mkdir -p /tmp/people
 export PEOPLE=/tmp/people/
 godot --audio-driver Dummy --path frontends/godot --resolution 1152x720 --script population_review.gd
+VELIN_PLAZA_CAPTURE=/tmp/people/plaza.png godot --audio-driver Dummy --path frontends/godot --resolution 960x600 --disable-vsync --fixed-fps 60 --script civic_smoke.gd
 CROWD=1 godot --audio-driver Dummy --path frontends/godot --resolution 960x600 --disable-vsync --fixed-fps 60 --script population_review.gd
 godot --audio-driver Dummy --path frontends/godot --resolution 960x600 --disable-vsync --fixed-fps 30 --write-movie /tmp/people/walk.avi --script population_route.gd
 ffmpeg -i /tmp/people/walk.avi -an -c:v libx264 -preset fast -crf 17 -movflags +faststart -pix_fmt yuv420p /tmp/people/walk.mp4

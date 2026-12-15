@@ -150,6 +150,10 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         yard.block.update_neighborhood(state.get("neighborhood", {}), looks)
         yard.block.update_workshop(yard, state.get("workshop", {}))
         yard.block.update_civic(yard, state.get("civic", {}), state.organizations, actor.memberships)
+        if yard.block.plaza:
+            var id := int(state.civic.steward)
+            var elsewhere := id == int(state.actor) or yard.block.street_residents.has(id)
+            yard.block.plaza.show_steward({} if elsewhere else looks.get(str(id),{}))
         yard.block.update_waterfront(yard, state.get("waterfront", {}))
         yard.block.update_quarter(yard, state.get("quarter", {}))
         if yard.block.quarter != null:

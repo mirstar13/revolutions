@@ -52,6 +52,8 @@ func _run() -> void:
     if remove_save:
         path = ProjectSettings.globalize_path("user://civic-smoke-%d.db" % OS.get_process_id())
     var pawn: CharacterBody3D = scene.yard.pawn
+    var plaza = scene.yard.block.plaza
+    check(plaza.steward != null and plaza.steward.figure.appearance == scene.state.appearances["33"], "The public steward appears at Civic Hall")
     var original_support: int = scene.state.civic.support_basis_points
     var original_controller: String = scene.state.civic.controller_name
 
@@ -72,8 +74,16 @@ func _run() -> void:
     await move_axis(pawn, 0, 5.2)
     await move_axis(pawn, 2, 46.5)
     await move_axis(pawn, 0, 0.0)
+    var capture := OS.get_environment("VELIN_PLAZA_CAPTURE")
+    if not capture.is_empty() and DisplayServer.get_name() != "headless":
+        pawn.rotation.y = PI
+        await frames(5)
+        await RenderingServer.frame_post_draw
+        check(root.get_texture().get_image().save_png(capture)==OK,"Civic Hall screenshot")
+        pawn.rotation.y = 0
     await move_axis(pawn, 2, 47.96)
     await key(KEY_E)
+    check(plaza.steward == null, "Mira has one representation while in office")
     check(scene.state.civic.steward == 1, "The civic terminal appoints Mira after qualifying")
     await key(KEY_E)
     check(scene.state.civic.status == "InTransit", "The terminal releases a real reserve shipment")
@@ -84,6 +94,7 @@ func _run() -> void:
     scene._receive(scene.bridge.advance_days(1))
     check(scene.state.district.relief == "CivicReserve" and scene.state.district.service_ready, "Reserve courier opens the clinic on arrival")
     await key(KEY_T)
+    check(plaza.steward != null or scene.yard.block.street_residents.has(33), "Vera returns to public view")
     check(scene.state.civic.steward == 33, "Returns the office to the convenor at the hall")
     scene._receive(scene.bridge.advance_days(9))
     check(scene.state.civic.controller_name != original_controller and scene.state.civic.support_basis_points == original_support, "Territorial control changes independently from support")
