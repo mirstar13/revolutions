@@ -55,12 +55,56 @@ fn crossings_validate_contact_and_reconstruct_presence() {
         destination: destination.into(),
         at: YardPoint { x, z },
     };
+    submit(
+        &mut world,
+        Command::Inventory {
+            transfer: InventoryTransfer {
+                action: InventoryAction::Take,
+                item: ItemId(1),
+                container: ContainerId(1),
+            },
+            at: YardPoint { x: -2680, z: 5100 },
+        },
+    )
+    .unwrap();
+    submit(
+        &mut world,
+        Command::ActivityContact {
+            action: ActivityContact::Sprint { distance_cm: 1200 },
+            at: YardPoint { x: 0, z: 690 },
+        },
+    )
+    .unwrap();
+    let carried = |w: &World| {
+        w.snapshot(ViewContext::Actor(actor))
+            .unwrap()
+            .inventory
+            .unwrap()
+            .carried
+            .unwrap()
+            .id
+    };
     let before = world.clone();
     assert!(submit(&mut world, cross("workshop.office", 0, 690)).is_err());
     assert!(submit(&mut world, cross("unknown", 420, 1010)).is_err());
     assert_eq!(before, world);
     submit(&mut world, cross("workshop.office", 420, 1010)).unwrap();
+    assert_eq!(carried(&world), ItemId(1));
+    assert_eq!(
+        world.character_condition(actor),
+        before.character_condition(actor)
+    );
     let indoor = world.clone();
+    assert!(
+        submit(
+            &mut world,
+            Command::Transfer {
+                recipient: PersonId(3),
+                amount: 1
+            }
+        )
+        .is_err()
+    );
     assert!(submit(&mut world, cross("workshop.office", 420, 1010)).is_err());
     assert!(
         submit(
@@ -100,5 +144,30 @@ fn crossings_validate_contact_and_reconstruct_presence() {
     assert_eq!(loaded.space(actor), Some("workshop.office"));
     submit(&mut loaded, cross("clinic.street", 660, 1410)).unwrap();
     assert_eq!(loaded.space(actor), Some("clinic.street"));
+    assert_eq!(carried(&loaded), ItemId(1));
     assert_eq!(loaded.replay().unwrap(), loaded);
+}
+
+#[test]
+fn pre_manifest_v3_uses_only_embedded_definitions() {
+    let current = campaign::velin(42).unwrap();
+    let mut snapshot = serde_json::to_value(current).unwrap();
+    let scenario = snapshot["scenario"].as_object_mut().unwrap();
+    scenario.remove("campaign");
+    scenario.remove("spatial");
+    let mut legacy = World::from_snapshot(&serde_json::to_vec(&snapshot).unwrap()).unwrap();
+    assert!(legacy.campaign().is_none() && legacy.spatial_layout().is_none());
+    legacy.advance(30).unwrap();
+    assert_eq!(legacy, legacy.replay().unwrap());
+    assert!(
+        submit(
+            &mut legacy,
+            Command::Cross {
+                connection: "workshop.stairs".into(),
+                destination: "workshop.office".into(),
+                at: YardPoint { x: 420, z: 1010 }
+            }
+        )
+        .is_err()
+    );
 }

@@ -183,6 +183,11 @@ impl World {
         interiors: &BTreeMap<PersonId, String>,
         input: &Envelope,
     ) -> Result<()> {
+        if let Command::Transfer { recipient, .. } = input.command
+            && interiors.get(&input.actor) != interiors.get(&recipient)
+        {
+            return Err("transfer requires actors in the same space".into());
+        }
         let Some(space) = interiors.get(&input.actor) else {
             return Ok(());
         };

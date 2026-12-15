@@ -13,8 +13,8 @@ pub struct Campaign {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Manifest {
-    #[serde(flatten)]
     campaign: Campaign,
     spatial: SpatialLayout,
 }
@@ -29,7 +29,6 @@ impl Campaign {
             || s.social_profiles.as_ref().map(|p| p.version) != Some(3)
             || s.inventory.as_ref().map(|p| p.version) != Some(2)
             || s.public_sentiment.as_ref().map(|p| p.version) != Some(2)
-            || s.yard.is_none()
             || s.district.is_none()
             || s.neighborhood.is_none()
             || s.exertion.is_none()
@@ -41,9 +40,19 @@ impl Campaign {
             || s.quarter.is_none()
             || s.lending_charter.is_none()
             || s.cooperative_charter.is_none()
-            || s.spatial
-                .as_ref()
-                .is_none_or(|l| l.workshop_desk.is_none() || l.connections.is_empty())
+            || s.spatial.as_ref().is_none_or(|layout| {
+                let Some(desk) = &layout.workshop_desk else {
+                    return true;
+                };
+                s.yard
+                    .as_ref()
+                    .is_none_or(|yard| yard.location != layout.district)
+                    || !layout.connections.iter().any(|c| {
+                        c.id == "workshop.stairs"
+                            && Some(&c.ends[0].space) == layout.exterior.as_ref()
+                            && c.ends[1].space == desk.space
+                    })
+            })
         {
             return Err("incompatible or incomplete Velin campaign".into());
         }
