@@ -67,11 +67,14 @@ func finish_review() -> void:
     for i in 7200:
         if game.state.tick >= 1 or game.population.halted: break
         await physics_frame
-    # process_frame runs just before the day rolls over in the headless loop.
-    # Include the 80th batch in the bridge timing distribution as well.
-    if last_batch != game.population.transaction_us: sample()
-    if rendered: RenderingServer.frame_post_draw.disconnect(sample)
-    else: process_frame.disconnect(sample)
+    if rendered:
+        # Measure complete frames, including drawing the settlement update.
+        if last_batch != game.population.transaction_us: await RenderingServer.frame_post_draw
+        RenderingServer.frame_post_draw.disconnect(sample)
+    else:
+        # Headless process_frame can precede the final clock update.
+        if last_batch != game.population.transaction_us: sample()
+        process_frame.disconnect(sample)
     var p = game.population
     var report: Dictionary = JSON.parse_string(game.bridge.inspect_residents()).value
     check(report.day==1 and p.accepted==80 and not p.halted,"One complete district day")

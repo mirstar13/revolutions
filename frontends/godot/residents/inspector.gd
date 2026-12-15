@@ -5,7 +5,7 @@ var refresh := 0.0
 var label := Label.new()
 
 func _ready() -> void:
-    position = Vector2(18, 83)
+    position = Vector2(18, 136)
     var panel := StyleBoxFlat.new()
     panel.bg_color = Color("101e21ed")
     panel.set_content_margin_all(15)
@@ -30,10 +30,17 @@ func handle(key: int) -> bool:
 func address(game: Node3D, site: Dictionary) -> String:
     var room_name: String = site.space
     for room in game.state.spatial.rooms:
-        if room.id == site.space:
+        if room.id == site.space and not room.get("building","").is_empty():
             room_name += "   %s   L%d" % [room.building,room.get("level",0)]
             break
     return "%s   (%d, %d) cm" % [room_name,site.at.x,site.at.z]
+
+func outcome(last: Array) -> String:
+    var status: Variant = last[1]
+    if status is Dictionary:
+        var kind: String = status.keys()[0]
+        return "%s   %s   ·   %s" % [last[0],kind,status[kind]]
+    return "%s   %s" % [last[0],status]
 
 func update(game: Node3D, delta: float) -> void:
     if not visible: return
@@ -83,6 +90,6 @@ func update(game: Node3D, delta: float) -> void:
     if a.retry>0: lines.append("Retry in %d intervals" % a.retry)
     if a.abandoned: lines.append("Postponed until next day")
     if a.suspended: lines.append("Suspended    %s   at %d" % [a.suspended.place,a.suspended.progress])
-    if a.last: lines.append("Last    %s   %s" % [a.last[0],str(a.last[1])])
+    if a.last: lines.append("Last    "+outcome(a.last))
     if p.halted: lines.append(p.last_error)
     label.text = "\n".join(lines)

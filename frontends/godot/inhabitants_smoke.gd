@@ -43,6 +43,8 @@ func _run() -> void:
     # Keep nearby action prompts on the gameplay cameras, away from the review lens.
     camera.set_cull_mask_value(16, false)
     game.yard.companion.figure.label.layers = 1 << 15
+    game.yard.block.workshop.desk_status.layers = 1 << 15
+    game.yard.block.workshop.bench_status.layers = 1 << 15
     for resident in game.yard.block.street_residents.values():
         resident.label.layers = 1 << 15
     camera.make_current()
@@ -228,12 +230,12 @@ func film(worker) -> void:
     match game.state.space:
         "court.2":
             if t>150:
-                if person.z<40.35 and person.x>-26.52:
-                    shot(Vector3(-24.44,41.53,40.46),person+Vector3.UP*.95)
-                elif person.x<-26.52:
+                if person.x < -26.92:
                     shot(Vector3(-27.6,41.55,43.72),person+Vector3.UP)
+                elif person.x < -23.52:
+                    shot(Vector3(-20.46,41.64,40.31),person+Vector3.UP)
                 else:
-                    shot(Vector3(-25.26,41.55,44.88),person+Vector3.UP)
+                    shot(Vector3(-25.36,41.55,40.46),person+Vector3.UP)
             elif t<2.1: shot(Vector3(-25.26,41.65,40.5),person+Vector3.UP)
             elif t<3.7: shot(Vector3(-23.56,41.65,44.86),person+Vector3.UP)
             elif t<12.8: shot(Vector3(-25.2,41.56,44.88),person+Vector3.UP*.96)
@@ -263,7 +265,7 @@ func film(worker) -> void:
                 else:
                     shot(person+Vector3(-1.95,1.75,-2.4),person+Vector3.UP)
             elif worker and person.z<13.0:
-                shot(Vector3(6.7,2.3,13.23),person+Vector3.UP*1.15)
+                shot(Vector3(4.95,2.85,13.64),person+Vector3.UP*1.1)
             elif worker:
                 shot(person+Vector3(-1.85,1.84,2.4),person+Vector3.UP)
             else:
