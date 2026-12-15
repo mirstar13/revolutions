@@ -618,6 +618,39 @@ fn routine_room_controls_transfer_and_an_explicit_controller_handoff() {
 }
 
 #[test]
+fn condition_updates_follow_event_order_across_a_controller_handoff() {
+    let mut w = campaign::velin(42).unwrap();
+    let mira = PersonId(1);
+    for _ in 0..10 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert!(w.routine(SELA).unwrap().performing);
+    input(&mut w, mira, Command::BindPlayer { character: SELA }).unwrap();
+    assert_eq!(
+        w.routine(SELA).unwrap().last,
+        Some((Place::Reception, Outcome::Interrupted(Reason::Reassigned)))
+    );
+    input(
+        &mut w,
+        SELA,
+        Command::ActivityContact {
+            action: ActivityContact::Sprint { distance_cm: 1200 },
+            at: YardPoint { x: 0, z: 2440 },
+        },
+    )
+    .unwrap();
+    w = restore(&w);
+    assert_eq!(w.character_condition(SELA).unwrap().fatigue, 12);
+    input(&mut w, SELA, Command::BindPlayer { character: mira }).unwrap();
+    for _ in 0..34 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert!(w.routine(SELA).unwrap().attended);
+    assert_eq!(w.character_condition(SELA).unwrap().fatigue, 30);
+    assert_eq!(w.replay().unwrap(), w);
+}
+
+#[test]
 fn an_upstairs_resident_cannot_use_an_exterior_cabinet_by_coordinate() {
     let mut w = campaign::velin(42).unwrap();
     let pickup = Command::Inventory {

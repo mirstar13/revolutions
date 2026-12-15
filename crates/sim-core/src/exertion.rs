@@ -341,81 +341,95 @@ impl World {
     }
 
     pub(crate) fn validate_exertion_history(&self) -> Result<()> {
-        let mut events = self
-            .events
-            .iter()
-            .filter(|e| matches!(e.kind, EventKind::ExertionChanged { .. }));
-        let mut conditions = BTreeMap::new();
+        // A character can take an ordinary assignment, come under player
+        // control, then return to duty on the very same day. Merge the two
+        // sources of effort by event order, even within a single interval.
+        let mut contacts = self.accepted.iter().filter(|input| {
+            matches!(
+                input.envelope.command,
+                Command::ActivityContact { .. } | Command::Encounter { .. }
+            )
+        });
+        let mut conditions = BTreeMap::<PersonId, CharacterCondition>::new();
         let mut winded = std::collections::BTreeSet::new();
-        for input in &self.accepted {
-            if let Command::Encounter {
-                encounter, action, ..
-            } = input.envelope.command
-                && let Some(policy) = self.scenario.exertion.and_then(|s| s.condition)
-                && let Some(def) = self
-                    .scenario
-                    .encounters
-                    .iter()
-                    .find(|def| def.id == encounter)
-            {
-                apply_incident_condition(
-                    &mut conditions,
-                    input.envelope.actor,
-                    input.tick,
-                    policy,
-                    def,
-                    action,
-                )?;
-            }
-            let Command::ActivityContact { action, at } = input.envelope.command else {
-                continue;
-            };
-            let stations = self
-                .scenario
-                .exertion
-                .ok_or("activity in unsupported scenario")?;
-            let actor = input.envelope.actor;
-            if stations.condition.is_some() {
-                stations.apply(&mut conditions, actor, action, at, input.tick)?;
-            } else {
-                stations.check(action, at, winded.contains(&actor))?;
-            }
-            if events.next().is_none_or(|e| {
-                e.kind != (EventKind::ExertionChanged { action })
-                    || e.tick != input.tick
-                    || e.participants != [actor]
-                    || e.location != stations.location
-                    || e.audience != Audience::Restricted([actor].into())
-            }) {
-                return Err("invalid exertion history".into());
-            }
-            match action {
-                ActivityContact::Work => winded.insert(actor),
-                ActivityContact::Rest => winded.remove(&actor),
-                _ => false,
-            };
-        }
-        if self.routines.is_some() {
-            for event in &self.events {
-                if let EventKind::Routine { fatigue, .. } = event.kind {
+        for event in &self.events {
+            match event.kind {
+                EventKind::Routine { fatigue, .. } => {
                     let [id] = event.participants.as_slice() else {
                         return Err("invalid outcome participants".into());
                     };
-                    let mut condition = conditions
-                        .get(id)
-                        .copied()
-                        .unwrap_or_default()
-                        .on_day(event.tick);
-                    condition.fatigue = fatigue;
-                    conditions.insert(*id, condition);
+                    if self.routines.is_none()
+                        || fatigue > 100
+                        || !matches!(&event.audience, Audience::Restricted(ids) if ids.len() == 1 && ids.contains(id))
+                    {
+                        return Err("invalid private routine outcome".into());
+                    }
+                    let state = conditions.entry(*id).or_default();
+                    *state = state.on_day(event.tick);
+                    state.fatigue = fatigue;
+                    continue;
                 }
+                EventKind::ExertionChanged { .. } | EventKind::EncounterChanged { .. } => {}
+                _ => continue,
+            }
+            let input = contacts.next().ok_or("unexpected condition event")?;
+            let actor = input.envelope.actor;
+            if event.tick != input.tick || event.participants.first() != Some(&actor) {
+                return Err("invalid condition history".into());
+            }
+            match input.envelope.command {
+                Command::Encounter {
+                    encounter, action, ..
+                } if event.kind == (EventKind::EncounterChanged { encounter, action }) => {
+                    if let Some(policy) = self.scenario.exertion.and_then(|s| s.condition) {
+                        let def = self
+                            .scenario
+                            .encounters
+                            .iter()
+                            .find(|def| def.id == encounter)
+                            .ok_or("missing encounter definition")?;
+                        apply_incident_condition(
+                            &mut conditions,
+                            actor,
+                            input.tick,
+                            policy,
+                            def,
+                            action,
+                        )?;
+                    }
+                }
+                Command::ActivityContact { action, at }
+                    if event.kind == (EventKind::ExertionChanged { action }) =>
+                {
+                    let stations = self
+                        .scenario
+                        .exertion
+                        .ok_or("activity in unsupported scenario")?;
+                    if event.participants != [actor]
+                        || event.location != stations.location
+                        || event.audience != Audience::Restricted([actor].into())
+                    {
+                        return Err("invalid exertion history".into());
+                    }
+                    if stations.condition.is_some() {
+                        stations.apply(&mut conditions, actor, action, at, input.tick)?;
+                    } else {
+                        stations.check(action, at, winded.contains(&actor))?;
+                        match action {
+                            ActivityContact::Work => winded.insert(actor),
+                            ActivityContact::Rest => winded.remove(&actor),
+                            _ => false,
+                        };
+                    }
+                }
+                _ => return Err("condition event does not match contact".into()),
             }
         }
         if self.conditions != conditions {
             return Err("character condition disagrees with journal".into());
         }
-        if events.next().is_some() {
-            return Err("unjournaled exertion event".into());
+        if contacts.next().is_some() {
+            return Err("unjournaled condition contact".into());
         }
         Ok(())
     }
