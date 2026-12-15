@@ -59,6 +59,17 @@ func store_borrowed_case(path: String) -> void:
     check(game.state.inventory.containers[2].items.is_empty(),"Mira cannot inspect someone else's locker")
     check(JSON.parse_string(game.bridge.save_campaign(path+".after.db")).ok, "Save settled case for replay")
 
+func change_officer(path: String) -> void:
+    check(game._receive(game.bridge.load_campaign(path), false, true),"Load clinic handover")
+    await frames(6)
+    var bodies: Dictionary = game.population.bodies
+    check(bodies.has(3) and bodies[3].row.place=="Arcade" and not bodies.has(9),"Outgoing officer clears reception")
+    await step_to(21)
+    check(not bodies.has(3) and bodies.has(9) and bodies[9].row.performing and bodies[9].row.place=="Reception","Rin takes the actual post")
+    check(row(9).activity.failures==0 and row(3).activity.position.space=="clinic.street","No conflict at the desk")
+    await reload_floor()
+    check(game.population.bodies.has(9) and game.population.bodies[9].row.performing,"New officer persists")
+
 func _run() -> void:
     game=preload("main.tscn").instantiate()
     root.add_child(game)
@@ -150,6 +161,8 @@ func _run() -> void:
     check(row(5).activity.attended, "Treatment completed")
     var case_save := OS.get_environment("REVOLUTION_RESIDENT_CASE_SAVE")
     if not case_save.is_empty(): await store_borrowed_case(case_save)
+    var office_save := OS.get_environment("REVOLUTION_RESIDENT_OFFICE_SAVE")
+    if not office_save.is_empty(): await change_officer(office_save)
     game.queue_free()
     await process_frame
     if FileAccess.file_exists(slot): DirAccess.remove_absolute(slot)

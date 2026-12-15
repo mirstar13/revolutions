@@ -58,6 +58,19 @@ struct Resident {
     public: Place,
     work: Place,
 }
+
+impl Resident {
+    fn clinic_staff(person: PersonId) -> Self {
+        Self {
+            person,
+            start: Market,
+            home: None,
+            locker: None,
+            public: Market,
+            work: Treatment,
+        }
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Plan {
@@ -491,14 +504,7 @@ impl World {
             && self.player_character != Some(officer)
             && !self.is_accompanying(officer)
         {
-            roster.to_mut().push(Resident {
-                person: officer,
-                start: Market,
-                home: None,
-                locker: None,
-                public: Market,
-                work: Treatment,
-            });
+            roster.to_mut().push(Resident::clinic_staff(officer));
             let market = &plan()?.places[&Market];
             clock.agents.entry(officer).or_insert_with(|| {
                 let mut start = market.clone();
@@ -513,6 +519,30 @@ impl World {
                 Agent::new(start)
             });
         }
+        // A temporary officer can still be standing behind the desk when
+        // relieved. Keep their existing body through the rest of the day so
+        // they can clear the station. Reserve one physical slot for a follower.
+        for (&id, a) in &mut clock.agents {
+            if roster.iter().any(|r| r.person == id) {
+                continue;
+            }
+            if clock.interval != 0
+                && roster.len() < 7
+                && self.player_character != Some(id)
+                && !self.is_accompanying(id)
+            {
+                roster.to_mut().push(Resident::clinic_staff(id));
+            } else if let Some(task) = a.task {
+                let fatigue = self.character_condition(id).ok_or("no condition")?.fatigue;
+                self.outcome(
+                    id,
+                    a,
+                    task.place,
+                    Outcome::Interrupted(Reason::Reassigned),
+                    fatigue,
+                )?;
+            }
+        }
         clock
             .agents
             .retain(|id, _| roster.iter().any(|r| r.person == *id));
@@ -523,6 +553,12 @@ impl World {
             };
             let job = self.duty(r);
             let stock = self.institutions[&self.scenario.clinic].stock;
+            if job == Some(Reception) && a.reason == Reason::Occupied {
+                // A failed claim on a different seat does not bar promotion.
+                a.retry = 0;
+                a.abandoned = false;
+                a.attempts = 0;
+            }
             if let Some(task) = a.task {
                 let condition = self.character_condition(r.person).ok_or("no condition")?;
                 let why = if condition.impairment || condition.incapacitated() {
@@ -530,6 +566,7 @@ impl World {
                 } else if self.player_character == Some(r.person)
                     || (task.place.job() && Some(task.place) != job)
                     || (task.place == Locker && self.stow(r).is_none())
+                    || (task.place == r.public && job == Some(Reception) && shift && !a.attended)
                 {
                     Some(Reason::Reassigned)
                 } else if task.place.job() && !shift {
@@ -617,7 +654,21 @@ impl World {
                 continue;
             };
             if !reserved.insert(place) {
+                // Having already left the room, wait for an actual vacancy
+                // instead of repeatedly applying for the same occupied post.
+                if a.social && matches!(place, Treatment | Waiting) {
+                    a.reason = Reason::Occupied;
+                    continue;
+                }
                 self.fail(id, a, place, Reason::Occupied)?;
+                if matches!(place, Treatment | Waiting)
+                    && a.position.space == plan()?.places[&place].space
+                    && !a.abandoned
+                    && reserved.insert(r.public)
+                {
+                    a.retry = 0;
+                    a.reserve(Task::new(r.public), Reason::Occupied);
+                }
                 continue;
             }
             if let Some(task) = a.suspended.filter(|t| t.place == place) {

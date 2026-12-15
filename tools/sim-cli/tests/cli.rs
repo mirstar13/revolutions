@@ -495,3 +495,72 @@ fn resident_carrying_a_borrowed_case() {
     assert_eq!(world.held_case(actor), None);
     assert_eq!(world.replay().unwrap(), world);
 }
+
+#[test]
+fn resident_clinic_handover() {
+    use sim_core::{
+        Command, Controller, Envelope, InstitutionId, OrgId, PersonId, YardPoint, routines::Frame,
+    };
+    let mut world = sim_core::campaign::velin(42).unwrap();
+    let apply = |w: &mut sim_core::World, id, command| {
+        let actor = PersonId(id);
+        w.submit(
+            Controller { character: actor },
+            Envelope {
+                id: w.next_command_id(),
+                actor,
+                command,
+            },
+        )
+        .unwrap();
+    };
+    let cross = |connection: &str, destination: &str, x, z| Command::Cross {
+        connection: connection.into(),
+        destination: destination.into(),
+        at: YardPoint { x, z },
+    };
+    world.advance(1).unwrap();
+    // Observe the empty stairwell during Oren's courtyard day. The clinic
+    // starts work off screen, before the scripted fixture hands over to Godot.
+    apply(&mut world, 1, cross("court.entry", "court.1", -2720, 4540));
+    for interval in 0..10 {
+        world
+            .step_routines(Frame {
+                day: 1,
+                interval,
+                space: "court.1".into(),
+                samples: Default::default(),
+            })
+            .unwrap();
+    }
+    apply(
+        &mut world,
+        1,
+        cross("court.entry", "clinic.street", -2820, 4500),
+    );
+    apply(
+        &mut world,
+        1,
+        cross("clinic.entry", "clinic.intake", -275, 2490),
+    );
+    assert!(world.routine(PersonId(3)).unwrap().performing);
+    apply(
+        &mut world,
+        9,
+        Command::Join {
+            organization: OrgId(3),
+        },
+    );
+    apply(
+        &mut world,
+        3,
+        Command::Appoint {
+            institution: InstitutionId(1),
+            successor: PersonId(9),
+        },
+    );
+    if let Some(file) = std::env::var_os("REVOLUTION_RESIDENT_OFFICE_SAVE") {
+        sim_store::save(PathBuf::from(file), &world).unwrap();
+    }
+    assert_eq!(world.replay().unwrap(), world);
+}

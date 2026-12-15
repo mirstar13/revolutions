@@ -686,3 +686,52 @@ fn carrying_tools_home_stores_the_same_case_once_in_the_authorized_locker() {
     assert_eq!(w.events().iter().filter(|e| matches!(e.kind,EventKind::InventoryMoved {transfer} if transfer.action==InventoryAction::Store)).count(),1);
     assert_eq!(w.replay().unwrap(), w);
 }
+
+#[test]
+fn replacing_a_working_officer_releases_the_desk_and_the_old_holder_leaves() {
+    let mut w = campaign::velin(42).unwrap();
+    let rin = PersonId(9);
+    input(
+        &mut w,
+        rin,
+        Command::Join {
+            organization: OrgId(3),
+        },
+    )
+    .unwrap();
+    cross(&mut w, "clinic.entry");
+    for _ in 0..10 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert!(w.routine(SELA).unwrap().performing);
+    let appoint = |successor| Command::Appoint {
+        institution: InstitutionId(1),
+        successor,
+    };
+    input(&mut w, SELA, appoint(rin)).unwrap();
+    let outgoing = w.routine(SELA).unwrap();
+    assert_eq!(outgoing.task.unwrap().place, Place::Arcade);
+    assert_eq!(outgoing.reason, Reason::Occupied);
+    assert_eq!(
+        w.goal(SELA).unwrap().unwrap().connection,
+        Some("clinic.entry")
+    );
+    for _ in 0..8 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert!(w.routine(rin).unwrap().performing);
+    assert_eq!(w.space(SELA), Some("clinic.street"));
+    input(&mut w, rin, appoint(SELA)).unwrap();
+    assert_eq!(w.routine(rin).unwrap().task.unwrap().place, Place::Market);
+    assert_eq!(w.routine(SELA).unwrap().reason, Reason::Officer);
+    w = restore(&w);
+    for _ in 0..10 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert!(w.routine(SELA).unwrap().performing);
+    assert_eq!(w.space(rin), Some("clinic.street"));
+    assert_eq!(w.routine(rin).unwrap().interruptions, 1);
+    w.advance(1).unwrap();
+    assert!(w.routine(rin).is_none());
+    assert_eq!(w.replay().unwrap(), w);
+}

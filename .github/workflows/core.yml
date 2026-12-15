@@ -39,7 +39,8 @@ jobs:
         run: |
           export VELIN_MILLENNIUM_SAVE="$RUNNER_TEMP/velin-v5.db"
           export REVOLUTION_RESIDENT_CASE_SAVE="$RUNNER_TEMP/borrowed.db"
-          cargo test --locked -p sim-cli --test cli resident_carrying_a_borrowed_case
+          export REVOLUTION_RESIDENT_OFFICE_SAVE="$RUNNER_TEMP/office.db"
+          cargo test --locked -p sim-cli --test cli resident_
           export REVOLUTION_INHABITANTS_SMOKE_SAVE="$RUNNER_TEMP/inhabitants.db"
           export REVOLUTION_YARD_SMOKE_SAVE="$RUNNER_TEMP/yard.db"
           export REVOLUTION_QUAY_SMOKE_SAVE="$RUNNER_TEMP/quay.db"
@@ -83,8 +84,9 @@ jobs:
           }
           $env:VELIN_MILLENNIUM_SAVE = Join-Path $env:RUNNER_TEMP velin-v5.db
           $env:REVOLUTION_RESIDENT_CASE_SAVE = Join-Path $env:RUNNER_TEMP borrowed.db
-          cargo test --locked -p sim-cli --test cli resident_carrying_a_borrowed_case
-          if ($LASTEXITCODE -ne 0) { throw 'Windows resident case fixture failed' }
+          $env:REVOLUTION_RESIDENT_OFFICE_SAVE = Join-Path $env:RUNNER_TEMP office.db
+          cargo test --locked -p sim-cli --test cli resident_
+          if ($LASTEXITCODE -ne 0) { throw 'Windows resident fixtures failed' }
           $env:REVOLUTION_INHABITANTS_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP inhabitants.db
           $env:REVOLUTION_YARD_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP yard.db
           $env:REVOLUTION_QUAY_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP quay.db
