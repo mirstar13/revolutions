@@ -22,6 +22,8 @@ var pawn: Pawn
 var model: Dictionary
 var district_model: Dictionary
 var block: ClinicBlock
+var player_look := {}
+var companion_look := {}
 var companion: CompanionActor
 var inventory: LocalInventory
 var targets: Dictionary
@@ -165,11 +167,19 @@ func _ready() -> void:
     for z in [3.7, 4.5, 5.3, 6.1]:
         for x in [-1.08, 1.08]:
             _box(self, Vector3(x, 0.007, z), Vector3(0.10, 0.014, 0.40), "#b0a078")
+    if not player_look.is_empty():
+        atmosphere.baseline.ambient_energy = 0.88
+        atmosphere.sunlight.shadow_enabled = true
+        atmosphere.sunlight.directional_shadow_max_distance = 23.0
     add_child(atmosphere)
 
     pawn = Pawn.new()
+    if not player_look.is_empty():
+        pawn.body_mesh.local_player = true
+        pawn.full_body_first_person = pawn.body_mesh.dress(player_look)
     pawn.position = _position("entrance")
     add_child(pawn)
+    pawn.fit_camera()
     _build_hud()
     update_model(model)
 
@@ -395,8 +405,10 @@ func _can_pulse() -> bool:
         flat_direction.length_squared() < 0.04 or -pawn.basis.z.dot(flat_direction.normalized()) > 0.60
     ) and _visible_target(target)
 
-func update_companion(view: Dictionary) -> void:
-    if companion != null and (view.is_empty() or companion.model.layout != view.layout):
+func update_companion(view: Dictionary, look := {}) -> void:
+    var refit := companion_look != look
+    companion_look = look
+    if companion != null and (refit or view.is_empty() or companion.model.layout != view.layout):
         remove_child(companion)
         companion.queue_free()
         companion = null

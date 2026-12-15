@@ -1,0 +1,58 @@
+extends "res://workshop_smoke.gd"
+
+func _run() -> void:
+    var scene = preload("res://main.tscn").instantiate()
+    root.add_child(scene)
+    await frames(6)
+    var pawn = scene.yard.pawn
+    var mira = pawn.body_mesh
+    var specs: Dictionary = scene.state.appearances
+    var block = scene.yard.block
+    var neri = scene.yard.companion.figure.figure
+    check(mira.appearance == specs["1"] and mira.appearance.hair=="Bob","Mira at startup")
+    check(neri.appearance == specs["7"] and neri.appearance.outer=="Smock","Neri at her post")
+    var bad: Dictionary = specs["7"].duplicate()
+    bad.accessory = "Waist"
+    check(not neri.dress(bad) and neri.appearance==specs["7"],"No concealed belt under smock")
+    bad = specs["4"].duplicate()
+    bad.lower = "Denim"
+    check(not mira.dress(bad) and mira.appearance==specs["1"],"Mismatched bib rejected atomically")
+    var rig = mira.skeleton
+    check(mira.slots.WillowDockJacket.layers == 1, "Closed torso in first person")
+    check(pawn.eyes.is_current() and mira.visible and mira.slots.Heart.layers == 2,"First person body and mask")
+    await key(KEY_V)
+    check(pawn.chase.is_current() and mira.skeleton==rig and mira.appearance==specs["1"],"Mira perspective continuity")
+    for id in block.street_residents:
+        var actor = block.street_residents[id].figure
+        var skeleton = actor.skeleton
+        var count := 100000
+        for level in 3:
+            actor.set_detail(level)
+            var triangles := 0
+            for node: MeshInstance3D in actor.slots.values():
+                check(node.skin!=null and node.material_override.albedo_texture!=null,"Bound slot")
+                triangles += node.mesh.surface_get_array_index_len(0)/3
+            check(triangles<count and triangles>1000,"Decreasing detail")
+            count = triangles
+            check(skeleton==actor.skeleton and actor.appearance==specs[str(id)] and skeleton.get_bone_count()==21,"LOD preserves identity")
+            for action in ["Idle","Walk","Run","Sidestep","Carry","Crouch","RiseProne"]:
+                actor.animator.play(action)
+                actor.animator.advance(.2)
+                check(skeleton.get_bone_global_pose(skeleton.find_bone("Head")).is_finite(),"Valid pose")
+        actor.update_distance(12)
+        check(actor.detail==2,"Far hysteresis")
+        actor.update_distance(10)
+        actor.update_distance(5)
+        check(actor.detail==1,"Near hysteresis")
+    block.update_neighborhood({})
+    await process_frame
+    check(block.street_residents.is_empty(),"Representations released")
+    block.update_neighborhood(scene.state.neighborhood,specs)
+    check(block.street_residents[4].figure.appearance==specs["4"],"Ivo restored")
+    pawn.begin_fall()
+    await frames(200)
+    check(pawn.fall_time==0 and mira.skeleton==rig and mira.appearance==specs["1"],"Recovery on fitted body")
+    scene.queue_free()
+    await process_frame
+    if not failures: print("Population passed")
+    quit(1 if failures else 0)

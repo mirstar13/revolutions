@@ -29,7 +29,10 @@ func _ready() -> void:
     figure = Resident.new()
     figure.route_motion = false
     figure.set_meta("person_id", int(model.layout.resident))
-    figure.scale = Vector3.ONE * 1.15
+    if not yard.companion_look.is_empty():
+        figure.set_meta("look", yard.companion_look)
+    else:
+        figure.scale = Vector3.ONE * 1.15
     add_child(figure)
     var box := BoxMesh.new()
     box.size = Vector3(0.35, 0.32, 0.23)

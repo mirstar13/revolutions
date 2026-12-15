@@ -157,6 +157,7 @@ fn pre_manifest_v3_uses_only_embedded_definitions() {
     scenario.remove("spatial");
     let mut legacy = World::from_snapshot(&serde_json::to_vec(&snapshot).unwrap()).unwrap();
     assert!(legacy.campaign().is_none() && legacy.spatial_layout().is_none());
+    assert!(legacy.appearance(PersonId(1)).is_none());
     legacy.advance(30).unwrap();
     assert_eq!(legacy, legacy.replay().unwrap());
     assert!(

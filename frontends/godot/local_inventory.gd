@@ -57,10 +57,18 @@ func update_model(yard: Node3D, view: Dictionary) -> void:
             var offset := (float(index) - float(contents.size() - 1) * 0.5) * 0.49
             var surface_height := 1.0 if container.has("sale") else 0.82
             placement.place_case(item, Case, cabinets[id], Vector3(offset, surface_height, 0), false)
+    var fitted: bool = not yard.pawn.body_mesh.appearance.is_empty()
+    if fitted:
+        yard.pawn.contacts.grip = null
+        yard.pawn.body_mesh.set_grasp(0.65 if view.carried != null else 0.0)
     if view.carried != null:
         var id := int(view.carried.id)
         shown[id] = true
-        placement.place_case(id, Case, yard.pawn.head, Vector3(-0.42, -0.46, -0.62), true)
+        var offset := Vector3(0,-0.56,-0.34) if fitted else Vector3(-0.42,-0.46,-0.62)
+        placement.place_case(id, Case, yard.pawn.head, offset, true)
+        if fitted:
+            yard.pawn.contacts.grip = placement.items[id]
+            yard.pawn.contacts.grip_size = placement.items[id].bounds
     placement.keep(shown)
 
 func _point(point: Dictionary) -> Vector3:

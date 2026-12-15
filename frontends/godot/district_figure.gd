@@ -30,6 +30,33 @@ var hands: Array[MeshInstance3D] = []
 var vest: MeshInstance3D
 var belt: MeshInstance3D
 
+const Wardrobe = preload("res://wardrobe.gd")
+var appearance := {}
+var slots := {}
+var detail := -1
+var local_player := false
+
+func dress(spec: Dictionary) -> bool:
+    if not Wardrobe.compatible(spec):
+        return false
+    if appearance != spec:
+        appearance = spec.duplicate()
+        if skeleton:
+            Wardrobe.assemble(self, appearance, local_player)
+        else:
+            presentation = preload("res://assets/characters/RenV2.glb")
+    return true
+
+func set_detail(level: int) -> void:
+    if level != detail and not slots.is_empty() and level in [0,1,2]:
+        detail = level
+        Wardrobe.swap(self, level)
+
+func update_distance(metres: float) -> void:
+    if metres < 4.5: set_detail(0)
+    elif metres > 13: set_detail(2)
+    elif (detail == 0 and metres > 5.5) or (detail == 2 and metres < 11): set_detail(1)
+
 func _ready() -> void:
     figure = presentation.instantiate() as Node3D
     add_child(figure)
@@ -58,6 +85,7 @@ func _ready() -> void:
         animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
     animator.get_animation(&"RiseProne").loop_mode = Animation.LOOP_NONE
     animator.get_animation(&"RiseSupine").loop_mode = Animation.LOOP_NONE
+    if not appearance.is_empty(): Wardrobe.assemble(self, appearance, local_player)
     set_physics_process(false)
     set_process(false)
     pose(0.0)

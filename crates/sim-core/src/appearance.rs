@@ -61,7 +61,12 @@ impl World {
                     _ => match bytes[2] % 4 {
                         0 => ("Pear", "Round", "freckle", "Knot"),
                         1 => ("Willow", "Heart", "umber", "Bob"),
-                        2 => ("Heavy", "Square", "frost", "Short"),
+                        2 => (
+                            pick(7, &["Heavy", "Frame"]),
+                            pick(8, &["Lean", "Square"]),
+                            pick(6, &["frost", "sable", "stubble", "stubble"]),
+                            pick(8, &["Crop", "Short"]),
+                        ),
                         _ => (
                             "Frame",
                             "Lean",
@@ -132,7 +137,7 @@ mod tests {
         assert!(world.appearance(PersonId(101)).is_none());
         assert_eq!(
             format!("{:x}", Sha256::digest(serde_json::to_vec(&all).unwrap())),
-            "f7b86f035b3a1de14303938e5fa8dc5a4e3ffbf341563db74de13d02628dd695"
+            "a0b369c08d6a7dbe536cb8c6599a5cc0702e9052e9dea47dfee5788f5bf5f9e5"
         );
     }
 }

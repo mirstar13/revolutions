@@ -84,6 +84,32 @@ func _ready() -> void:
     arm.add_child(chase)
     set_third_person(false)
 
+# Only replacing the campaign across presentation generations needs a new rig.
+func refit(look: Dictionary) -> void:
+    body_mesh.free()
+    body_mesh = DistrictFigure.new()
+    body_mesh.local_player = true
+    full_body_first_person = not look.is_empty() and body_mesh.dress(look)
+    add_child(body_mesh)
+    if full_body_first_person:
+        contacts = preload("res://workwear_contacts.gd").new()
+        body_mesh.skeleton.add_child(contacts)
+    head.position = Vector3(0,1.58,-0.23 if full_body_first_person else 0.0)
+    eyes.set_cull_mask_value(2, not full_body_first_person)
+    floor_snap_length = 0.20 if full_body_first_person else 0.10
+    chase_arm.collision_mask = 5 if full_body_first_person else 1
+    crouched = false
+    collision.shape.height = 1.7
+    collision.position.y = 0.85
+    fit_camera()
+    set_third_person(third_person)
+
+func fit_camera() -> void:
+    if body_mesh.appearance.is_empty():
+        return
+    head.position.z = -0.21
+    contacts.plant_feet = true
+
 func set_third_person(enabled: bool) -> void:
     third_person = enabled
     body_mesh.visible = enabled or full_body_first_person

@@ -43,6 +43,7 @@ func _ready() -> void:
         push_error(str(response.error))
         return
     yard = Yard.new()
+    yard.player_look = response.value.get("appearances",{}).get(str(int(response.value.actor)),{})
     yard.model = response.value.yard
     yard.district_model = response.value.get("district", {})
     add_child(yard)
@@ -135,12 +136,18 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     yard.pawn.condition_allows_jump = not local_condition.get("impairment", false)
     yard.pawn.condition_allows_sprint = yard.pawn.condition_allows_jump and local_condition.get("fatigue", 0) < 90
     yard.district_model = state.get("district", {})
-    yard.update_companion(state.get("companion", {}))
+    var looks: Dictionary = state.get("appearances",{})
+    var companion: Dictionary = state.get("companion", {})
+    var player_look: Dictionary = looks.get(str(int(state.actor)),{})
+    if player_look != yard.player_look:
+        yard.player_look = player_look
+        yard.pawn.refit(player_look)
+    yard.update_companion(companion, {} if companion.is_empty() else looks.get(str(int(companion.layout.resident)),{}))
     yard.update_model(state.yard)
     yard.update_inventory(state.get("inventory", {}))
     yard.sync_furniture(state.get("furniture", []), scatter, restored)
     if yard.block != null:
-        yard.block.update_neighborhood(state.get("neighborhood", {}))
+        yard.block.update_neighborhood(state.get("neighborhood", {}), looks)
         yard.block.update_workshop(yard, state.get("workshop", {}))
         yard.block.update_civic(yard, state.get("civic", {}), state.organizations, actor.memberships)
         yard.block.update_waterfront(yard, state.get("waterfront", {}))
