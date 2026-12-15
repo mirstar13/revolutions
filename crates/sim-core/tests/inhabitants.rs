@@ -151,6 +151,40 @@ fn shift_survives_mounts_suspension_restore_and_one_ledger_settlement() {
 }
 
 #[test]
+fn overnight_rest_keeps_its_progress_and_reservation_across_settlement() {
+    let mut w = campaign::velin(42).unwrap();
+    // Stay on the upper floor and let the offstage shift run normally.
+    cross(&mut w, "court.entry");
+    cross(&mut w, "court.stairs");
+    for i in 0..INTERVALS {
+        let mut frame = observations(&w);
+        if let Some(s) = frame.samples.get_mut(&OREN)
+            && s.place == Place::Bed
+            && i < INTERVALS - 4
+        {
+            // A late arrival leaves only three beats before settlement.
+            s.status = Contact::Moving;
+        }
+        w.step_routines(frame).unwrap();
+    }
+    let a = w.routine(OREN).unwrap();
+    let bed = a.task.unwrap();
+    assert!(a.performing && bed.place == Place::Bed && bed.progress == 3);
+    w.advance(1).unwrap();
+    assert_eq!(w.routine(OREN).unwrap().task, Some(bed));
+    w = restore(&w);
+    for _ in 0..5 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert_eq!(
+        w.routine(OREN).unwrap().last,
+        Some((Place::Bed, Outcome::Completed))
+    );
+    assert_eq!(w.character_condition(OREN).unwrap().fatigue, 0);
+    assert_eq!(w.replay().unwrap(), w);
+}
+
+#[test]
 fn bad_crossing_remote_sample_omission_repetition_and_corruption_are_atomic() {
     let mut w = campaign::velin(42).unwrap();
     let before = w.clone();

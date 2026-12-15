@@ -347,7 +347,7 @@ impl World {
             world.open_clinic_opportunity()?;
         }
         world.start_routines()?;
-        world.validate()?;
+        world.validate_projections()?;
         Ok(world)
     }
     /// Resolve the local controller, including the legacy protagonist before binding.
@@ -437,12 +437,16 @@ impl World {
             .iter()
             .filter(|a| a.origin == Origin::External)
         {
-            replay.advance(
-                entry
-                    .tick
-                    .checked_sub(replay.tick)
-                    .ok_or("unordered input log")?,
-            )?;
+            // Same-day floor samples already have a validating transaction.
+            // Avoid staging and scanning the same history for a zero-day skip.
+            if entry.tick != replay.tick {
+                replay.advance(
+                    entry
+                        .tick
+                        .checked_sub(replay.tick)
+                        .ok_or("unordered input log")?,
+                )?;
+            }
             if let Command::RoutineStep(frame) = &entry.envelope.command {
                 replay.step_routines(frame.clone())?;
                 continue;
@@ -454,11 +458,13 @@ impl World {
                 entry.envelope.clone(),
             )?;
         }
-        replay.advance(
-            self.tick
-                .checked_sub(replay.tick)
-                .ok_or("input after final tick")?,
-        )?;
+        if self.tick != replay.tick {
+            replay.advance(
+                self.tick
+                    .checked_sub(replay.tick)
+                    .ok_or("input after final tick")?,
+            )?;
+        }
         if replay != *self {
             return Err("replay diverged from snapshot (state or event stream)".into());
         }

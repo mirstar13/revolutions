@@ -321,7 +321,11 @@ impl World {
         clock.interval = 0;
         let layout = plan()?;
         for a in clock.agents.values_mut() {
-            a.release();
+            // Shift duties expire at closing. A late arrival home must not
+            // wake up or lose the bed reservation at the accounting boundary.
+            if !a.performing || !a.task.is_some_and(|t| matches!(t.place, Bed | Break)) {
+                a.release();
+            }
             a.suspended = None;
             a.attended = false;
             a.ate = false;
@@ -470,7 +474,10 @@ impl World {
             let job = self.duty(r);
             let stock = self.institutions[&self.scenario.clinic].stock;
             if let Some(task) = a.task {
-                let why = if self.player_character == Some(r.person)
+                let condition = self.character_condition(r.person).ok_or("no condition")?;
+                let why = if condition.impairment || condition.incapacitated() {
+                    Some(Reason::Incapacitated)
+                } else if self.player_character == Some(r.person)
                     || (task.place.job() && Some(task.place) != job)
                 {
                     Some(Reason::Reassigned)
@@ -493,9 +500,7 @@ impl World {
                         a,
                         task.place,
                         Outcome::Interrupted(reason),
-                        self.character_condition(r.person)
-                            .ok_or("no condition")?
-                            .fatigue,
+                        condition.fatigue,
                     )?;
                 }
             }
@@ -517,10 +522,11 @@ impl World {
                 continue;
             }
             let condition = self.character_condition(id).ok_or("missing condition")?;
-            if self.player_character == Some(id)
-                || condition.incapacitated()
-                || condition.impairment
-            {
+            if self.player_character == Some(id) {
+                a.reason = Reason::Reassigned;
+                continue;
+            }
+            if condition.incapacitated() || condition.impairment {
                 a.reason = Reason::Incapacitated;
                 continue;
             }

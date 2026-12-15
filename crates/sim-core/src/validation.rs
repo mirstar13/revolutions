@@ -258,12 +258,19 @@ fn validate_entities(
 impl World {
     /// Verify stored projections against the complete journal at import/export boundaries.
     pub fn validate(&self) -> Result<()> {
-        self.validate_committed_state()?;
+        self.validate_projections()?;
         // Imported routine state, reservations and recorded contacts must be
-        // reproducible even when no presentation was loaded.
-        if self.routines.is_some() && (self.tick != 0 || !self.accepted.is_empty()) {
+        // reproducible even for a fresh, unbound tick-zero snapshot.
+        if self.routines.is_some() {
             self.replay()?;
         }
+        Ok(())
+    }
+
+    // The scenario constructor builds replay's starting point. Check its
+    // invariants without recursively replaying the constructor itself.
+    pub(crate) fn validate_projections(&self) -> Result<()> {
+        self.validate_committed_state()?;
         let mut reconstructed = BTreeMap::new();
         if self.projects_social_state() {
             for event in &self.events {
