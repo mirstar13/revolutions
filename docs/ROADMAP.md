@@ -146,3 +146,22 @@ The physical repair counter sells finite stock through the same inventory and cr
 M3.1 introduces two charter-governed associations in Foundry. New Velin campaigns use versioned resident profiles, service attribution and inventory title. See the [cycle checklist](DEVELOPMENT_CYCLE.md).
 
 M3.2 now exercises runtime chapter founding, concurrent elected and appointed offices, delegated permissions, and autonomous stock inspections. Version 3 social projections have an independent historical reconstruction check. The active action track brings measured condition and persistent material damage into Velin. [Implementation status and remaining acceptance checks](DEVELOPMENT_CYCLE.md#living-characters-cycle)
+
+## M2.7 — Living Velin
+
+Velin is the principal integrated campaign. Foundry 01 remains the independent development laboratory and Salt House remains a playable narrative action and presentation reference. These work packages can be reviewed independently and may overlap.
+
+| Package | Scope | Status |
+|---|---|---|
+| M2.7A | Campaign consolidation and spatial foundations | Workshop route implemented for review |
+| M2.7B | Reusable character appearances and population presentation | Planned |
+| M2.7C | Connected buildings, rooms and interiors | Planned |
+| M2.7D | Living physical inhabitants and autonomous activities | Planned |
+| M2.7E | Narrative and action events within the ordinary campaign | Planned |
+| M2.7F | Institutional, social and historical consequences | Planned |
+| M2.7G | Environmental presentation, atmosphere and sound | Planned |
+| M2.7H | Integrated acceptance, performance and playtesting | Planned |
+
+[Ren V2](CHARACTER_FOUNDATION_V2.md) is provisionally approved for anatomy and skeleton. Keep the editable sources, rig, camera modes and documented limitations. Start B by binding a small set of existing appearances to durable resident IDs across both sides of the workshop door. Preserve Beta Decay as the primary artistic reference. Real-world firearm appearance is a visual reference only for nonfunctional game assets.
+
+[Campaign architecture and Salt House migration](LIVING_VELIN.md) · [Acceptance route](TESTING.md#living-velin)

@@ -174,3 +174,7 @@ When a proposed choice conflicts with approved design, preserve approved design 
 The content embedded in each campaign selects its social, service attribution and commerce rules. Version 2 records the institution operator at delivery in the service event and uses that record for later political credit. Personal title changes on purchase. Storage and borrowing preserve title. Old rules and their digest fixtures remain available.
 
 Foundry's local spatial layout gives encounter and custody contacts a stable district, building and room frame in centimetres. Authored rooms have disjoint bounds. Inventory transfer validates both room contact and the acting character's district. Equipment issued to a persistent character occupies an explicit item place. Issuing a Foundry emitter leaves title with Foundry Operations and preserves the actor’s carrying capacity. A camera switch only changes its presentation.
+
+## M2.7A shared campaign
+
+Use the engine-independent compiled Velin recipe for new games and the embedded Scenario for restore and replay. Keep the existing World, actor-bound adapter and SQLite transaction. A lazy Godot autoload retains only the ordinary bridge. Independent regression campaigns must now end explicitly. Use existing LocationId plus local space identity, recording crossings in the accepted input stream and verifying presence against restricted crossing events. See [Living Velin](LIVING_VELIN.md).
