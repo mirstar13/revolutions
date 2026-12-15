@@ -21,6 +21,18 @@ var was_handling := false
 var door_time := 0.0
 var handle := Vector3.ZERO
 var yaw := 0.0
+var cases := preload("../carry_presentation.gd").new()
+var held: Node3D
+
+func carry(rig: Node3D, item: Variant) -> void:
+    if item == null:
+        held = null
+        cases.keep({})
+        return
+    var id := int(item)
+    cases.keep({id:true})
+    cases.place_case(id,preload("../local_inventory.gd").Case,rig,Vector3(0,.92,-.34),true)
+    held = cases.items[id]
 
 func piece(holder: Node3D, size: Vector3, offset: Vector3, color: String) -> void:
     var node := MeshInstance3D.new()
@@ -61,7 +73,8 @@ func update(body: CharacterBody3D, delta: float, speed: float) -> void:
     var rig: Node3D = body.rig
     var place: String = str(body.row.place) if body.row.performing and body.status == "Arrived" else ""
     var sitting := SEATS.has(place)
-    var handling := place in HANDS
+    var stowing := place=="Locker" and held != null
+    var handling := place in HANDS or stowing
     if sitting:
         seated_at = SEATS[place]
         seated_at.y += 40
@@ -69,6 +82,7 @@ func update(body: CharacterBody3D, delta: float, speed: float) -> void:
     if sitting or handling:
         yaw = PI
         if place == "Treatment" or place == "Bed": yaw = PI * .5
+        if stowing: yaw = 0.0
     if handling or sit > 0:
         body.rotation.y = lerp_angle(body.rotation.y, yaw, minf(1, delta * 9))
     seat.weight = smoothstep(0, 1, sit)
@@ -88,14 +102,19 @@ func update(body: CharacterBody3D, delta: float, speed: float) -> void:
     seat.active = sit > 0 or seat.gaze > .001
     door_time = maxf(0,door_time-delta)
     package.visible = body.row.position.space == "workshop.office" and body.row.place in ["Packing","Break"]
-    file.visible = handling and place != "Packing"
-    hands.active = handling or door_time > 0 or sit > 0
+    file.visible = handling and place != "Packing" and not stowing
+    hands.active = handling or door_time > 0 or sit > 0 or held != null
     hands.grip = socket if hands.active else null
     hands.support_hand_only = door_time > 0
     socket.rotation = Vector3.ZERO
     if package.visible:
         package.global_transform = Transform3D(Basis(Vector3.UP,PI),BENCH)
-    if place == "Packing":
+    if held and door_time <= 0:
+        var put_down := smoothstep(.5, 2.4, phase) if stowing else 0.0
+        held.position = Vector3(0,1.035,-.34).lerp(Vector3(0,.94,-.59),put_down)
+        hands.grip = held
+        hands.grip_size = held.bounds
+    elif place == "Packing":
         hands.grip_size = Vector3(.43,.23,.27)
         var raised := Vector3(slide,1.265,-.375)
         package.global_position = BENCH.lerp(rig.to_global(raised),lift)
@@ -111,5 +130,5 @@ func update(body: CharacterBody3D, delta: float, speed: float) -> void:
     elif sit > 0:
         hands.grip_size = Vector3(.45,.1,0)
         socket.position = Vector3(0,1.033,-.31)
-    rig.set_grasp(.68 if handling and cycle > .2 and cycle < 2.8 else 0.0)
-    rig.pose(speed, true, handling)
+    rig.set_grasp(.68 if held or (handling and cycle > .2 and cycle < 2.8) else 0.0)
+    rig.pose(speed, true, handling or held != null)

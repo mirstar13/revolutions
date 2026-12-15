@@ -130,6 +130,7 @@ impl SimBridge {
                 "id":id, "name":world.people()[&id].name,
                 "position":a.position, "appearance":world.appearance(id),
                 "offstage_cm":a.offstage_cm(),
+                "carried_case":world.held_case(id),
                 "place":a.task.map(|t|t.place), "performing":a.performing,
                 "target":goal.as_ref().map(|g|g.contact),
                 "connection":goal.as_ref().and_then(|g|g.connection),

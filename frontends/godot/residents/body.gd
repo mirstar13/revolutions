@@ -57,6 +57,8 @@ func mount(data: Dictionary, nav: Navigation, pawn: CharacterBody3D) -> void:
 
 func sync(data: Dictionary, nav: Navigation) -> void:
     var changed: bool = row.get("place", "") != data.place or row.get("connection", "") != data.connection
+    if row.get("carried_case") != data.carried_case:
+        actions.carry(rig, data.carried_case)
     row = data
     if not changed: return
     path.clear()

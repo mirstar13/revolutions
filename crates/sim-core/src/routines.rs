@@ -13,6 +13,7 @@ const TRAVEL_CM: u32 = 390;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Place {
     Bed,
+    Locker,
     Breakfast,
     Courtyard,
     Packing,
@@ -34,7 +35,7 @@ impl Place {
             Packing => 16,
             Desk => 22,
             Reception | Treatment => 32,
-            Breakfast => 2,
+            Breakfast | Locker => 2,
             Break => 4,
             Waiting => INTERVALS,
             Bed => 8,
@@ -52,6 +53,8 @@ struct Resident {
     person: PersonId,
     start: Place,
     home: Option<Place>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    locker: Option<ContainerId>,
     public: Place,
     work: Place,
 }
@@ -84,6 +87,21 @@ impl Plan {
             return Err("unsupported routine plan or contact".into());
         }
         for r in &self.residents {
+            if let Some(locker) = r.locker {
+                let site = &self.places[&Locker];
+                let container = s
+                    .inventory
+                    .as_ref()
+                    .and_then(|i| i.containers.iter().find(|c| c.id == locker))
+                    .ok_or("missing home locker")?;
+                if r.home
+                    .is_none_or(|place| self.places[&place].space != site.space)
+                    || container.access != (ContainerAccess::Personal { resident: r.person })
+                    || !site.at.near(container.at, container.contact.radius() - 45)
+                {
+                    return Err("unavailable home locker".into());
+                }
+            }
             let institution = if matches!(r.work, Desk | Packing) {
                 s.factory
             } else {
@@ -109,6 +127,7 @@ impl Plan {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Reason {
     MorningMeal,
+    Stow,
     Duty,
     Officer,
     NoSupplies,
@@ -298,6 +317,24 @@ impl World {
     pub fn routine(&self, id: PersonId) -> Option<&Agent> {
         self.routines()?.agents.get(&id)
     }
+    /// Only the visible case in this resident's hands, never stored contents.
+    pub fn held_case(&self, id: PersonId) -> Option<ItemId> {
+        self.inventory.as_ref()?.carried(id)
+    }
+
+    fn stow(&self, r: &Resident) -> Option<InventoryTransfer> {
+        let container = r.locker?;
+        let item = self.held_case(r.person)?;
+        let view = self.inventory_view(Some(r.person))?;
+        view.containers
+            .iter()
+            .any(|c| c.id == container && c.can_store)
+            .then_some(InventoryTransfer {
+                item,
+                container,
+                action: InventoryAction::Store,
+            })
+    }
     pub(crate) fn reconsider_routines(&mut self) -> Result<()> {
         if let Some(mut clock) = self.routines.take() {
             self.choose(&mut clock)?;
@@ -458,6 +495,7 @@ impl World {
                 person: officer,
                 start: Market,
                 home: None,
+                locker: None,
                 public: Market,
                 work: Treatment,
             });
@@ -491,6 +529,7 @@ impl World {
                     Some(Reason::Incapacitated)
                 } else if self.player_character == Some(r.person)
                     || (task.place.job() && Some(task.place) != job)
+                    || (task.place == Locker && self.stow(r).is_none())
                 {
                     Some(Reason::Reassigned)
                 } else if task.place.job() && !shift {
@@ -545,6 +584,8 @@ impl World {
             let job = self.duty(r);
             let (place, reason) = if condition.fatigue >= 70 && !a.attended {
                 (Break, Reason::Fatigue)
+            } else if self.stow(r).is_some() {
+                (Locker, Reason::Stow)
             } else if !a.ate && r.home.is_some() && clock.interval < 10 {
                 (Breakfast, Reason::MorningMeal)
             } else if let Some(work) = job.filter(|_| shift && !a.attended) {
@@ -619,7 +660,7 @@ impl World {
                     0
                 }
                 Break => 0,
-                Waiting => fatigue,
+                Waiting | Locker => fatigue,
                 p if p.job() => {
                     a.attended = true;
                     if place == Packing {
@@ -713,6 +754,7 @@ impl World {
     fn interval(&mut self, frame: Option<&Frame>) -> Result<()> {
         let mut clock = self.routines.take().ok_or("no district clock")?;
         let mut used = 0;
+        let mut stowing = None;
         for (&id, a) in &mut clock.agents {
             let local = frame.filter(|f| f.space == a.position.space && a.task.is_some());
             let sample = if let Some(f) = local {
@@ -721,15 +763,36 @@ impl World {
             } else {
                 None
             };
+            let completed = a.completions;
             self.progress(id, a, sample)?;
+            if a.completions != completed && a.last == Some((Locker, Outcome::Completed)) {
+                // There is one reservable locker site. Reinstall the clock
+                // before submitting so ordinary room and custody checks apply.
+                stowing = Some((id, a.position.at));
+            }
         }
         if frame.is_some_and(|f| used != f.samples.len()) {
             return Err("unexpected physical resident".into());
         }
         clock.interval += 1;
-        self.choose(&mut clock)?;
         self.routines = Some(clock);
-        Ok(())
+        if let Some((actor, at)) = stowing {
+            let transfer = plan()?
+                .residents
+                .iter()
+                .find(|r| r.person == actor)
+                .and_then(|r| self.stow(r))
+                .ok_or("locker no longer available")?;
+            self.apply(
+                Envelope {
+                    id: self.next_command,
+                    actor,
+                    command: Command::Inventory { transfer, at },
+                },
+                Origin::Autonomous,
+            )?;
+        }
+        self.reconsider_routines()
     }
 
     pub fn step_routines(&mut self, frame: Frame) -> Result<()> {

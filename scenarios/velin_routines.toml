@@ -2,6 +2,7 @@
 # the side, counters from the staff side. A contact reserves one place.
 [places]
 Bed = { space="court.2", at={ x=-2120, z=3890 } }
+Locker = { space="court.2", at={ x=-2574, z=4282 } }
 Breakfast = { space="court.2", at={ x=-2350, z=4334 } }
 Courtyard = { space="clinic.street", at={ x=-2720, z=4580 } }
 Packing = { space="workshop.office", at={ x=864, z=1800 } }
@@ -19,6 +20,7 @@ Arcade = { space="clinic.street", at={ x=-340, z=3460 } }
 person = 2
 start = "Bed"
 home = "Bed"
+locker = 3
 public = "Courtyard"
 work = "Packing"
 

@@ -36,6 +36,29 @@ func reload_floor() -> void:
         check(body.rig.appearance==body.row.appearance,"Same fitted resident")
         check(not game.yard.block.street_residents.has(body.id),"Only one representation")
 
+func store_borrowed_case(path: String) -> void:
+    check(game._receive(game.bridge.load_campaign(path), false, true),"Load borrowed case")
+    check(game._receive(game.bridge.cross_connection("court.entry","court.1",-2720,4540)),"Enter the court")
+    check(game._receive(game.bridge.cross_connection("court.stairs","court.2",-2820,3800)),"Reach locker floor")
+    game.yard.pawn.reset_at(Vector3(-29.15,40,39.2))
+    for frame in 2200:
+        var worker = game.population.bodies.get(2)
+        if worker and worker.row.performing and worker.row.place=="Locker": break
+        await physics_frame
+    var before = game.population.bodies.get(2)
+    if not before or before.row.place!="Locker" or not before.row.performing:
+        check(false,"Physical arrival at the authorized locker")
+        return
+    check(before.actions.held != null and before.actions.held.instance_id==&"item/1","Holding the original case")
+    await reload_floor()
+    await frames(70)
+    var restored = game.population.bodies[2]
+    check(restored.actions.held != null and restored.actions.hands.grip==restored.actions.held,"Case and hand alignment restored")
+    await frames(310)
+    check(row(2).activity.last==["Locker","Completed"] and restored.actions.held==null,"Released the case after storing it")
+    check(game.state.inventory.containers[2].items.is_empty(),"Mira cannot inspect someone else's locker")
+    check(JSON.parse_string(game.bridge.save_campaign(path+".after.db")).ok, "Save settled case for replay")
+
 func _run() -> void:
     game=preload("main.tscn").instantiate()
     root.add_child(game)
@@ -122,6 +145,8 @@ func _run() -> void:
     check(ada.row.performing and ada.row.place=="Treatment" and row(5).activity.failures==0, "Physical treatment duty")
     await step_to(46)
     check(row(5).activity.attended, "Treatment completed")
+    var case_save := OS.get_environment("REVOLUTION_RESIDENT_CASE_SAVE")
+    if not case_save.is_empty(): await store_borrowed_case(case_save)
     game.queue_free()
     await process_frame
     if FileAccess.file_exists(slot): DirAccess.remove_absolute(slot)

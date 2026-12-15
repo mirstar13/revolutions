@@ -438,7 +438,7 @@ fn current_v5_velin_1000_day_digest() {
         .stdout,
     )
     .unwrap();
-    let digest = "b59d241f0d5b8224eaecb9916c2bedd45a6450b3f2f84847b370c82d67fbd8db";
+    let digest = "94c8c7faebcfb424de2ba1f96c4ad1834d703febe49d1de7490e38834510ab7f";
     assert_eq!(output["digest"], digest);
     let restored = sim_store::load(&save).unwrap();
     let mut expected = sim_core::campaign::velin(42).unwrap();
@@ -454,4 +454,44 @@ fn current_v5_velin_1000_day_digest() {
             .status
             .success()
     );
+}
+
+/// Supply the native room test through an ordinary SQLite campaign. No developer
+/// mutation or alternate constructor is exposed through the gameplay bridge.
+#[test]
+fn resident_carrying_a_borrowed_case() {
+    use sim_core::{
+        ContainerId, Controller, Envelope, InventoryAction, InventoryTransfer, ItemId, PersonId,
+        YardPoint,
+    };
+    let mut world = sim_core::campaign::velin(42).unwrap();
+    let actor = PersonId(2);
+    world.advance(1).unwrap();
+    assert!(world.routine(actor).unwrap().courtyard_day);
+    world
+        .submit(
+            Controller { character: actor },
+            Envelope {
+                id: world.next_command_id(),
+                actor,
+                command: sim_core::Command::Inventory {
+                    transfer: InventoryTransfer {
+                        action: InventoryAction::Take,
+                        item: ItemId(1),
+                        container: ContainerId(1),
+                    },
+                    at: YardPoint { x: -2680, z: 5100 },
+                },
+            },
+        )
+        .unwrap();
+    world.advance(1).unwrap();
+    assert_eq!(world.held_case(actor), Some(ItemId(1)));
+    assert_eq!(world.player_controller().character, PersonId(1));
+    if let Some(file) = std::env::var_os("REVOLUTION_RESIDENT_CASE_SAVE") {
+        sim_store::save(PathBuf::from(file), &world).unwrap();
+    }
+    world.advance(1).unwrap();
+    assert_eq!(world.held_case(actor), None);
+    assert_eq!(world.replay().unwrap(), world);
 }

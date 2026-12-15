@@ -839,7 +839,9 @@ impl World {
                 | Command::Companion { .. }
                 | Command::ActivityContact { .. }
                 | Command::Dispatch { .. }
-        ) {
+        ) || (origin == Origin::External
+            && matches!(envelope.command, Command::Inventory { .. }))
+        {
             self.reconsider_routines()?;
         }
         let id = envelope.id;

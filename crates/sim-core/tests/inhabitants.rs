@@ -636,3 +636,53 @@ fn an_upstairs_resident_cannot_use_an_exterior_cabinet_by_coordinate() {
     input(&mut w, OREN, pickup).unwrap();
     assert_eq!(w.replay().unwrap(), w);
 }
+
+#[test]
+fn carrying_tools_home_stores_the_same_case_once_in_the_authorized_locker() {
+    let mut w = campaign::velin(42).unwrap();
+    w.advance(1).unwrap();
+    let pickup = Command::Inventory {
+        transfer: InventoryTransfer {
+            action: InventoryAction::Take,
+            container: ContainerId(1),
+            item: ItemId(1),
+        },
+        at: YardPoint { x: -2680, z: 5100 },
+    };
+    input(&mut w, OREN, pickup).unwrap();
+    w.advance(1).unwrap();
+    assert_eq!(w.held_case(OREN), Some(ItemId(1)));
+    assert_eq!(w.routine(OREN).unwrap().reason, Reason::Stow);
+    cross(&mut w, "court.entry");
+    cross(&mut w, "court.stairs");
+    for _ in 0..15 {
+        w.step_routines(observations(&w)).unwrap();
+        let a = w.routine(OREN).unwrap();
+        if a.performing && a.task.unwrap().place == Place::Locker {
+            break;
+        }
+    }
+    assert!(w.routine(OREN).unwrap().performing);
+    assert_eq!(w.routine(OREN).unwrap().task.unwrap().place, Place::Locker);
+    w = restore(&w);
+    for _ in 0..2 {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert_eq!(w.held_case(OREN), None);
+    let locker = w
+        .snapshot(ViewContext::Actor(OREN))
+        .unwrap()
+        .inventory
+        .unwrap()
+        .containers
+        .into_iter()
+        .find(|c| c.id == ContainerId(3))
+        .unwrap();
+    assert_eq!(locker.items.len(), 1);
+    assert_eq!(locker.items[0].id, ItemId(1));
+    assert_eq!(locker.items[0].organization_owner, Some(OrgId(3)));
+    w = restore(&w);
+    w.advance(3).unwrap();
+    assert_eq!(w.events().iter().filter(|e| matches!(e.kind,EventKind::InventoryMoved {transfer} if transfer.action==InventoryAction::Store)).count(),1);
+    assert_eq!(w.replay().unwrap(), w);
+}
