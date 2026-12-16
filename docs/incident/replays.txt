@@ -1,0 +1,18 @@
+Checking incident-opening.db
+Replay matched: tick=0 events=3 digest=8230415ffc2a77f2b5f2aca391c5f36cf3edb921687c45891aec4b5068809710
+Checking incident-notice.db
+Replay matched: tick=0 events=4 digest=67e7ba4c98e2e2b8c9b417c6116113fc26094a3e6f90ac1e1d19e64fa57ad455
+Checking incident-issued.db
+Replay matched: tick=0 events=7 digest=2021df32568fba8c87aabd3c3d0116f6da8d47da3d1a1f32fc8cc9605e12f346
+Checking incident-active.db
+Replay matched: tick=0 events=9 digest=0aaa15275ea77cd8fc66449e22948ecd7befbaece88168f2495e7acfa3f6c9ec
+Checking incident-seal.db
+Replay matched: tick=0 events=9 digest=ba8968cef9d4c2950974096fb58ba1ea0c858e378929dcfa8b90f0cd81c4c4fd
+Checking incident-escape.db
+Replay matched: tick=0 events=10 digest=09fb3cef5927c274dfbe1f0f7d54f91b0e189823088daea71a91598fd7dea626
+Checking incident-work.db
+Replay matched: tick=0 events=14 digest=f3277bd8c2562e7c1f7aebcefd84042d30de93902b0bc524ba67277068bfa5d0
+Checking incident-overrun.db
+Replay matched: tick=1 events=27 digest=56be0bdea462ba975178b3acf5db0b79d67883ea97551f73221f1fb08deba159
+Checking incident-departure.db
+Replay matched: tick=1 events=29 digest=5c82d354997a926e37a840822c795d5345ab5562ebb4f035274f77d540ff59b1

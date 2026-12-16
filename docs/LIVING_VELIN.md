@@ -1,5 +1,5 @@
 # Living Velin · M2.7A
-> Historical M2.7A design. See [Connected buildings](BUILDINGS.md) for v4 presentation and [Living physical inhabitants](INHABITANTS.md) for v5 controls and execution.
+> Historical M2.7A design. See [Connected buildings](BUILDINGS.md) for v4 presentation and [Living physical inhabitants](INHABITANTS.md) for v5 controls and execution. [Integrated Salt House](M2.7E.md) covers the current v6 campaign.
 
 
 [Playable route and Windows setup](../README.md#living-velin) · [Verification](TESTING.md#living-velin)
@@ -27,6 +27,8 @@ The region contains a settlement and a district identified by the existing Locat
 A named bidirectional connection links two space and point pairs. Rust checks the controlled actor, district, current space, target, bounds and 145 cm reach on Cross. It stores only non-exterior presence by PersonId, emits restricted SpaceEntered events and reconstructs the mapping from ordered input during verification. Ground and upper desks share one workshop order. Only desk phases are available upstairs. Other local station commands reject there and direct transfers require the same space. Godot supplies trusted local contact samples as in the yard. There is no per-frame movement log, stair traversal animation, NPC indoor routing or general streaming. Reload restores the office landing or the existing exterior checkpoint.
 
 ## Salt House migration for C and E
+
+The original migration sequence follows. See the [implemented contract](#salt-house-in-velin-6) below.
 
 1. Preserve the reference fixture. Today last_shift.gd starts FoundryBridge.start_salt_house with salt_house.toml and seed 1. Its checkpoint, replay, reset and content-checked user://salt-house.sqlite are isolated. Both adapters now use submit_local for actor binding and ordered envelopes. Only the reference bridge exposes sandbox controls.
 2. In a new campaign version map local tidal works 1 and Salt House 101 into the Velin hierarchy. Connect East Quay to the loading slip and define pump floor, intake and exit contacts. Check existing waterfront operator, pump and employment records before assigning institutional ownership. Reuse an existing service ledger where appropriate. Avoid importing the reference clinic, fabrication economy and organization roster wholesale.

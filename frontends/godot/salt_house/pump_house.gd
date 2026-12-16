@@ -55,7 +55,7 @@ func pipe(a: Vector3,b: Vector3,r: float,m: Material) -> MeshInstance3D:
     n.quaternion = Quaternion(Vector3.UP,(b-a).normalized())
     return n
 
-func lettering(words: String, at: Vector3, pixel: float, tint: Color) -> void:
+func lettering(words: String, at: Vector3, pixel: float, tint: Color) -> Label3D:
     var l := Label3D.new()
     l.text = words
     l.font_size = 64
@@ -64,6 +64,7 @@ func lettering(words: String, at: Vector3, pixel: float, tint: Color) -> void:
     l.pixel_size = pixel
     add_child(l)
     l.position = at
+    return l
 
 func prop(path: String, at: Vector3, yaw := 0.0) -> void:
     var n := (load("res://assets/"+path+".glb") as PackedScene).instantiate() as Node3D

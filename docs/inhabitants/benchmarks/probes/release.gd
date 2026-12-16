@@ -8,8 +8,9 @@ func _run() -> void:
     for api in ["review_appearances", "transaction_samples", "inspect_residents"]:
         check(not game.bridge.has_method(api), "No developer method in release: "+api)
     check(not game.resident_inspector,"The debug switch has no effect")
-    check(game.state.actor==1 and game.state.campaign.version==5, "Start with Mira in v5")
+    check(game.state.actor==1 and game.state.campaign.version==6, "Start with Mira in v6")
     check(game.state.routines.local.size()==3 and not game.state.routines.has("agents"), "Scoped exterior only")
+    check(not game.state.shift.has("local") and not game.state.shift.has("report"), "Unlearned incident withheld")
     for step in 14580:
         if game.state.tick >= 1 or game.population.halted: break
         await physics_frame

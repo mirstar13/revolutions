@@ -38,7 +38,7 @@ func mount(game: Node3D, restored: bool) -> void:
     if state.has("shift") and not approach:
         for link in state.spatial.connections:
             if link.id == "quay.slip":
-                approach = preload("../salt_house/approach.gd").new()
+                approach = load("res://salt_house/approach.gd").new()
                 game.add_child(approach)
                 approach.build(yard,state.shift,point(link.ends[0]))
     exits.clear()
@@ -84,7 +84,7 @@ func project(game: Node3D) -> void:
     if game.state.get("shift",{}).has("local"):
         if not shift:
             var start := Time.get_ticks_usec()
-            shift = load("res://salt_house/campaign_shift.gd").new()
+            shift = approach.mount_shift()
             room.add_child(shift)
             shift.enter(game)
             last_mount_us += Time.get_ticks_usec()-start

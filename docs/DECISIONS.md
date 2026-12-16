@@ -196,3 +196,11 @@ A resident reserves one named position by holding the active task. A suspension 
 Bind transfer of control and credit exchanges to the participants’ actual rooms. The core records any additional resident room evidence on the accepted input, checks historical interactions against it, and regenerates it during independent replay. Preserve complete journal checks at commit and full replay at v5 import and export. See [the review](INHABITANTS.md) for costs and the proposal for future validation.
 
 Keep one mounted floor and one collision grid. Reuse the wardrobe at all three visual detail levels. Compatible sections share a skinned mesh per material. Grip morphs and first-person visibility remain separate. This keeps the character recipe and art editable without multiplying submissions per garment.
+
+## M2.7E · One district session at the loading slip
+
+Keep V1–V5 reproducible. V6 appends one assigned site to the V4 building layout, pins the same 80-interval resident cadence in its own plan and includes only the two people and two inventory items needed by the shift. The old Ren Vale reference remains a development launch. The campaign uses Mira’s existing controller, wardrobe, account and condition. An explicit wait order keeps Neri and any parcel in her care on the quay.
+
+Use the normal actor-bound command stream for the notice, slip crossing, issue, patrol result, fixture damage and release. A Begin receipt moves custody and starts the shift atomically. Restrict reading to the reader and local incident observations to the participants, including the seal record. Loading a prior edition clears the new presentation. Political reactions remain separate work.
+
+The pump floor is a streamed interior. While it is unloaded there is no tactical advancement. The district still schedules and settles work. An unresolved patrol resumes from its authored post and an accepted escape resumes with Mara safe. [Restoration details](LIVING_VELIN.md#restoration-contract)

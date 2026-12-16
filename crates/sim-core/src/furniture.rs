@@ -169,7 +169,7 @@ impl World {
                     || e.location != f.location
                     || e.tick != input.tick
                     || e.participants != [input.envelope.actor]
-                    || e.audience != Audience::Public
+                    || e.audience != self.fixture_audience(id, input.envelope.actor)
             }) {
                 return Err("invalid furniture history".into());
             }

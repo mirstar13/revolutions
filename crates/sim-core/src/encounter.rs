@@ -179,9 +179,10 @@ impl EncounterAction {
     ) -> Result<()> {
         if def.exit_fixture.is_some() {
             return match (prior, self) {
-                (None, Self::Discover) if def.shift.is_some() => {
-                    at.require_contact(def.shift.as_ref().ok_or("missing notice")?.notice, 145)
-                }
+                (None, Self::Discover) if def.shift.is_some() => at.require_contact(
+                    def.shift.as_ref().ok_or("missing notice")?.notice,
+                    def.contact.radius(),
+                ),
                 (Some(Self::Discover), Self::Begin) if def.shift.is_some() => {
                     at.require_contact(def.desk, def.contact.radius())
                 }
@@ -435,6 +436,15 @@ impl World {
             .encounters
             .iter()
             .find(|def| def.exit_fixture.as_deref() == Some(fixture))
+    }
+
+    /// District fixtures keep their original public record. The local shift
+    /// seal carries the same knowledge boundary as the incident it belongs to.
+    pub(crate) fn fixture_audience(&self, fixture: &str, actor: PersonId) -> Audience {
+        let Some(def) = self.seal_encounter(fixture).filter(|d| d.shift.is_some()) else {
+            return Audience::Public;
+        };
+        Audience::Restricted([actor, def.helper].into_iter().chain(def.witness).collect())
     }
 
     fn check_seal(

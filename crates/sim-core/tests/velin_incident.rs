@@ -475,16 +475,34 @@ fn restores_only_verified_issue_damage_and_participant_records() {
             Entity::Location(LocationId(101)),
         )
         .unwrap();
-    assert_eq!(history.len(), 1);
-    assert!(matches!(
-        history[0].kind,
-        EventKind::FurnitureChanged { .. }
-    ));
+    assert!(
+        history.is_empty(),
+        "a waiting companion cannot see damage inside"
+    );
+    for id in [MIRA, ORRA, MARA] {
+        let records = w
+            .history(ViewContext::Actor(id), Entity::Location(LocationId(101)))
+            .unwrap();
+        assert_eq!(records.len(), 3);
+        assert!(matches!(
+            records[1].kind,
+            EventKind::FurnitureChanged { .. }
+        ));
+    }
     submit(&mut w, cross("salt.house", QUAY)).unwrap();
     assert_eq!(w.encounter_views(MIRA).unwrap()[0].phase, Some(Repelled));
     assert!(w.snapshot(ViewContext::Actor(MIRA)).unwrap().furniture[0].broken);
     submit(&mut w, contact(Escaped, SEAL)).unwrap();
     let data = serde_json::to_value(&w).unwrap();
+    let mut leaked = data.clone();
+    let damage = leaked["events"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|e| e["kind"].get("FurnitureChanged").is_some())
+        .unwrap();
+    damage["audience"] = serde_json::json!("Public");
+    assert!(World::from_snapshot(&serde_json::to_vec(&leaked).unwrap()).is_err());
     for (path, bad) in [
         ("/inventory/places/211", serde_json::json!({"Issued":102})),
         ("/broken_furniture", serde_json::json!([])),

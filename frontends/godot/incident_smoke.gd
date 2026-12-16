@@ -65,6 +65,10 @@ func walk(axis: int, target: float) -> void:
     await move_axis(pawn,axis,target)
     await frames(4)
 
+# The optional rendered review samples these same inputs and transitions.
+func observe(_stage: String) -> void:
+    pass
+
 func approach(with_companion := false) -> void:
     await walk(2,10.1)
     await walk(0,5.25)
@@ -81,8 +85,10 @@ func approach(with_companion := false) -> void:
         await walk(0,5.25)
     else:
         checkpoint("notice")
+        await observe("notice")
     await walk(2,47.5)
     await walk(0,33)
+    await observe("approach")
     await walk(2,42.5)
     check(game.yard.prompt.text.contains("SALT HOUSE"),"Loading slip at East Quay")
     if with_companion:
@@ -94,37 +100,55 @@ func approach(with_companion := false) -> void:
         waited_at = neri.position
     await key(KEY_X)
     check(game.state.space=="salt.house" and game.spaces.shift!=null,"Slip mounted")
+    await observe("slip")
 
 func rescue() -> void:
     var shift = game.spaces.shift
     check(game.state.actor==1 and game.yard.pawn==pawn and session==game.bridge,"One Mira and session")
     check(not shift.equipped,"No issue on entry")
+    check(game.population.counts(game)==Vector3i(2,0,99),"Both assigned people are physical at the slip")
     await key(KEY_E)
     check(shift.phase=="Begin" and shift.equipped and game.state.inventory.issued[0].id==211,"Authorized issue")
+    check(shift.guard.get_child(0).inductor_equipped,"Marshal reacts to issue")
     checkpoint("issued")
     await key(KEY_V)
     check(pawn.third_person,"Chase camera")
     await walk(2,1.4)
+    await observe("patrol")
     await aim(shift.guard.global_position+Vector3.UP)
     await click()
     check(shift.stagger==1,"Interrupt patrol through chase camera")
     await frames(24)
     await key(KEY_V)
     check(not pawn.third_person,"First-person camera")
+    await observe("first")
     await aim(shift.guard.global_position+Vector3.UP)
     await click()
     check(shift.phase=="Repelled","Repel patrol")
     await walk(2,-3.0)
+    await aim(shift.debris_cases[0].global_position)
+    await key(KEY_F)
+    check(shift.handling.held!=null and not shift.held.visible,"Handle a loose case at the intake")
+    await click()
+    check(not shift.rail.broken,"Cannot fire while carrying a case")
+    await key(KEY_F)
+    check(shift.handling.held==null and pawn.carried_load_kg==0 and shift.held.visible,"Set down the case")
     await aim(shift.rail.global_position)
     await click()
     check(shift.rail.broken,"Open the intake")
     checkpoint("seal")
+    await observe("seal")
     await walk(2,-4.42)
     await aim(shift.worker.global_position+Vector3.UP*1.35)
+    var call_at: Vector3 = pawn.position
     await key(KEY_E)
     check(shift.phase=="Escaped","Call the witness through")
+    check(not pawn.contacts.asymmetric_grip and pawn.contacts.grip==null,"Return to ordinary carrying pose")
+    await observe("escape")
     await frames(435)
     check(not shift.walking_out and shift.worker.position.z>3.8,"Mara reached safety")
+    check(shift.guard.position.distance_to(shift.retreat)<.1,"Orra withdrew from the passage")
+    check(pawn.position.distance_to(call_at)<.25,"Mara passed without pushing the caller")
     checkpoint("escape")
     check(game.population.accepted>0 and game.population.rejected==0,"Resident clock continues")
 
@@ -132,15 +156,30 @@ func return_to_work() -> void:
     await walk(0,1.15)
     await walk(2,7.5)
     await walk(0,0)
+    var floor_ref: WeakRef = weakref(game.spaces.shift)
+    var gear_ref: WeakRef = weakref(game.spaces.shift.held)
     await key(KEY_X)
     check(game.state.space=="clinic.street" and not game.spaces.shift,"Unload after leaving")
+    check(not floor_ref.get_ref() and not gear_ref.get_ref() and not pawn.eyes.environment,
+        "Release the room, attached gear and camera override")
     check(game.state.shift.phase=="Escaped" and game.bridge==session,"Outcome survived departure")
+    await observe("return")
     await walk(2,47.5)
     await walk(0,5.25)
     await walk(2,10.1)
     await walk(0,6.6)
     await key(KEY_E)
     check(game.state.workshop.status=="PackBatch","Return to ordinary paid work")
+
+func complete_batch(balance: int) -> void:
+    await walk(0,8.9)
+    await walk(2,17.45)
+    await key(KEY_E)
+    await walk(2,10.1)
+    await walk(0,6.6)
+    await key(KEY_E)
+    check(game.state.workshop.status=="ClosedToday" and game.state.own_balance==balance+6,"One paid batch")
+    await observe("work")
 
 func _run() -> void:
     game = launch.instantiate()
@@ -154,13 +193,7 @@ func _run() -> void:
     if not failures: await return_to_work()
     if not failures:
         var balance: int = game.state.own_balance
-        await walk(0,8.9)
-        await walk(2,17.45)
-        await key(KEY_E)
-        await walk(2,10.1)
-        await walk(0,6.6)
-        await key(KEY_E)
-        check(game.state.workshop.status=="ClosedToday" and game.state.own_balance==balance+6,"One paid batch")
+        await complete_batch(balance)
         checkpoint("work")
         for stage in ["opening","notice","issued","seal","escape","work"]:
             await restore(stage)
@@ -177,6 +210,7 @@ func _run() -> void:
                     await frames(4)
                     pawn = game.yard.pawn
                     check(game.bridge==session and game.spaces.shift.equipped and game.state.appearances==cast,"Full remount preserves session and cast")
+                    await replace_with_v5()
                 "seal": check(game.spaces.shift.phase=="Repelled" and game.spaces.shift.rail.broken,"Open rail on reload")
                 "escape":
                     var restored = game.spaces.shift
@@ -188,6 +222,21 @@ func _run() -> void:
                     check(game.state.shift.phase=="Escaped","No restart")
                 "work": check(game.state.own_balance==balance+6 and game.state.workshop.status=="ClosedToday","No double pay")
     await finish()
+
+# Use an actual v5 CLI save when checking both native editions in CI.
+func replace_with_v5() -> void:
+    var start := OS.get_environment("VELIN_V5_START_SAVE")
+    if start.is_empty(): return
+    var path := OS.get_environment("VELIN_V5_MILLENNIUM_SAVE")
+    check(game._receive(session.load_campaign(start),false,true),"Restore previous edition during issue")
+    await frames(4)
+    check(game.state.campaign.version==5 and game.state.people.size()==100,"Exact inhabitants edition")
+    check(not game.state.has("shift") and not game.spaces.shift and not game.spaces.approach,
+        "No active shift or quay notice in V5")
+    check(game.yard.pawn==pawn and not pawn.body_mesh.inductor_equipped and pawn.contacts.grip==null,
+        "Clear equipment presentation on changing editions")
+    check(JSON.parse_string(session.advance_days(1000)).ok,"Advance original inhabitants rules")
+    check(not path.is_empty() and JSON.parse_string(session.save_campaign(path)).ok,"Export native V5 millennium")
 
 func restored_position() -> Vector3:
     var safe: Dictionary = game.state.shift.local.definition.shift.safe

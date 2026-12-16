@@ -9,14 +9,21 @@ func _run() -> void:
     var game = preload("res://main.tscn").instantiate()
     root.add_child(game)
     await frames(30)
-    check(game.state.campaign.version == 5 and not game.population.bodies.is_empty(), "V5 live bodies")
+    check(game.state.campaign.version == 6 and not game.population.bodies.is_empty() and game.spaces.approach != null, "V6 live bodies and quay notice")
+    var previous := OS.get_environment("VELIN_V5_START_SAVE")
+    if previous:
+        check(game._receive(game.bridge.load_campaign(previous),false,true), "Load actual v5")
+        await frames(8)
+        check(game.state.campaign.version == 5 and not game.population.bodies.is_empty(), "V5 live bodies")
+        check(not game.state.has("shift") and not game.spaces.approach,"V5 has no incident contact")
+    var start_version := int(game.state.campaign.version)
     if OS.get_cmdline_user_args().has("--inspect-residents"):
         if not game.resident_inspector:
             push_error("Use the debug extension for the resident inspector check")
             quit(1)
             return
         await key(KEY_F1)
-        check(game.resident_inspector.visible and game.resident_inspector.label.text.contains(game.active_person().name), "Inspect v5 residents and identify the player")
+        check(game.resident_inspector.visible and game.resident_inspector.label.text.contains(game.active_person().name), "Inspect district residents and identify the player")
         await key(KEY_TAB)
         check(game.journal.visible and not game.resident_inspector.visible, "Journal controls stay accessible")
         await key(KEY_F1)
@@ -40,5 +47,5 @@ func _run() -> void:
     check(JSON.parse_string(game.bridge.save_campaign(slot + ".after.db")).ok, "Resave")
     if failures == 0:
         if game.resident_inspector: print("Closed the inspector for the journal and legacy load")
-        print("Loaded the v4 indoor job into a running v5 scene, crossed, advanced one legacy day and saved under v4")
+        print("Loaded the v4 indoor job into a running v%d scene, crossed, advanced one legacy day and saved under v4" % start_version)
     quit(1 if failures else 0)

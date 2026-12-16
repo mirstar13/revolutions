@@ -35,12 +35,19 @@ func enter(host: Node3D) -> void:
     setup_action(state.appearances)
     var slip := point(definition.desk)
     room.box(slip + Vector3(0,.01,0), Vector3(2.6,.02,.16), room.paint("#cc9955"))
-    room.lettering("EAST QUAY   /   X", slip + Vector3(0,1.9,1.4),.004,Color("#f8ecd5"))
-    room.prop("industrial/models/steel_locker",slip+Vector3(1.48,0,-.55),-.48)
+    var sign_at := slip + Vector3(0,2.75,1.3)
+    var metal := room.paint("#375955")
+    for x in [-1.25,1.25]:
+        room.pipe(sign_at+Vector3(x,.23,0),sign_at+Vector3(x,1.8,0),.035,metal)
+    room.box(sign_at,Vector3(3.0,.48,.1),metal)
+    room.lettering("EAST QUAY   /   X",sign_at+Vector3.FORWARD*.06,.004,Color("#f8ecd5")).rotation.y = PI
+    var locker := slip+Vector3(-1.6,0,-.8)
+    room.prop("industrial/models/steel_locker",locker,.58)
+    game.yard._collision_box(room,locker+Vector3.UP*.41,Vector3(1,.82,.64))
     project()
     restore_cast()
     game.yard._position_prompt(true,-110)
-    game.yard.note.text = "V  View   ·   Click  Kestrel   ·   E  Use   ·   X  Leave at slip   ·   Tab  Journal"
+    game.yard.note.text = "V  View   ·   Click  Kestrel   ·   F  Lift / set down   ·   E  Use   ·   X  Leave at slip   ·   Tab  Journal"
     game.yard.notice_time = 0
 
 func footstep(surface: StringName, strength: float) -> void:
@@ -57,6 +64,7 @@ func _exit_tree() -> void:
     for camera in [pawn.eyes,pawn.chase]:
         camera.environment = null
     equipped = false
+    handling.release()
     if is_instance_valid(held):
         update_grip()
         held.free()
@@ -66,8 +74,10 @@ func _exit_tree() -> void:
 func project() -> void:
     state = game.state
     phase = state.shift.phase
+    guard.get_child(0).inductor_equipped = phase == "Begin"
     equipped = phase in ["Begin","Repelled"] and state.shift.hands_free and \
         state.inventory.get("issued",[]).any(func(item): return item.id == definition.inductors[0])
+    if not equipped: handling.release()
     update_grip()
     pause_open = game.journal.visible
 
@@ -91,14 +101,17 @@ func update_caption() -> void:
 
 func interact(key: int) -> String:
     if pause_open or pawn.fall_time > 0: return ""
-    if not state.shift.hands_free and phase not in ["Escaped","Overrun"]:
+    var needs_issue: bool = phase == null or phase in ["Discover","Begin"] or (phase == "Repelled" and not rail.broken)
+    if needs_issue and not state.shift.hands_free:
         return "Free your hands in Velin before using the slip equipment."
+    if key == KEY_F and equipped: handle_case()
+    if handling.held: return "F   Set down the tool case"
     if phase == null or phase == "Discover":
         if game.yard._near(point(definition.desk),definition.contact.radius_cm*.01):
             if key == KEY_E and act("Begin"):
                 say("Mara   /   I'm behind the intake rail. Watch Orra's signal.")
             return "E   Accept Kestrel and help Mara"
-        return "Mara   /   They sealed us in. The slip locker has a Kestrel."
+        return "Mara   /   Orra sealed me in. The slip locker has a Kestrel."
     if phase == "Repelled" and rail.broken and game.yard._near(point(definition.station),definition.contact.radius_cm*.01):
         if key == KEY_E: release_worker()
         return "E   Call Mara through"

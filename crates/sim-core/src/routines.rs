@@ -1,4 +1,4 @@
-//! Velin v5. One reservation and at most one suspended assignment per resident.
+//! Velin v5 and v6. One reservation and at most one suspended assignment per resident.
 //! The caller supplies observations only for the mounted space. Strategic skips
 //! run the same state machine with distance-based travel in all spaces.
 use crate::{spatial::Site, *};

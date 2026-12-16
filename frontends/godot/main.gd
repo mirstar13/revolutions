@@ -403,6 +403,7 @@ func _yard_action(action: String, at: Vector3) -> void:
         if state.shift.phase == null and not _receive(bridge.shift_contact(state.shift.id,"Discover",Vector2i(x_cm,z_cm))):
             return
         yard.flash_notice(state.shift.report.replace(". ",".\n"),true)
+        yard._position_prompt(true,-136)
         return
     if action == "ReadQuarterNotice":
         yard.flash_notice(yard.block.quarter.notice())

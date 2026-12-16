@@ -1,0 +1,8 @@
+STREET version=5.0 mount_us=143210 ready_us=290625
+STREET version=6.0 mount_us=245378 ready_us=386218
+STREET version=5.0 mount_us=139988 ready_us=286030
+STREET version=6.0 mount_us=217255 ready_us=351179
+STREET version=5.0 mount_us=163722 ready_us=317769
+DAY version=5.0 accepted=80 rejected=0 failures=0 resident_us median=1226.5 p95=4658.0 max=7231.0
+STREET version=6.0 mount_us=408933 ready_us=568213
+DAY version=6.0 accepted=80 rejected=0 failures=0 resident_us median=1261.0 p95=5466.0 max=14587.0

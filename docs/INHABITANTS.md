@@ -1,5 +1,7 @@
 # Living physical inhabitants · M2.7D
 
+> This page records the reviewed v5 baseline. [Velin v6](M2.7E.md) retains this cadence and adds the optional Salt House incident. The owner checks below remain open.
+
 [Continuous morning](inhabitants/morning.mp4) · [Windows setup](../README.md#windows-launch) · [Comparison](#rendering-comparison) · [Windows measurements](#windows-measurements) · [Tests](TESTING.md#living-physical-inhabitants) · [Raw results](inhabitants/benchmarks)
 
 Work started on [736839f](https://github.com/mirstar13/revolutions/commit/736839fcca21fed5142acdcc9a40de38c1b461d9) on `main`. The review branch is `living-velin-inhabitants`. Start a new campaign for v5. Saves from versions 1–4 keep their own rules. Development snapshots made before the v5 locker and activity-location bindings need their original branch revision. See the [archived inputs](inhabitants/benchmarks) for details.

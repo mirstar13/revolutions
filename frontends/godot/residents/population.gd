@@ -127,6 +127,8 @@ func counts(game: Node3D) -> Vector3i:
     if follower and follower.mounted:
         if follower.mode() == "Following": physical += 1
         else: light += 1
+    # The two assigned people use the active encounter rig in this space.
+    if game.spaces.shift: physical += 2
     if not game.spaces.room:
         light += game.yard.block.street_residents.size()
         if game.yard.block.plaza.steward: light += 1

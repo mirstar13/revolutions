@@ -633,6 +633,7 @@ impl World {
                     .local_site(actor.id)
                     .ok_or("unknown fixture location")?;
                 self.change_furniture(location, &id, action, at)?;
+                audience = self.fixture_audience(&id, actor.id);
                 EventKind::FurnitureChanged { id, action }
             }
             Command::Quay { action, at } => {

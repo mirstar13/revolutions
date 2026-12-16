@@ -110,3 +110,7 @@ At the desk, **G** starts relay doubles. Elo brings his separately issued relay 
 ### Isolated sunlight comparison
 
 Run the ordinary preset twice from the same camera. Set `REVOLUTION_BENCH_NO_SUN_SHADOWS=1` for the second run. On the same 800 × 600 llvmpipe setup, 120 sampled frames with shadows had median/P95 frame times of 26.00/34.33 ms and 485 draw calls. Disabling sun shadows yielded 25.21/41.33 ms and 273 calls. Median render CPU time changed from 22.53 to 21.17 ms. The high-percentile result did not justify changing the lighting default.
+
+## Salt House in ordinary Velin
+
+Run the [M2.7E owner checks](M2.7E.md#owner-verification) with both reference smoke suites. Start the default scene as Mira for the integrated incident. Verify the street notice, safe refusal of entry while Neri follows, voluntary issue, both camera views, the amber warning, dodge, handling a case, the damaged seal and Mara's walk to the slip. On a second run let the warning land. Check that the journal records the overrun and leaving for the clinic remains possible. Inspect each ending as Mira and as a resident who stayed outside.

@@ -32,6 +32,7 @@ var heat := 0.0
 var message_time := 0.0
 var reduced := false
 var walking_out := false
+var lane := 0.0
 var patrol_clock := 0.0
 var pause_open := false
 var debris_cases: Array[RigidBody3D] = []
@@ -72,8 +73,8 @@ func setup_action(looks: Dictionary) -> void:
     handling.pawn = pawn
     add_child(handling)
     handling.add_child(handling.audio)
-    guard = character(preload("res://assets/characters/Orra.glb"),patrol, looks.get(str(int(definition.helper)),{}))
-    worker = character(preload("res://assets/characters/Mara.glb"),intake, looks.get(str(int(definition.witness)),{}))
+    guard = character("res://assets/characters/Orra.glb",patrol, looks.get(str(int(definition.helper)),{}))
+    worker = character("res://assets/characters/Mara.glb",intake, looks.get(str(int(definition.witness)),{}))
     guard.set_meta("person_id",definition.helper)
     worker.set_meta("person_id",definition.witness)
     var guard_figure: Figure = guard.get_child(0)
@@ -96,13 +97,13 @@ func setup_action(looks: Dictionary) -> void:
     warning_mark = room.box(Vector3.ZERO,Vector3(1.7,0.025,1.7),room.paint("#b88a49"))
     warning_mark.hide()
 
-func character(model:PackedScene,at:Vector3,look:Dictionary) -> CharacterBody3D:
+func character(reference:String,at:Vector3,look:Dictionary) -> CharacterBody3D:
     var npc := CharacterBody3D.new()
     npc.collision_layer = 4
     npc.collision_mask = 1
     var figure := Figure.new()
-    figure.presentation = model
     if look: figure.dress(look)
+    else: figure.presentation = load(reference)
     npc.add_child(figure)
     var c := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
@@ -131,9 +132,9 @@ func update_grip() -> void:
     if not equipped:
         held.hide()
         pawn.body_mesh.inductor_equipped = false
+        pawn.contacts.asymmetric_grip = false
         if pawn.contacts.grip == held:
             pawn.contacts.grip = null
-            pawn.contacts.asymmetric_grip = false
             pawn.body_mesh.set_grasp(0)
         return
     var on_weapon := handling.held == null
@@ -227,10 +228,12 @@ func fire() -> void:
         alert = maxf(0,alert-0.8)
         if stagger >= 2 and act("Repelled"):
             guard.get_child(0).start_fall(guard,Vector3(0.35,0,-0.7))
-            say("Mara   /   The rail! Break the seal.")
+            say("Mara   /   Is it safe to come through?" if rail.broken else "Mara   /   The rail! Break the seal.")
     elif hit.get("collider") == rail and not rail.broken:
-        var origin := Vector2i(roundi(pawn.position.x*100),roundi(pawn.position.z*100))
-        var contact := Vector2i(roundi(end.x*100),roundi(end.z*100))
+        var local_origin := to_local(pawn.global_position)
+        var local_hit := to_local(end)
+        var origin := Vector2i(roundi(local_origin.x*100),roundi(local_origin.z*100))
+        var contact := Vector2i(roundi(local_hit.x*100),roundi(local_hit.z*100))
         if receive(bridge.discharge_seal(rail.instance_id,definition.inductors[0],origin,contact)):
             rail.set_broken(true,true)
             burst.discharge(end,rail.fragments+debris_cases,cam)
@@ -242,6 +245,10 @@ func fire() -> void:
 func release_worker() -> void:
     if phase == "Repelled" and rail.broken and act("Escaped"):
         walking_out = true
+        if definition.has("shift"):
+            # Pick the free half of the two-metre opening once, so Mara
+            # doesn't push the caller down the pump floor or weave on turns.
+            lane = .78 if to_local(pawn.global_position).x < threshold.x else -.78
         say("Mara   /   I'll tell the morning shift who opened that door.",7)
 
 func _process(_delta:float) -> void:
@@ -273,11 +280,11 @@ func _physics_process(dt:float) -> void:
         figure.pose(0.48 if heat==0 else 0.0,true,false,heat>0)
         var eye := guard.global_position+Vector3.UP*1.35
         var visible_target: bool = ray(eye,pawn.global_position+Vector3.UP,[guard.get_rid()]).get("collider") == pawn
-        if warning or (visible_target and pawn.position.z < 4.0): alert += dt
+        if warning or (visible_target and facing.z < 4.0): alert += dt
         if alert >= 2.8 and not warning:
             warning = true
             warned_at = pawn.global_position
-            warning_mark.position = Vector3(warned_at.x,0.025,warned_at.z)
+            warning_mark.position = Vector3(facing.x,0.025,facing.z)
             warning_mark.show()
             figure.animate_signal()
             audio.play_contact(eye,&"metal",0.9,1.7)
@@ -294,14 +301,28 @@ func _physics_process(dt:float) -> void:
             warning_mark.hide()
     else:
         warning_mark.hide()
-        if phase in ["Repelled","Escaped"] and figure.fall_time == 0:
-            figure.inductor_equipped = false
-            figure.pose(0,true,false,true)
+        if phase in ["Repelled","Escaped"]:
+            # The assigned marshal regains footing and withdraws to the same
+            # authored post used on remount. A fallen body is not a standing wall.
+            if definition.has("shift"):
+                guard.collision_layer = 0 if figure.fall_time > 0 else 4
+                var away := retreat - guard.position
+                away.y = 0
+                guard.velocity = away.limit_length(1.35*dt)/dt if figure.fall_time == 0 else Vector3.ZERO
+                guard.velocity.y = -1
+                guard.move_and_slide()
+            if figure.fall_time == 0:
+                figure.inductor_equipped = false
+                figure.pose(guard.velocity.slide(Vector3.UP).length(),true,false,true)
     if phase == "Begin":
         var crouch_in_cover := heat>0 or warning
         worker.get_child(0).pose(0,true,false,crouch_in_cover)
     if walking_out:
-        var target := threshold if worker.position.z < threshold.z - 0.01 else safe
+        var target := safe
+        if worker.position.z < threshold.z - .01:
+            target = threshold + Vector3.RIGHT * lane
+        elif lane != 0 and worker.position.z < rail.position.z + 1.69:
+            target = Vector3(threshold.x+lane,0,rail.position.z+1.7)
         var direction := Vector3(target.x-worker.position.x,0,target.z-worker.position.z)
         worker.velocity = direction.limit_length(1.8*dt)/dt
         worker.move_and_slide()
