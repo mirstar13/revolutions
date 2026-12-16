@@ -76,6 +76,31 @@ fn restore(w: &World) -> World {
     assert_eq!(&copy, w);
     copy
 }
+
+#[test]
+fn v5_rejects_reinterpreted_routines_and_keeps_its_own_contacts() {
+    let original = campaign::velin_v5(42).unwrap();
+    let bytes = original.canonical_bytes().unwrap();
+    let mut future: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    // Still inside the room and close enough for contact, but a different rule.
+    let x = &mut future["scenario"]["campaign"]["routines"]["places"]["Breakfast"]["at"]["x"];
+    assert_eq!(*x, -2350);
+    *x = (-2349).into();
+    let reject = |raw: &serde_json::Value| {
+        World::from_snapshot(&serde_json::to_vec(raw).unwrap()).unwrap_err()
+    };
+    assert!(reject(&future).contains("routine definition does not match Velin v5"));
+    future["scenario"]["campaign"]["version"] = 6.into();
+    assert!(reject(&future).contains("incompatible"));
+    let mut restored = World::from_snapshot(&bytes).unwrap();
+    assert_eq!(
+        restored.goal(OREN).unwrap().unwrap().destination.at.x,
+        -2350
+    );
+    restored.advance(1).unwrap();
+    assert_eq!(restored.replay().unwrap(), restored);
+}
+
 #[test]
 fn shift_survives_mounts_suspension_restore_and_one_ledger_settlement() {
     let mut w = campaign::velin(42).unwrap();

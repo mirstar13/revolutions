@@ -61,7 +61,7 @@ impl Campaign {
             return Err("incompatible or incomplete Velin campaign".into());
         }
         if let Some(plan) = &self.routines {
-            plan.validate(s)?;
+            plan.validate(self.version, s)?;
         }
         Ok(())
     }
@@ -93,9 +93,13 @@ fn v4_layout() -> Result<&'static SpatialLayout> {
 }
 
 pub fn velin(seed: u64) -> Result<World> {
+    velin_v5(seed)
+}
+
+pub fn velin_v5(seed: u64) -> Result<World> {
     let mut recipe = manifest(V4)?;
     recipe.campaign.version = 5;
-    recipe.campaign.routines = Some(routines::plan()?.clone());
+    recipe.campaign.routines = Some(routines::definition(recipe.campaign.version)?.clone());
     build(seed, recipe)
 }
 

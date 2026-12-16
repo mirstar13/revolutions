@@ -83,12 +83,22 @@ pub(crate) struct Plan {
     residents: Vec<Resident>,
 }
 
-pub(crate) fn plan() -> Result<&'static Plan> {
+// This is an allowlist for construction and validation only. A new edition
+// needs its own source, fingerprint and explicit campaign version.
+pub(crate) fn definition(version: u32) -> Result<&'static Plan> {
+    if version != 5 {
+        return Err(format!("unsupported resident routine version {version}"));
+    }
+    const V5: &str = include_str!("../../../scenarios/velin_v5_routines.toml");
+    const SHA256: &str = "ed50b30a7e01d9a625c3d0474159aca33561449e5206b6e1e0b46549424ff4b4";
     static CONTENT: std::sync::OnceLock<Result<Plan>> = std::sync::OnceLock::new();
     CONTENT
         .get_or_init(|| {
-            toml::from_str(include_str!("../../../scenarios/velin_routines.toml"))
-                .map_err(|e| e.to_string())
+            let source = V5.replace("\r\n", "\n");
+            if format!("{:x}", Sha256::digest(source.as_bytes())) != SHA256 {
+                return Err("compiled Velin v5 routine definition changed".into());
+            }
+            toml::from_str(&source).map_err(|e| e.to_string())
         })
         .as_ref()
         .map_err(Clone::clone)
@@ -117,13 +127,17 @@ impl Plan {
         Ok(map.district)
     }
 
-    pub(crate) fn validate(&self, s: &Scenario) -> Result<()> {
+    pub(crate) fn validate(&self, version: u32, s: &Scenario) -> Result<()> {
+        if self != definition(version)? {
+            return Err(format!(
+                "routine definition does not match Velin v{version}"
+            ));
+        }
         let map = s.spatial.as_ref().ok_or("missing routine district")?;
-        if self != plan()?
-            || map
-                .rooms
-                .iter()
-                .any(|r| !r.building.is_empty() && !self.buildings.contains_key(&r.building))
+        if map
+            .rooms
+            .iter()
+            .any(|r| !r.building.is_empty() && !self.buildings.contains_key(&r.building))
             || self
                 .buildings
                 .values()
@@ -366,6 +380,14 @@ impl SpatialLayout {
 type Attendance = (Vec<PersonId>, Vec<PersonId>);
 
 impl World {
+    // Scenario validation precedes construction, restoration and replay.
+    // Execute the campaign's own immutable contacts, including in history.
+    fn routine_plan(&self) -> Result<&Plan> {
+        self.campaign()
+            .and_then(|c| c.routines.as_ref())
+            .ok_or_else(|| "missing campaign routine definition".into())
+    }
+
     pub fn routines(&self) -> Option<&Clock> {
         self.routines.as_ref()
     }
@@ -405,7 +427,7 @@ impl World {
         let Some(task) = agent.task else {
             return Ok(None);
         };
-        let site = &plan()?.places[&task.place];
+        let site = &self.routine_plan()?.places[&task.place];
         Ok(Some(self.spatial_layout().ok_or("no map")?.leg(
             &agent.position.space,
             site,
@@ -419,7 +441,7 @@ impl World {
         }
         let mut clock = self.routines.take().unwrap_or_default();
         clock.interval = 0;
-        let layout = plan()?;
+        let layout = self.routine_plan()?;
         for a in clock.agents.values_mut() {
             // Shift duties expire at closing. A late arrival home must not
             // wake up or lose the bed reservation at the accounting boundary.
@@ -490,8 +512,9 @@ impl World {
         outcome: Outcome,
         fatigue: u8,
     ) -> Result<()> {
-        let location =
-            plan()?.location(self.spatial_layout().ok_or("missing map")?, &a.position)?;
+        let location = self
+            .routine_plan()?
+            .location(self.spatial_layout().ok_or("missing map")?, &a.position)?;
         let mut condition = self
             .character_condition(id)
             .ok_or("no resident condition")?;
@@ -543,14 +566,14 @@ impl World {
         let shift = clock.interval < CLOSE;
         // A successor outside the usual cohort takes the public post, even
         // when they were previously only a lightweight street presentation.
-        let mut roster = std::borrow::Cow::Borrowed(plan()?.residents.as_slice());
+        let mut roster = self.routine_plan()?.residents.clone();
         let officer = self.institutions[&self.scenario.clinic].officer;
         if !roster.iter().any(|r| r.person == officer)
             && self.player_character != Some(officer)
             && !self.is_accompanying(officer)
         {
-            roster.to_mut().push(Resident::clinic_staff(officer));
-            let market = &plan()?.places[&Market];
+            roster.push(Resident::clinic_staff(officer));
+            let market = &self.routine_plan()?.places[&Market];
             clock.agents.entry(officer).or_insert_with(|| {
                 let mut start = market.clone();
                 if let Some(companion) = self
@@ -576,7 +599,7 @@ impl World {
                 && self.player_character != Some(id)
                 && !self.is_accompanying(id)
             {
-                roster.to_mut().push(Resident::clinic_staff(id));
+                roster.push(Resident::clinic_staff(id));
             } else if let Some(task) = a.task {
                 let fatigue = self.character_condition(id).ok_or("no condition")?.fatigue;
                 self.outcome(
@@ -592,7 +615,7 @@ impl World {
             .agents
             .retain(|id, _| roster.iter().any(|r| r.person == *id));
         // Revoke invalid reservations before selecting replacements.
-        for r in roster.iter() {
+        for r in &roster {
             let Some(a) = clock.agents.get_mut(&r.person) else {
                 continue;
             };
@@ -646,7 +669,7 @@ impl World {
             .values()
             .filter_map(|a| a.task.map(|t| t.place))
             .collect();
-        for r in roster.iter() {
+        for r in &roster {
             let id = r.person;
             let Some(a) = clock.agents.get_mut(&id) else {
                 continue;
@@ -707,7 +730,7 @@ impl World {
                 }
                 self.fail(id, a, place, Reason::Occupied)?;
                 if matches!(place, Treatment | Waiting)
-                    && a.position.space == plan()?.places[&place].space
+                    && a.position.space == self.routine_plan()?.places[&place].space
                     && !a.abandoned
                     && reserved.insert(r.public)
                 {
@@ -784,7 +807,11 @@ impl World {
             return Ok(());
         };
         let map = self.spatial_layout().ok_or("missing map")?;
-        let goal = map.leg(&a.position.space, &plan()?.places[&task.place], task.place)?;
+        let goal = map.leg(
+            &a.position.space,
+            &self.routine_plan()?.places[&task.place],
+            task.place,
+        )?;
         let at = if let Some(s) = sample {
             if task.place != s.place
                 || !map.contains(&a.position.space, s.at)
@@ -873,7 +900,8 @@ impl World {
         clock.interval += 1;
         self.routines = Some(clock);
         if let Some((actor, at)) = stowing {
-            let transfer = plan()?
+            let transfer = self
+                .routine_plan()?
                 .residents
                 .iter()
                 .find(|r| r.person == actor)

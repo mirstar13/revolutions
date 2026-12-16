@@ -57,7 +57,7 @@ Mira remains person 1. The civic steward projection still follows the separate c
 
 ## Execution and persistence
 
-[Plan](../scenarios/velin_routines.toml) · [Rust clock](../crates/sim-core/src/routines.rs) · [Spatial authority](../crates/sim-core/src/spatial.rs) · [Local execution](../frontends/godot/residents) · [Bridge](../adapters/godot-extension/src/lib.rs)
+[Plan](../scenarios/velin_v5_routines.toml) · [Rust clock](../crates/sim-core/src/routines.rs) · [Spatial authority](../crates/sim-core/src/spatial.rs) · [Local execution](../frontends/godot/residents) · [Bridge](../adapters/godot-extension/src/lib.rs)
 
 1. Rust checks the scheduled day, employment, actual office, condition, availability, custody and previous attendance. It revokes invalid reservations first. Recovery takes priority, followed by eligible storage, an early meal, an unfinished shift or available duty, and home or public time. Stable roster order breaks ties. The selected reason remains inspectable.
 2. The task identifies the intended activity and owns a single named contact. Only one active task can reserve a place. A suspended task keeps its progress and releases its contact. A resident may be travelling, performing, interrupted, retrying after failure, or finished and off duty. Progress counts intervals at the station after arrival.
