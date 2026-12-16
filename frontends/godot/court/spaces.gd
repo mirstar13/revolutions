@@ -94,7 +94,10 @@ func interact(game: Node3D, key := 0) -> String:
     var at: Vector3 = pawn.position
     var door := room.door_at(at-room.position)
     if not door.is_empty():
-        if key==KEY_E: room.toggle(door)
+        if key==KEY_E:
+            var occupants: Array = game.population.bodies.values()
+            if yard.companion and yard.companion.mounted: occupants.append(yard.companion)
+            room.toggle(door,occupants)
         return "E   Close door" if door.open else "E   Slide open"
     var fixture: Dictionary = yard.fixture_contact()
     if not fixture.is_empty():

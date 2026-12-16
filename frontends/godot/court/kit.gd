@@ -146,9 +146,24 @@ func door_at(at: Vector3) -> Dictionary:
         if at.distance_to(d.at)<1.9: return d
     return {}
 
-func toggle(d: Dictionary) -> void:
-    var p: Vector3 = yard.pawn.global_position - global_position - d.at
-    if d.moving or (absf(p.z)<.5 and absf(p.x)<1.24): return
+func passage_ahead(at: Vector3, destination: Vector3) -> Dictionary:
+    for d in doors:
+        var center: Vector3 = global_position + d.at
+        var relative := at - center
+        if absf(relative.x) > 1.06 or absf(relative.z) > 1.25: continue
+        if d.moving or (not d.open and relative.z * (destination.z - center.z) <= .04):
+            return d
+    return {}
+
+func in_passage(d: Dictionary, actor: Node3D) -> bool:
+    var gap: Vector3 = actor.global_position - global_position - d.at
+    return absf(gap.z)<.5 and absf(gap.x)<1.24
+
+func toggle(d: Dictionary, occupants: Array = []) -> void:
+    if d.moving or in_passage(d, yard.pawn): return
+    if d.open:
+        for actor in occupants:
+            if in_passage(d, actor): return
     d.moving = true
     d.open = not d.open
     var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)

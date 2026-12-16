@@ -70,6 +70,29 @@ func _run() -> void:
     await frames(25)
     check(neri.position.distance_to(entry) > .5, "Neri physically follows indoors")
     check(JSON.parse_string(scene.bridge.save_campaign(path)).ok, "Save with Neri inside")
+    # Leave a gap in the footstep trail so that a sliding door can close
+    # between Mira and Neri. Both must still traverse it under collision.
+    await move_axis(pawn, 0, 1.52)
+    await move_axis(pawn, 2, 24.15)
+    await move_axis(pawn, 0, 2.4)
+    var door: Dictionary = scene.spaces.room.doors[0]
+    await key(KEY_E)
+    await frames(30)
+    check(door.open and not door.moving, "Open the treatment room")
+    neri.paused = true
+    await move_axis(pawn, 2, 21.85)
+    await key(KEY_E)
+    await frames(30)
+    check(not door.open and neri.position.z > door.at.z, "Separated by the shut door")
+    neri.paused = false
+    for frame in 100:
+        if door.open and not door.moving and absf(neri.position.z-door.at.z)<.2: break
+        await physics_frame
+    check(absf(neri.position.z-door.at.z)<.2, "Neri walks through the opening")
+    await key(KEY_E)
+    check(door.open and not door.moving, "Cannot close a panel on the companion")
+    await frames(30)
+    check(door.open and neri.position.z < door.at.z, "Neri reopens the ordinary door and follows")
     check(scene._receive(scene.bridge.load_campaign(path), false, true), "Reload the party inside")
     check(neri.position.y > 39 and neri.position.distance_to(pawn.position) < 1.4, "No detached companion on reload")
     await key(KEY_X)

@@ -14,8 +14,10 @@ var footsteps: Array[Vector3] = []
 var last_step: Vector3
 var paused := false
 var mounted := true
+var room: Node3D
 
-func show_in_space(here: bool, arrived: bool) -> void:
+func show_in_space(here: bool, arrived: bool, interior: Node3D) -> void:
+    room = interior
     mounted = here
     visible = here
     paused = yard.paused or not here
@@ -113,6 +115,13 @@ func _physics_process(delta: float) -> void:
     var keep_distance := footsteps.is_empty() and direction.length() < GAP
     var avoid_automaton: bool = player.y < 20 and yard.model.route == null and target.distance_to(yard._position("automaton")) < yard.model.hazard_cm * 0.01 + 0.25
     var motion := Vector3.ZERO
+    if room and not keep_distance:
+        # A player can close an ordinary door after leaving footsteps.
+        # Retain the trail and wait until the sliding panel clears it.
+        var door: Dictionary = room.passage_ahead(global_position,target)
+        if not door.is_empty():
+            if not door.moving: room.toggle(door)
+            keep_distance = true
     if not keep_distance and not avoid_automaton:
         motion = direction.normalized() * 5.3
         if motion.length_squared() > 0.01:

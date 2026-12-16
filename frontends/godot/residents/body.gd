@@ -105,17 +105,15 @@ func retry(why: String) -> void:
 
 func use_door(room: Node3D, next: Vector3) -> bool:
     if not room: return false
-    for d in room.doors:
-        var relative: Vector3 = position - room.position - d.at
-        if absf(relative.x) > 1.06 or absf(relative.z) > 1.25: continue
-        if d.moving: return true
-        if not d.open and relative.z * (next.z - d.at.z) <= .04:
-            room.toggle(d)
-            if d.moving:
-                door_actions += 1
-                actions.reach(room.position + d.at + Vector3(.61,.95,.1*signf(relative.z)))
-            return true
-    return false
+    var d: Dictionary = room.passage_ahead(global_position, next)
+    if d.is_empty(): return false
+    if not d.moving:
+        room.toggle(d)
+        if d.moving:
+            door_actions += 1
+            var center: Vector3 = room.global_position + d.at
+            actions.reach(center + Vector3(.61,.95,.1*signf(global_position.z-center.z)))
+    return true
 
 func walk(room: Node3D, delta: float) -> Vector3:
     if status == "Retry":
