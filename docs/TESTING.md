@@ -326,7 +326,7 @@ export REVOLUTION_INHABITANTS_SMOKE_SAVE=/tmp/velin-morning.db
 export REVOLUTION_RESIDENT_CASE_SAVE=/tmp/velin-borrowed.db
 export REVOLUTION_RESIDENT_OFFICE_SAVE=/tmp/velin-handover.db
 cargo test --locked -p sim-cli --test cli resident_
-bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke inhabitants_smoke continuity_smoke
+bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke inhabitants_smoke continuity_smoke recovery_smoke
 cargo test --locked -p sim-cli --test cli current_v5_velin_1000_day_digest
 cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_INHABITANTS_SMOKE_SAVE"
 cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_RESIDENT_CASE_SAVE.after.db"
@@ -372,7 +372,7 @@ export REVOLUTION_RESIDENT_OFFICE_SAVE="$out/office.db"
 export REVOLUTION_INHABITANTS_SMOKE_SAVE="$out/route.db"
 cargo test --locked -p sim-core --test inhabitants
 cargo test --locked -p sim-cli --test cli resident_
-bash tools/test-godot.sh inhabitants_smoke continuity_smoke companion_smoke
+bash tools/test-godot.sh inhabitants_smoke continuity_smoke recovery_smoke companion_smoke
 cargo run --locked -p sim-cli -- replay --save "$out/route.db"
 cargo run --locked -p sim-cli -- replay --save "$out/case.db.after.db"
 godot --headless --path frontends/godot --fixed-fps 60 --script continuity_smoke.gd -- --inspect-residents
@@ -387,6 +387,7 @@ cargo run --locked -p sim-cli -- replay --save "$out/rest.db"
 
 * `inhabitants_smoke.gd` sets up the observer through two authorized crossings. From there it drives Mira with the gameplay inputs. Check actual capsule displacement, staircase descent, the sliding door, staff and companion arrivals, suspended work, identical progress on resumption, attendance and homecoming. The script never sets a resident position. The resulting save includes externally observed contact batches for independent CLI replay.
 * `continuity_smoke.gd` replaces the main scene and reloads SQLite during travel, performance, interruption and abstract execution. It covers travel credit, repeated activation, real furniture, a moved rigid body, a fully blocked corridor, an occupied threshold, resupply, a personal case and an actual change of officer. With `--inspect-residents` it also checks read-only selection.
+* `recovery_smoke.gd` injects an old observation while packing, then two consecutive stale projections and invalid physical checkpoints. Check a single rebuild, a visible pause without retries, manual retry, load while paused and identical settlement to a clean save. The Rust test `v5_rejects_reinterpreted_routines_and_keeps_its_own_contacts` rejects a one-centimetre change to breakfast and an unsupported edition.
 * `companion_smoke.gd` checks the existing outdoor orders and joint crossings. Close the sliding door behind Mira and check that Neri reopens it. An occupied threshold must prevent the panel from closing on either person.
 * `inhabitants_benchmark.gd` continues the observed journey through day settlement. Verify the remaining rest progress or exactly one completed rest. It reports frame intervals and the slowest frame per space only with a rendering display. Headless measurements cover simulation and navigation. See the [extension privacy check](inhabitants/benchmarks#extension-privacy) for an ordinary day with the release build.
 * Both native jobs also run the route with an eight Hz presentation step. This groups seven or eight physics ticks between draws. Each invitation or crossing uses one gameplay keypress, then checks the acknowledged order or destination. The slow-input check ends after settlement. Its timeout guard and missing-sample checks catch stalled routes. Keep this regression separate from the 20 Hz rendered measurements.

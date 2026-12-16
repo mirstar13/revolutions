@@ -156,7 +156,7 @@ Velin is the principal integrated campaign. Foundry 01 remains the independent d
 | M2.7A | Campaign consolidation and spatial foundations | Workshop route implemented for review |
 | M2.7B | Reusable character appearances and population presentation | [Campaign integration ready for visual and movement review](POPULATION.md) |
 | M2.7C | Connected buildings, rooms and interiors | [Three campaign buildings implemented. Human acceptance and hardware profiling open](BUILDINGS.md) |
-| M2.7D | Living physical inhabitants and autonomous activities | [Four residents and companion transitions implemented for review. Owner GPU and human playtesting open](INHABITANTS.md) |
+| M2.7D | Living physical inhabitants and autonomous activities | [Technically complete and ready for owner acceptance. Human playtesting and RTX 4050 measurements open](INHABITANTS.md#technical-acceptance) |
 | M2.7E | Narrative and action events within the ordinary campaign | Planned |
 | M2.7F | Institutional, social and historical consequences | Planned |
 | M2.7G | Environmental presentation, atmosphere and sound | Planned |
