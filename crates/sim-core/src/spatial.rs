@@ -320,6 +320,17 @@ impl World {
         {
             return Err("unavailable connection".into());
         }
+        if let Command::Cross { destination, .. } | Command::CrossTogether { destination, .. } =
+            &input.command
+            && self
+                .scenario
+                .encounters
+                .iter()
+                .any(|d| d.shift.as_ref().is_some_and(|s| &s.space == destination))
+            && input.actor != self.scenario.neutral_actor
+        {
+            return Err("unavailable slip crossing".into());
+        }
         let mut interiors = std::borrow::Cow::Borrowed(interiors);
         for (id, space) in residents {
             let layout = self.spatial_layout().ok_or("no local layout")?;

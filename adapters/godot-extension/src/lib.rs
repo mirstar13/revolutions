@@ -163,18 +163,20 @@ impl SimBridge {
                 looks[id.0.to_string()] =
                     serde_json::json!(world.appearance(id).ok_or("missing campaign appearance")?);
             }
-            if let Some(shift) = world.shift_report(actor)? {
-                if let Some(local) = &shift.local {
-                    for id in [Some(local.definition.helper), local.definition.witness]
-                        .into_iter()
-                        .flatten()
-                    {
-                        looks[id.0.to_string()] = serde_json::json!(
-                            world.appearance(id).ok_or("missing shift appearance")?
-                        );
-                    }
+            if let Some(shift) = &snapshot.shift
+                && let Some(local) = world
+                    .encounter_views(actor)?
+                    .into_iter()
+                    .find(|e| e.definition.id == shift.id)
+            {
+                for id in [Some(local.definition.helper), local.definition.witness]
+                    .into_iter()
+                    .flatten()
+                {
+                    looks[id.0.to_string()] =
+                        serde_json::json!(world.appearance(id).ok_or("missing shift appearance")?);
                 }
-                view["shift"] = serde_json::json!(shift);
+                view["shift"]["local"] = serde_json::json!(local);
             }
             view["appearances"] = looks;
             view["campaign"] = serde_json::json!(campaign);
@@ -317,7 +319,7 @@ impl SimBridge {
             let world = self.world.as_ref().ok_or("simulation not initialized")?;
             let encounter = sim_core::EncounterId(id);
             if world
-                .shift_report(world.player_controller().character)?
+                .shift_report(world.player_controller().character)
                 .is_none_or(|s| s.id != encounter)
             {
                 return Err("shift unavailable".into());

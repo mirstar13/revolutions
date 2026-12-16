@@ -66,7 +66,7 @@ func _exit_tree() -> void:
 func project() -> void:
     state = game.state
     phase = state.shift.phase
-    equipped = phase in ["Begin","Repelled"] and state.inventory.carried == null and \
+    equipped = phase in ["Begin","Repelled"] and state.shift.hands_free and \
         state.inventory.get("issued",[]).any(func(item): return item.id == definition.inductors[0])
     update_grip()
     pause_open = game.journal.visible
@@ -91,6 +91,8 @@ func update_caption() -> void:
 
 func interact(key: int) -> String:
     if pause_open or pawn.fall_time > 0: return ""
+    if not state.shift.hands_free and phase not in ["Escaped","Overrun"]:
+        return "Free your hands in Velin before using the slip equipment."
     if phase == null or phase == "Discover":
         if game.yard._near(point(definition.desk),definition.contact.radius_cm*.01):
             if key == KEY_E and act("Begin"):

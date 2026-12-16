@@ -606,7 +606,11 @@ impl World {
                     .iter()
                     .find(|d| d.id == encounter)
                     .ok_or("missing incident")?;
-                location = def.location;
+                if action != EncounterAction::Discover {
+                    location = def.location;
+                    people.push(helper);
+                    people.extend(partner);
+                }
                 if action == EncounterAction::Begin && def.shift.is_some() {
                     self.inventory
                         .as_mut()
@@ -614,8 +618,6 @@ impl World {
                         .issue_shift(def, actor.id)?;
                 }
                 self.record_incident_effort(action, actor.id, encounter)?;
-                people.push(helper);
-                people.extend(partner);
                 causes.extend(previous);
                 audience = Audience::Restricted(people.iter().copied().collect());
                 EventKind::EncounterChanged { encounter, action }

@@ -69,6 +69,8 @@ pub struct LocationView {
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct SnapshotView {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shift: Option<ShiftReport>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub furniture: Vec<FixtureView>,
     pub tick: u64,
@@ -175,6 +177,7 @@ impl World {
             })
             .collect();
         Ok(SnapshotView {
+            shift: actor.and_then(|id| self.shift_report(id)),
             furniture,
             tick: self.tick,
             exertion_stations: self.scenario.exertion,

@@ -81,15 +81,15 @@ pub struct ShiftSites {
     pub cabinet: ContainerId,
 }
 
-#[derive(Debug, Serialize)]
-pub struct ShiftReport<'a> {
+#[derive(Debug, Clone, Serialize)]
+pub struct ShiftReport {
     pub id: EncounterId,
     pub notice: YardPoint,
     pub phase: Option<EncounterAction>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub report: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub local: Option<EncounterView<'a>>,
+    pub report: Option<String>,
+    /// A stowed issue can coexist with a carried load, but cannot be used.
+    pub hands_free: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -186,6 +186,10 @@ impl EncounterAction {
                     at.require_contact(def.desk, def.contact.radius())
                 }
                 (None, Self::Begin) => at.require_contact(def.desk, def.contact.radius()),
+                (Some(Self::Begin), Self::Overrun) if def.shift.is_some() && at.z >= 525 => {
+                    // A warning starts before z=400 and reaches at most 125 cm.
+                    Err("outside the patrol warning area".into())
+                }
                 (Some(Self::Begin), Self::Repelled | Self::Overrun) => {
                     at.require_contact(def.station, 1600)
                 }
@@ -464,6 +468,11 @@ impl World {
         action: FurnitureAction,
     ) -> Result<()> {
         let def = self.seal_encounter(id);
+        if def.is_some_and(|d| d.shift.is_some())
+            && (self.player_character != Some(actor) || !self.hands_free(actor))
+        {
+            return Err("unavailable shift equipment".into());
+        }
         let prior = def
             .and_then(|d| self.latest_encounter(d))
             .map(|(e, phase)| (e.participants[0], phase));
@@ -471,9 +480,16 @@ impl World {
     }
 
     fn latest_encounter(&self, def: &EncounterDefinition) -> Option<(&Event, EncounterAction)> {
+        // Reading the quay notice is private to the reader. The marshal
+        // and witness join the history only once Mira intervenes.
+        let index = if def.shift.is_some() {
+            self.scenario.neutral_actor
+        } else {
+            def.helper
+        };
         self.history
             .people
-            .get(&def.helper)?
+            .get(&index)?
             .iter()
             .rev()
             .find_map(|id| {
@@ -534,56 +550,78 @@ impl World {
         score
     }
 
+    fn hands_free(&self, actor: PersonId) -> bool {
+        !self
+            .inventory
+            .as_ref()
+            .is_some_and(|i| i.carried(actor).is_some())
+            && !self
+                .district_view(Some(actor))
+                .is_some_and(|d| d.carrying > 0)
+            && !self
+                .waterfront_view(Some(actor))
+                .is_some_and(|w| w.carrying_spare)
+            && !self
+                .yard
+                .as_ref()
+                .zip(self.scenario.yard.as_ref())
+                .is_some_and(|(yard, map)| {
+                    yard.view(map, Some(actor)).cartridge == Some(yard::CartridgeStatus::Carried)
+                })
+    }
+
     fn encounter_available(&self, actor: PersonId, def: &EncounterDefinition) -> bool {
+        if def.shift.is_some() && !self.hands_free(actor) {
+            return false;
+        }
         def.requires_load
             .is_none_or(|id| self.inventory.as_ref().and_then(|i| i.carried(actor)) == Some(id))
     }
 
     /// The street gets a public contact, plus only information learned by this actor.
     /// The full action definition and cast are projected on the mounted floor only.
-    pub fn shift_report(&self, actor: PersonId) -> Result<Option<ShiftReport<'_>>> {
-        let Some((def, sites)) = self
+    pub fn shift_report(&self, actor: PersonId) -> Option<ShiftReport> {
+        let (def, sites) = self
             .scenario
             .encounters
             .iter()
-            .find_map(|d| d.shift.as_ref().map(|s| (d, s)))
-        else {
-            return Ok(None);
-        };
-        if actor != self.scenario.neutral_actor {
-            return Ok(None);
+            .find_map(|d| d.shift.as_ref().map(|s| (d, s)))?;
+        if actor != self.scenario.neutral_actor || !self.people.get(&actor)?.active {
+            return None;
         }
         let phase = self
             .latest_encounter(def)
             .filter(|(e, _)| e.audience.allows(actor))
             .map(|(_, a)| a);
-        let local = self
-            .encounter_views(actor)?
-            .into_iter()
-            .find(|e| e.definition.id == def.id);
+        let local = self.space(actor) == Some(&sites.space);
+        let opened = def
+            .exit_fixture
+            .as_ref()
+            .is_some_and(|id| self.broken_furniture.contains(id));
         let report = match phase {
             Some(EncounterAction::Escaped) => {
                 Some("Mara escaped to the loading slip. The intake seal is broken.")
             }
+            Some(EncounterAction::Overrun) if opened => Some(
+                "The seal broke, but Orra overran you. Mara remains under curfew. Canal Clinic offers care.",
+            ),
             Some(EncounterAction::Overrun) => {
                 Some("Orra overran you. Mara remains under curfew. Canal Clinic offers care.")
             }
-            Some(EncounterAction::Repelled)
-                if def
-                    .exit_fixture
-                    .as_ref()
-                    .is_some_and(|id| self.broken_furniture.contains(id)) =>
-            {
+            Some(EncounterAction::Repelled) if opened => {
                 Some("The rail is open. Call Mara through at the intake.")
             }
             Some(EncounterAction::Repelled) => {
                 Some("Orra fell back. Break the intake seal to free Mara.")
             }
+            Some(EncounterAction::Begin) if opened => {
+                Some("The intake rail is open. Orra still stands between Mara and the slip.")
+            }
             Some(EncounterAction::Begin) => {
                 Some("Kestrel issued. Get past Orra and bring Mara out of Salt House.")
             }
             _ if phase.is_some()
-                || local.is_some()
+                || local
                 || self.history.people.get(&actor).is_some_and(|events| {
                     events.iter().any(|id| {
                         matches!(&self.events[id.0 as usize-1].kind,
@@ -595,13 +633,13 @@ impl World {
             }
             _ => None,
         };
-        Ok(Some(ShiftReport {
+        Some(ShiftReport {
             id: def.id,
             notice: sites.notice,
             phase,
-            report,
-            local,
-        }))
+            report: report.map(str::to_owned),
+            hands_free: self.hands_free(actor),
+        })
     }
 
     pub fn encounter_views(&self, actor: PersonId) -> Result<Vec<EncounterView<'_>>> {
@@ -649,7 +687,13 @@ impl World {
                     EncounterAction::Tag { .. } => EncounterAction::Begin,
                     other => other,
                 });
-                let duty = if self.winded(helper.id)
+                let duty = if def.shift.is_some() {
+                    match phase {
+                        Some(EncounterAction::Begin) => "Patrol",
+                        Some(EncounterAction::Repelled | EncounterAction::Escaped) => "Withdrawn",
+                        _ => "Curfew watch",
+                    }
+                } else if self.winded(helper.id)
                     || self
                         .character_condition(helper.id)
                         .is_some_and(|c| c.impairment)
@@ -710,6 +754,12 @@ impl World {
             && (self.player_character != Some(actor.id) || actor.id != self.scenario.neutral_actor)
         {
             return Err("shift requires the assigned local actor".into());
+        }
+        if def.shift.is_some()
+            && matches!(action, EncounterAction::Begin | EncounterAction::Repelled)
+            && !self.hands_free(actor.id)
+        {
+            return Err("Free your hands before using the slip equipment.".into());
         }
         self.check_inductor(def, actor.id, action)?;
         let previous = self.latest_encounter(def);
@@ -939,8 +989,16 @@ impl World {
             let team = action == EncounterAction::BeginRelay
                 || (action != EncounterAction::Begin && score.doubles);
             let partner = def.signal.and_then(|s| s.partner).filter(|_| team);
-            let mut participants = vec![actor, def.helper];
-            participants.extend(partner.map(|p| p.person).or(def.witness));
+            let mut participants = vec![actor];
+            let location = if action == EncounterAction::Discover {
+                self.spatial_layout()
+                    .ok_or("missing notice district")?
+                    .district
+            } else {
+                participants.push(def.helper);
+                participants.extend(partner.map(|p| p.person).or(def.witness));
+                def.location
+            };
             if let EncounterAction::Tag {
                 emitter, recipient, ..
             } = action
@@ -977,7 +1035,7 @@ impl World {
                         .requires_load
                         .is_some_and(|id| loads.get(&id) != Some(&actor)))
                 || actor == def.helper
-                || e.location != def.location
+                || e.location != location
                 || e.tick != input.tick
                 || e.kind != (EventKind::EncounterChanged { encounter, action })
                 || e.participants != participants

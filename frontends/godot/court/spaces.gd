@@ -62,7 +62,7 @@ func mount(game: Node3D, restored: bool) -> void:
                 if link.id==incoming.get("id",""): spawn=point(link.from)
             if room: spawn.y+=room.base
             yard.pawn.reset_at(spawn)
-    incoming.clear()
+    incoming = {}
     if approach: approach.visible = not room
     if street: street.visible = not room and state.has("spatial")
     # Freeze all street residents, including the steward, along with distant
@@ -106,17 +106,17 @@ func cross(game: Node3D) -> void:
     var peer = game.yard.companion
     if game.state.campaign.version >= 5 and peer and peer.mode() == "Following":
         if incoming.to.space == "salt.house":
-            incoming.clear()
+            incoming = {}
             game.yard.flash_notice("Ask Neri to wait here with C before entering.")
             return
         var point_cm: Vector3 = peer.position * 100
         if absf(peer.position.y - pawn.position.y) > 1.0 or not game._receive(game.bridge.cross_together(
                 incoming.id, incoming.to.space, roundi(at.x), roundi(at.z), roundi(point_cm.x), roundi(point_cm.z))):
-            incoming.clear()
+            incoming = {}
             game.yard.flash_notice("Wait for your companion on the landing.")
         return
     if not game._receive(game.bridge.cross_connection(incoming.id,incoming.to.space,roundi(at.x),roundi(at.z))):
-        incoming.clear()
+        incoming = {}
 
 func interact(game: Node3D, key := 0) -> String:
     var yard = game.yard
