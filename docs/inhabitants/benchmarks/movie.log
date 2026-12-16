@@ -1,0 +1,29 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Movie Maker mode enabled, recording movie in 1280×800 @ 20 FPS...
+t=0.00  court.2  Workers’ Court    /    Oren Hale
+t=19.84  court.1  Morning shift    /    downstairs
+t=26.94  clinic.street  Crossing the quarter    /    Velin Works
+t=41.34  clinic.street  Canal Clinic    /    Mira and Neri
+t=44.94  clinic.intake  Reception    /    Sela Thorn and Ada Kest
+t=51.04  clinic.street  Velin Works    /    approach
+t=66.04  clinic.street  Velin Works    /    upstairs to packing
+t=72.04  workshop.office  Packing    /    Oren Hale
+t=99.04  workshop.office  Rest break    /    batch on hold
+t=114.04  workshop.office  Back at the bench    /    finishing the same batch
+t=138.04  workshop.office  Shift finished    /    returning home
+t=198.04  clinic.street  Workers’ Court    /    homeward
+t=219.04  court.2  Home    /    rest after work
+Oren walked 157.160385323688 m, descent 3.26402282714844 m, observed { "Breakfast": true, "Packing": true, "Break": true, "Bed": true }
+Living inhabitants passed
+--------------------------------------------------------------------------------
+Done recording movie at path: /tmp/sixth/route.avi
+4486 frames at 20 FPS (movie length: 00:03:44:06), recorded in 00:08:44 (42% of real-time speed).
+CPU render time: 375.21 seconds (average: 83.64 ms/frame)
+GPU render time: 361.22 seconds (average: 80.52 ms/frame)
+Encoding time: 84.77 seconds (average: 18.90 ms/frame)
+--------------------------------------------------------------------------------
