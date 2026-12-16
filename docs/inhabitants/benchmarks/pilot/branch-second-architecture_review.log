@@ -1,0 +1,10 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+SAMPLE street INTEL(R) XEON(R) PLATINUM 8573C (1280, 800) draws 671.0 primitives 293799.0 texture MiB 29.9728841781616 physics ms 0.802 mount us 407093 median 91.007 p95 97.989
+SAMPLE workshop INTEL(R) XEON(R) PLATINUM 8573C (1280, 800) draws 124.0 primitives 70232.0 texture MiB 30.6356439590454 physics ms 0.817 mount us 11732 median 41.481 p95 49.849
+SAMPLE clinic INTEL(R) XEON(R) PLATINUM 8573C (1280, 800) draws 130.0 primitives 118288.0 texture MiB 30.6395502090454 physics ms 1.109 mount us 7773 median 45.3135 p95 59.534
+SAMPLE court INTEL(R) XEON(R) PLATINUM 8573C (1280, 800) draws 110.0 primitives 18688.0 texture MiB 30.6317377090454 physics ms 1.304 mount us 12735 median 33.1795 p95 44.232

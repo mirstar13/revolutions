@@ -156,12 +156,12 @@ Velin is the principal integrated campaign. Foundry 01 remains the independent d
 | M2.7A | Campaign consolidation and spatial foundations | Workshop route implemented for review |
 | M2.7B | Reusable character appearances and population presentation | [Campaign integration ready for visual and movement review](POPULATION.md) |
 | M2.7C | Connected buildings, rooms and interiors | [Three campaign buildings implemented. Human acceptance and hardware profiling open](BUILDINGS.md) |
-| M2.7D | Living physical inhabitants and autonomous activities | Planned |
+| M2.7D | Living physical inhabitants and autonomous activities | [Four residents and companion transitions implemented for review. Owner GPU and human playtesting open](INHABITANTS.md) |
 | M2.7E | Narrative and action events within the ordinary campaign | Planned |
 | M2.7F | Institutional, social and historical consequences | Planned |
 | M2.7G | Environmental presentation, atmosphere and sound | Planned |
 | M2.7H | Integrated acceptance, performance and playtesting | Planned |
 
-[Ren V2](CHARACTER_FOUNDATION_V2.md) is provisionally approved for anatomy and skeleton. Keep the editable sources, rig, camera modes and documented limitations. Start B by binding a small set of existing appearances to durable resident IDs across both sides of the workshop door. Preserve Beta Decay as the primary artistic reference. Real-world firearm appearance is a visual reference only for nonfunctional game assets.
+[Ren V2](CHARACTER_FOUNDATION_V2.md) is provisionally approved for anatomy and skeleton. Keep the editable sources, rig, camera modes and documented limitations. Keep the fitted population keyed by persistent identity across representation and space changes. Preserve Beta Decay as the primary artistic reference. Real-world firearm appearance is a visual reference only for nonfunctional game assets.
 
 [Campaign architecture and Salt House migration](LIVING_VELIN.md) · [Acceptance route](TESTING.md#living-velin)

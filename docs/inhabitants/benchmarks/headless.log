@@ -1,0 +1,52 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+t=0.00  court.2  Workers’ Court    /    Oren Hale
+t=19.80  court.1  Morning shift    /    downstairs
+t=26.92  clinic.street  Crossing the quarter    /    Velin Works
+t=41.35  clinic.street  Canal Clinic    /    Mira and Neri
+t=44.92  clinic.intake  Reception    /    Sela Thorn and Ada Kest
+t=51.02  clinic.street  Velin Works    /    approach
+t=66.02  clinic.street  Velin Works    /    upstairs to packing
+t=72.02  workshop.office  Packing    /    Oren Hale
+t=99.02  workshop.office  Rest break    /    batch on hold
+t=114.02  workshop.office  Back at the bench    /    finishing the same batch
+t=138.00  workshop.office  Shift finished    /    returning home
+t=198.00  clinic.street  Workers’ Court    /    homeward
+t=219.00  court.2  Home    /    rest after work
+Oren walked 157.074557997286 m, descent 3.26402282714844 m, observed { "Breakfast": true, "Packing": true, "Break": true, "Bed": true }
+RESIDENT_DAY {"accepted_batches":80,"accepted_local_player":11,"accepted_total":92.0,"activity":{"completions":8,"crossings":12,"failures":0,"interruptions":2,"resumptions":1},"activity_events":11,"bridge_total_us":118518,"execution_total_us":576891,"frames":14400,"grid_total_us":9688,"journal_events":28.0,"path_total_us":6693,"paths":20,"physical_crossings":7,"rejected":0,"rendered":false,"resolution":"(64, 64)"}
+RESIDENT_SAMPLE projection_us {"max":3311.0,"median":21.0,"min":16.0,"n":91,"p95":1567.0}
+RESIDENT_SAMPLE court.2.physical {"max":2.0,"median":2.0,"min":0.0,"n":3053,"p95":2.0}
+RESIDENT_SAMPLE court.2.autonomous {"max":1.0,"median":1.0,"min":0.0,"n":3053,"p95":1.0}
+RESIDENT_SAMPLE court.2.following {"max":1.0,"median":1.0,"min":0.0,"n":3053,"p95":1.0}
+RESIDENT_SAMPLE court.2.light {"max":0.0,"median":0.0,"min":0.0,"n":3053,"p95":0.0}
+RESIDENT_SAMPLE court.2.abstract {"max":99.0,"median":97.0,"min":97.0,"n":3053,"p95":98.0}
+RESIDENT_SAMPLE execution_us {"max":7543.0,"median":30.0,"min":0.0,"n":14400,"p95":82.0}
+RESIDENT_SAMPLE path_us_per_active_frame {"max":1975.0,"median":162.5,"min":59.0,"n":20,"p95":1214.0}
+RESIDENT_SAMPLE grid_build_us {"max":3028.0,"median":390.0,"min":183.0,"n":9,"p95":3028.0}
+RESIDENT_SAMPLE bridge_us {"max":7886.0,"median":1157.5,"min":910.0,"n":80,"p95":3850.0}
+RESIDENT_SAMPLE court.1.physical {"max":2.0,"median":2.0,"min":0.0,"n":1054,"p95":2.0}
+RESIDENT_SAMPLE court.1.autonomous {"max":1.0,"median":1.0,"min":0.0,"n":1054,"p95":1.0}
+RESIDENT_SAMPLE court.1.following {"max":1.0,"median":1.0,"min":0.0,"n":1054,"p95":1.0}
+RESIDENT_SAMPLE court.1.light {"max":0.0,"median":0.0,"min":0.0,"n":1054,"p95":0.0}
+RESIDENT_SAMPLE court.1.abstract {"max":99.0,"median":97.0,"min":97.0,"n":1054,"p95":99.0}
+RESIDENT_SAMPLE clinic.street.physical {"max":5.0,"median":4.0,"min":1.0,"n":5292,"p95":5.0}
+RESIDENT_SAMPLE clinic.street.autonomous {"max":4.0,"median":3.0,"min":0.0,"n":5292,"p95":4.0}
+RESIDENT_SAMPLE clinic.street.following {"max":1.0,"median":1.0,"min":0.0,"n":5292,"p95":1.0}
+RESIDENT_SAMPLE clinic.street.light {"max":18.0,"median":17.0,"min":17.0,"n":5292,"p95":18.0}
+RESIDENT_SAMPLE clinic.street.abstract {"max":81.0,"median":78.0,"min":77.0,"n":5292,"p95":80.0}
+RESIDENT_SAMPLE clinic.intake.physical {"max":3.0,"median":3.0,"min":3.0,"n":366,"p95":3.0}
+RESIDENT_SAMPLE clinic.intake.autonomous {"max":2.0,"median":2.0,"min":2.0,"n":366,"p95":2.0}
+RESIDENT_SAMPLE clinic.intake.following {"max":1.0,"median":1.0,"min":1.0,"n":366,"p95":1.0}
+RESIDENT_SAMPLE clinic.intake.light {"max":0.0,"median":0.0,"min":0.0,"n":366,"p95":0.0}
+RESIDENT_SAMPLE clinic.intake.abstract {"max":96.0,"median":96.0,"min":96.0,"n":366,"p95":96.0}
+RESIDENT_SAMPLE workshop.office.physical {"max":3.0,"median":2.0,"min":1.0,"n":4635,"p95":3.0}
+RESIDENT_SAMPLE workshop.office.autonomous {"max":2.0,"median":1.0,"min":0.0,"n":4635,"p95":2.0}
+RESIDENT_SAMPLE workshop.office.following {"max":1.0,"median":1.0,"min":1.0,"n":4635,"p95":1.0}
+RESIDENT_SAMPLE workshop.office.light {"max":0.0,"median":0.0,"min":0.0,"n":4635,"p95":0.0}
+RESIDENT_SAMPLE workshop.office.abstract {"max":98.0,"median":97.0,"min":96.0,"n":4635,"p95":97.0}
+RESIDENT_SAMPLE core_player_us {"max":1099.0,"median":832.0,"min":709.0,"n":11,"p95":1099.0}
+RESIDENT_SAMPLE core_residents_us {"max":6569.0,"median":856.5,"min":654.0,"n":80,"p95":2659.0}
+RESIDENT_SAMPLE core_settlement_us {"max":1665.0,"median":1665.0,"min":1665.0,"n":1,"p95":1665.0}
+Living inhabitants passed

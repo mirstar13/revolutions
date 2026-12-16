@@ -1,0 +1,71 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+t=0.00  court.2  Workers’ Court    /    Oren Hale
+t=19.84  court.1  Morning shift    /    downstairs
+t=26.94  clinic.street  Crossing the quarter    /    Velin Works
+t=41.34  clinic.street  Canal Clinic    /    Mira and Neri
+t=44.94  clinic.intake  Reception    /    Sela Thorn and Ada Kest
+t=51.04  clinic.street  Velin Works    /    approach
+t=66.04  clinic.street  Velin Works    /    upstairs to packing
+t=72.04  workshop.office  Packing    /    Oren Hale
+t=99.04  workshop.office  Rest break    /    batch on hold
+t=114.04  workshop.office  Back at the bench    /    finishing the same batch
+t=138.04  workshop.office  Shift finished    /    returning home
+t=198.04  clinic.street  Workers’ Court    /    homeward
+t=219.04  court.2  Home    /    rest after work
+Oren walked 157.160385323688 m, descent 3.26402282714844 m, observed { "Breakfast": true, "Packing": true, "Break": true, "Bed": true }
+RESIDENT_DAY {"accepted_batches":80,"accepted_local_player":11,"accepted_total":92.0,"activity":{"completions":8,"crossings":12,"failures":0,"interruptions":2,"resumptions":1},"activity_events":11,"bridge_total_us":197262,"execution_total_us":729234,"frames":4800,"grid_total_us":10585,"journal_events":28.0,"path_total_us":7833,"paths":20,"physical_crossings":7,"rejected":0,"rendered":true,"resolution":"(1280, 800)"}
+RESIDENT_SAMPLE path_us_per_active_frame {"max":2029.0,"median":299.0,"min":68.0,"n":18,"p95":2029.0}
+RESIDENT_SAMPLE grid_build_us {"max":3235.0,"median":834.0,"min":220.0,"n":9,"p95":3235.0}
+RESIDENT_SAMPLE projection_us {"max":4783.0,"median":37.0,"min":23.0,"n":90,"p95":3664.0}
+RESIDENT_SAMPLE frame_ms {"max":359.845,"median":48.2215,"min":33.068,"n":4800,"p95":110.018}
+RESIDENT_SAMPLE court.2.frame_ms {"max":143.889,"median":44.396,"min":33.068,"n":1018,"p95":56.46}
+RESIDENT_SAMPLE court.2.draws {"max":338.0,"median":156.0,"min":116.0,"n":1018,"p95":294.0}
+RESIDENT_SAMPLE court.2.physical {"max":2.0,"median":2.0,"min":0.0,"n":1018,"p95":2.0}
+RESIDENT_SAMPLE court.2.autonomous {"max":1.0,"median":1.0,"min":0.0,"n":1018,"p95":1.0}
+RESIDENT_SAMPLE court.2.following {"max":1.0,"median":1.0,"min":0.0,"n":1018,"p95":1.0}
+RESIDENT_SAMPLE court.2.light {"max":0.0,"median":0.0,"min":0.0,"n":1018,"p95":0.0}
+RESIDENT_SAMPLE court.2.abstract {"max":99.0,"median":97.0,"min":97.0,"n":1018,"p95":98.0}
+RESIDENT_SAMPLE execution_us {"max":10212.0,"median":111.0,"min":0.0,"n":4800,"p95":306.0}
+RESIDENT_SAMPLE bridge_us {"max":6518.0,"median":2300.0,"min":1594.0,"n":80,"p95":4060.0}
+RESIDENT_SAMPLE court.1.frame_ms {"max":128.486,"median":44.628,"min":34.696,"n":351,"p95":57.051}
+RESIDENT_SAMPLE court.1.draws {"max":247.0,"median":140.0,"min":96.0,"n":351,"p95":213.0}
+RESIDENT_SAMPLE court.1.physical {"max":2.0,"median":1.0,"min":0.0,"n":351,"p95":2.0}
+RESIDENT_SAMPLE court.1.autonomous {"max":1.0,"median":1.0,"min":0.0,"n":351,"p95":1.0}
+RESIDENT_SAMPLE court.1.following {"max":1.0,"median":1.0,"min":0.0,"n":351,"p95":1.0}
+RESIDENT_SAMPLE court.1.light {"max":0.0,"median":0.0,"min":0.0,"n":351,"p95":0.0}
+RESIDENT_SAMPLE court.1.abstract {"max":99.0,"median":98.0,"min":97.0,"n":351,"p95":99.0}
+RESIDENT_SAMPLE clinic.street.frame_ms {"max":359.845,"median":88.6795,"min":40.699,"n":1764,"p95":121.448}
+RESIDENT_SAMPLE clinic.street.draws {"max":671.0,"median":436.0,"min":125.0,"n":1764,"p95":620.0}
+RESIDENT_SAMPLE clinic.street.physical {"max":5.0,"median":4.0,"min":1.0,"n":1764,"p95":5.0}
+RESIDENT_SAMPLE clinic.street.autonomous {"max":4.0,"median":3.0,"min":0.0,"n":1764,"p95":4.0}
+RESIDENT_SAMPLE clinic.street.following {"max":1.0,"median":1.0,"min":0.0,"n":1764,"p95":1.0}
+RESIDENT_SAMPLE clinic.street.light {"max":18.0,"median":17.0,"min":17.0,"n":1764,"p95":18.0}
+RESIDENT_SAMPLE clinic.street.abstract {"max":81.0,"median":78.0,"min":77.0,"n":1764,"p95":80.0}
+RESIDENT_SAMPLE clinic.intake.frame_ms {"max":133.422,"median":55.7395,"min":37.336,"n":122,"p95":65.263}
+RESIDENT_SAMPLE clinic.intake.draws {"max":179.0,"median":169.0,"min":132.0,"n":122,"p95":178.0}
+RESIDENT_SAMPLE clinic.intake.physical {"max":3.0,"median":3.0,"min":3.0,"n":122,"p95":3.0}
+RESIDENT_SAMPLE clinic.intake.autonomous {"max":2.0,"median":2.0,"min":2.0,"n":122,"p95":2.0}
+RESIDENT_SAMPLE clinic.intake.following {"max":1.0,"median":1.0,"min":1.0,"n":122,"p95":1.0}
+RESIDENT_SAMPLE clinic.intake.light {"max":0.0,"median":0.0,"min":0.0,"n":122,"p95":0.0}
+RESIDENT_SAMPLE clinic.intake.abstract {"max":96.0,"median":96.0,"min":96.0,"n":122,"p95":96.0}
+RESIDENT_SAMPLE workshop.office.frame_ms {"max":157.937,"median":41.495,"min":35.8,"n":1545,"p95":59.455}
+RESIDENT_SAMPLE workshop.office.draws {"max":220.0,"median":98.0,"min":75.0,"n":1545,"p95":199.0}
+RESIDENT_SAMPLE workshop.office.physical {"max":3.0,"median":2.0,"min":1.0,"n":1545,"p95":3.0}
+RESIDENT_SAMPLE workshop.office.autonomous {"max":2.0,"median":1.0,"min":0.0,"n":1545,"p95":2.0}
+RESIDENT_SAMPLE workshop.office.following {"max":1.0,"median":1.0,"min":1.0,"n":1545,"p95":1.0}
+RESIDENT_SAMPLE workshop.office.light {"max":0.0,"median":0.0,"min":0.0,"n":1545,"p95":0.0}
+RESIDENT_SAMPLE workshop.office.abstract {"max":98.0,"median":97.0,"min":96.0,"n":1545,"p95":97.0}
+RESIDENT_SAMPLE core_player_us {"max":2238.0,"median":1672.0,"min":736.0,"n":11,"p95":2238.0}
+RESIDENT_SAMPLE core_residents_us {"max":5869.0,"median":1716.5,"min":1218.0,"n":80,"p95":3149.0}
+RESIDENT_SAMPLE core_settlement_us {"max":2849.0,"median":2849.0,"min":2849.0,"n":1,"p95":2849.0}
+RESIDENT_PEAK {"bridge_us":0,"draws":176.0,"execution_us":150,"frame":4217,"frames_since_mount":43,"grid_us":0,"mount_us":0,"ms":143.889,"path_us":0,"projection_us":0,"space":"court.2","stage":"Workers’ Court    /    homeward"}
+RESIDENT_PEAK {"bridge_us":0,"draws":143.0,"execution_us":4299,"frame":3965,"frames_since_mount":0,"grid_us":1203,"mount_us":26805,"ms":128.486,"path_us":130,"projection_us":3682,"space":"court.1","stage":"Workers’ Court    /    homeward"}
+RESIDENT_PEAK {"bridge_us":0,"draws":468.0,"execution_us":10212,"frame":2896,"frames_since_mount":0,"grid_us":3235,"mount_us":1831,"ms":359.845,"path_us":2029,"projection_us":4386,"space":"clinic.street","stage":"Shift finished    /    returning home"}
+RESIDENT_PEAK {"bridge_us":0,"draws":166.0,"execution_us":4838,"frame":894,"frames_since_mount":0,"grid_us":834,"mount_us":9904,"ms":133.422,"path_us":564,"projection_us":3552,"space":"clinic.intake","stage":"Canal Clinic    /    Mira and Neri"}
+RESIDENT_PEAK {"bridge_us":0,"draws":120.0,"execution_us":78,"frame":2021,"frames_since_mount":670,"grid_us":0,"mount_us":0,"ms":157.937,"path_us":0,"projection_us":0,"space":"workshop.office","stage":"Rest break    /    batch on hold"}
+Living inhabitants passed

@@ -1,0 +1,21 @@
+physical.db.gz
+Replay matched: tick=0 events=25 digest=1fa9e2639939813513be1756bd4312cd07b8d819790740be8dcdb02ad9d0ae84
+break.db.gz
+Replay matched: tick=0 events=14 digest=e542138a3ca6fc11b64d01cf729eae9a09567cd096f837206b41e6f67303f666
+variable.db.gz
+Replay matched: tick=0 events=25 digest=6a857b12f6105d23ae5e78c81601b8676b72416656746caf25202d4c0686a21b
+week/clinic.intake.db.gz
+Replay matched: tick=7 events=175 digest=fb822de07e1f8585a86e6dde46fbbe148f385f3178676f15ebde3bd6ac8a4b6c
+week/clinic.street.db.gz
+Replay matched: tick=7 events=172 digest=ace768c0571ff430292c4ca70dc4a679c620be194db3ca6e39df48274a3dba3b
+week/court.1.db.gz
+Replay matched: tick=7 events=173 digest=21ee4125381aca6b91b2ea381ae157ee89c8d6e1e403ea45b031f004b835f6bc
+week/court.2.db.gz
+Replay matched: tick=7 events=175 digest=64dbd633d52f9b174f9e39a48185252177d0aa2202dff4c84049a532e9f5c07f
+week/workshop.office.db.gz
+Replay matched: tick=7 events=175 digest=cf044a2757e72846d20705055eb705c6e6f391a3ae357c4ab6adcb8aa28b3aed
+Replay matched: tick=1 events=28 digest=fdf17658bd65d31b128c6daf55c1344224583e93ed79fb824a622c7f42a1190c
+Release and debug continuation and histories match.
+Release and debug developer reports match.
+Historical M0 30+30 days matches 60 from fresh.
+Replay matched: tick=60 events=245 digest=ccfee296d5e4f8017757e3ac6f93189ec219b8176ce46ac4c513142d2fda3934

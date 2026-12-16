@@ -1,0 +1,23 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+all draws=703.0 triangles=251211.0
+shadow range 28 draws=769.0 triangles=258363.0
+shadow range 24 draws=703.0 triangles=251211.0
+shadow range 22 draws=665.0 triangles=248823.0
+shadow range 18 draws=634.0 triangles=246099.0
+shadow range 14 draws=615.0 triangles=239621.0
+no shadow draws=492.0 triangles=137329.0
+minus res://court/street.gd draws=498.0 triangles=182601.0
+minus res://industrial_yard.gd draws=703.0 triangles=251211.0
+minus res://clinic_block.gd draws=358.0 triangles=132568.0
+minus res://east_quay.gd draws=646.0 triangles=249823.0
+minus res://workers_quarter.gd draws=602.0 triangles=247251.0
+minus res://civic_plaza.gd draws=626.0 triangles=246934.0
+minus res://workshop_stations.gd draws=703.0 triangles=251211.0
+minus res://pulse_encounter.gd draws=703.0 triangles=251211.0
+minus crowd draws=617.0 triangles=142481.0
+{ "res://industrial_yard.gd": 61, "res://service_yard.gd": 53, "res://clinic_block.gd": 16, "res://workshop_stations.gd": 18, "res://civic_plaza.gd": 26, "res://district_figure.gd": 38, "res://east_quay.gd": 37, "res://freight_basin.gd": 27, "res://workers_quarter.gd": 57, "res://pulse_encounter.gd": 10, "res://local_inventory.gd": 37, "res://foundry/physical_prop.gd": 27, "res://foundry/load_fixture.gd": 10, "res://court/street.gd": 159 }

@@ -1,0 +1,23 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+default draws=665.0 primitives=248823.0
+shadow range 28 draws=769.0 primitives=258363.0
+shadow range 24 draws=703.0 primitives=251211.0
+shadow range 22 draws=665.0 primitives=248823.0
+shadow range 18 draws=634.0 primitives=246099.0
+shadow range 14 draws=615.0 primitives=239621.0
+no shadow draws=492.0 primitives=137329.0
+24 m section baseline draws=703.0 primitives=251211.0
+minus res://court/street.gd draws=498.0 primitives=182601.0
+minus res://industrial_yard.gd draws=703.0 primitives=251211.0
+minus res://clinic_block.gd draws=358.0 primitives=132568.0
+minus res://east_quay.gd draws=646.0 primitives=249823.0
+minus res://workers_quarter.gd draws=602.0 primitives=247251.0
+minus res://civic_plaza.gd draws=626.0 primitives=246934.0
+minus res://workshop_stations.gd draws=703.0 primitives=251211.0
+minus res://pulse_encounter.gd draws=703.0 primitives=251211.0
+minus street walkers draws=617.0 primitives=142481.0

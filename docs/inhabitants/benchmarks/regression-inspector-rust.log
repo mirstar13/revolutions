@@ -1,0 +1,283 @@
+    Checking sim-cli v0.1.0 (/workspace/revolutions/tools/sim-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.40s
+   Compiling sim-cli v0.1.0 (/workspace/revolutions/tools/sim-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.56s
+     Running unittests src/lib.rs (target/debug/build/godot-extension/491647f38eb09a65/out/godot_extension-491647f38eb09a65)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/sim-cli/eecf83f3759e81f3/out/sim_cli-eecf83f3759e81f3)
+
+running 1 test
+test observer::tests::observer_advances_and_reseeds_only_through_its_local_controls ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs (target/debug/build/sim-cli/e72928ac5bfbb74d/out/cli-e72928ac5bfbb74d)
+
+running 12 tests
+test developer_report_preserves_campaign_text_and_large_quantities ... ok
+test registry_report_shows_runtime_charters_offices_and_completed_work ... ok
+test resident_carrying_a_borrowed_case ... ok
+test resident_clinic_handover ... ok
+test resident_report_exposes_saved_tasks_only_to_the_developer ... ok
+test t17_cli_generation_actor_views_resume_replay_and_errors ... ok
+test t17_cli_valid_and_unauthorized_command_roundtrip ... ok
+test full_velin_campaign_has_the_same_1000_day_digest ... ok
+test v4_velin_1000_day_digest ... ok
+test v3_velin_1000_day_digest ... ok
+test full_v2_velin_campaign_has_the_same_1000_day_digest ... ok
+test current_v5_velin_1000_day_digest ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.83s
+
+     Running unittests src/lib.rs (target/debug/build/sim-core/85377948c38d4aa1/out/sim_core-85377948c38d4aa1)
+
+running 4 tests
+test validation::journal_uniqueness_matches_tree_for_short_and_long_lists ... ok
+test sentiment::tests::operator_changes_do_not_reassign_prior_clinic_outcomes ... ok
+test appearance::tests::frozen_wardrobe ... ok
+test transaction::profile::transaction_profile ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.72s
+
+     Running tests/acceptance.rs (target/debug/build/sim-core/288c37657291b9c5/out/acceptance-288c37657291b9c5)
+
+running 14 tests
+test checked_production_overflow_rolls_back_an_entire_advance ... ok
+test keyed_scenario_text_and_configured_station_reach ... ok
+test t02_snapshot_preserves_pending_shipments_rng_allocators_and_schedule ... ok
+test local_control_preserves_player_affiliations_and_releases_the_previous_character ... ok
+test t04_different_seeds_change_observable_affiliations_and_preserve_invariants ... ok
+test t06_t12_t13_autonomous_history_and_real_opportunity_resolution ... ok
+test t07_unauthorized_inactive_and_duplicate_inputs_are_atomic ... ok
+test t01_t03_independent_runs_and_external_replay ... ok
+test t08_t09_control_is_not_support_ownership_or_institution_identity ... ok
+test t05_invalid_content_and_snapshots_fail_without_partial_changes ... ok
+test t11_private_objective_reason_is_not_inferable_from_public_read_models ... ok
+test keyed_support_replays_sparse_factions_and_binds_another_protagonist ... ok
+test t11_t14_reports_are_contradictory_scoped_and_queries_are_read_only ... ok
+test t10_conservation_and_insufficient_funds_or_stock_are_atomic ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/association.rs (target/debug/build/sim-core/2f6afce568d0d8d1/out/association-2f6afce568d0d8d1)
+
+running 4 tests
+test allocated_chapters_archive_and_reject_reuse ... ok
+test majority_requires_distinct_voters_and_both_offices_succeed_autonomously ... ok
+test simultaneous_offices_limit_exercise_to_the_delegated_power ... ok
+test association_permissions_and_archival_replay ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/civic.rs (target/debug/build/sim-core/bf64d450f2440ca7/out/civic-bf64d450f2440ca7)
+
+running 3 tests
+test three_registries_preserve_independent_affiliations_and_validate_proximity ... ok
+test failed_delegation_wrong_issuer_and_autonomous_control_are_independent ... ok
+test civic_service_unlocks_a_role_that_can_release_actual_reserve_stock ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/companion.rs (target/debug/build/sim-core/ecafdb0fb81bff84/out/companion-ecafdb0fb81bff84)
+
+running 5 tests
+test companion_steps_away_from_clinic_work_and_returns_after_dismissal ... ok
+test delegated_parcel_can_be_reclaimed_before_dismissal ... ok
+test rejects_remote_orders_and_preserves_a_waiting_companion_at_their_anchor ... ok
+test companion_dialogue_requires_contact_and_uses_shared_history_without_writing ... ok
+test delegated_parcel_keeps_one_holder_and_is_delivered_once_after_reload ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/district.rs (target/debug/build/sim-core/10b51311b99085e1/out/district-10b51311b99085e1)
+
+running 3 tests
+test rejects_bypass_wrong_site_remote_and_duplicate_transfers_atomically ... ok
+test courier_runs_without_the_player_and_preserves_a_late_parcel ... ok
+test both_yard_routes_supply_the_same_clinic_and_replay_after_reload ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/echo_court.rs (target/debug/build/sim-core/18dbc87b10a8c4ce/out/echo_court-18dbc87b10a8c4ce)
+
+running 2 tests
+test team_round_has_an_issued_partner_and_private_three_person_history ... ok
+test signals_require_issued_equipment_matching_round_and_bounded_contacts ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/encounter.rs (target/debug/build/sim-core/9a40232b91979d4d/out/encounter-9a40232b91979d4d)
+
+running 2 tests
+test separate_crews_and_multiple_resolutions_replay_and_enforce_contact ... ok
+test routed_delegation_requires_each_helper_contact_and_resumes_from_checkpoint ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/foundry.rs (target/debug/build/sim-core/7d0977b6a0532138/out/foundry-7d0977b6a0532138)
+
+running 5 tests
+test issued_equipment_is_private_and_retains_organizational_title ... ok
+test foundry_case_replays_private_custody_and_retains_its_owner ... ok
+test room_boundary_rejects_reaching_through_the_workshop_wall ... ok
+test exertion_is_private_location_bound_and_replayed_per_person ... ok
+test bounded_activity_gradually_recovers_and_impairment_requires_aid ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/furniture.rs (target/debug/build/sim-core/d6579862505620af/out/furniture-d6579862505620af)
+
+running 2 tests
+test material_threshold_is_replayed_from_authored_content ... ok
+test broken_fixture_is_validated_rebuilt_and_replayed_with_stable_identity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/inhabitants.rs (target/debug/build/sim-core/ab056bc5d9711293/out/inhabitants-ab056bc5d9711293)
+
+running 17 tests
+test an_upstairs_resident_cannot_use_an_exterior_cabinet_by_coordinate ... ok
+test bad_crossing_remote_sample_omission_repetition_and_corruption_are_atomic ... ok
+test a_bound_worker_keeps_his_floor_without_granting_entry_to_remote_staff ... ok
+test abstract_skip_uses_the_same_shifts_and_keeps_courtyard_days ... ok
+test blocked_worker_releases_place_and_cannot_claim_attendance ... ok
+test companion_needs_order_same_space_and_landing_reach ... ok
+test companion_appointment_moves_the_actual_officer_instead_of_copying_the_volunteer ... ok
+test clinic_shift_needs_real_stock_and_records_a_single_daily_consumption ... ok
+test carrying_tools_home_stores_the_same_case_once_in_the_authorized_locker ... ok
+test officer_changes_revoke_old_duties_and_reserve_only_one_staff_place ... ok
+test condition_updates_follow_event_order_across_a_controller_handoff ... ok
+test loss_of_supplies_suspends_treatment_and_one_delivery_resumes_the_same_job ... ok
+test replacing_a_working_officer_releases_the_desk_and_the_old_holder_leaves ... ok
+test routine_room_controls_transfer_and_an_explicit_controller_handoff ... ok
+test history_uses_the_activity_location_even_when_the_employer_is_elsewhere ... ok
+test overnight_rest_keeps_its_progress_and_reservation_across_settlement ... ok
+test shift_survives_mounts_suspension_restore_and_one_ledger_settlement ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.17s
+
+     Running tests/living.rs (target/debug/build/sim-core/e9ede05cf9ca01f8/out/living-e9ede05cf9ca01f8)
+
+running 5 tests
+test clinic_fixture_rejects_street_contact_at_the_same_coordinates ... ok
+test court_stair_and_activity_replay ... ok
+test embedded_manifest_and_levels_are_checked ... ok
+test pre_manifest_v3_uses_only_embedded_definitions ... ok
+test crossings_validate_contact_and_reconstruct_presence ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/neighborhood.rs (target/debug/build/sim-core/b5d69982a8a63be1/out/neighborhood-b5d69982a8a63be1)
+
+running 4 tests
+test authoritative_work_rotations_feed_service_and_production_records ... ok
+test optional_population_preserves_legacy_scope_and_rejects_bad_content ... ok
+test roster_and_visible_subset_remain_distinct_through_simulation_and_reload ... ok
+test accepted_velin_fixture_keeps_its_1000_day_digest ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+
+     Running tests/quarter.rs (target/debug/build/sim-core/370cf2efd8ac8a72/out/quarter-370cf2efd8ac8a72)
+
+running 13 tests
+test legal_title_survives_storage_and_only_sales_transfer_it ... ok
+test funded_assembly_project_changes_public_support_with_recorded_evidence ... ok
+test cooperative_persists_after_founder_leaves_and_archives_after_last_member ... ok
+test player_work_and_local_ballot_change_the_funded_project ... ok
+test qualified_npc_founds_the_cooperative_without_a_player ... ok
+test observer_vote_uses_charter_and_only_spends_when_funded ... ok
+test repair_counter_sells_finite_stock_and_moves_real_credits ... ok
+test quarter_rest_days_move_residents_between_home_and_work ... ok
+test service_outcomes_name_the_operator_at_delivery ... ok
+test revoked_delegation_changes_the_former_deputys_view_of_the_holder ... ok
+test vacant_lending_office_rotates_among_available_npcs ... ok
+test scoped_lending_delegate_can_open_loans_until_the_term_expires ... ok
+test shared_tools_enforce_local_custody_and_survive_replay ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/salt_house.rs (target/debug/build/sim-core/3ecda4c572cb35a7/out/salt_house-3ecda4c572cb35a7)
+
+running 1 test
+test shift_outcomes_preserve_witness_condition_barrier_and_command_order ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/society.rs (target/debug/build/sim-core/67f37c1da3beb51c/out/society-67f37c1da3beb51c)
+
+running 9 tests
+test aspiration_changes_a_borderline_affiliation_decision ... ok
+test beliefs_and_engagement_guide_npcs_and_preserve_player_choice ... ok
+test clinic_staff_record_partial_and_full_service_differently ... ok
+test fabrication_bonus_is_bounded_and_profiles_are_scoped ... ok
+test profile_content_rejects_bad_references_bounds_and_duplicates ... ok
+test generated_profiles_and_lived_experience_are_reproducible_and_private ... ok
+test version_two_society_digest_is_stable ... ok
+test repeated_shared_shifts_change_a_borderline_affiliation_decision ... ok
+test materialized_ties_remember_the_helper_and_reject_false_history ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/waterfront.rs (target/debug/build/sim-core/941fc6cbef914f62/out/waterfront-941fc6cbef914f62)
+
+running 5 tests
+test full_repair_consumes_one_spare_and_balances_water_across_both_institutions ... ok
+test crew_recovery_preserves_custody_and_rejects_mixing_inventory_types ... ok
+test freight_routes_reject_remote_opening_and_improve_a_served_market_once ... ok
+test standby_needs_both_local_signals_and_can_be_upgraded_after_partial_service ... ok
+test freight_crew_works_without_player_and_legacy_waterfront_has_no_basin ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/workshop.rs (target/debug/build/sim-core/f2aa394aad4d5f99/out/workshop-f2aa394aad4d5f99)
+
+running 4 tests
+test rejects_contention_remote_work_and_early_checkout_then_releases_cancelled_shift ... ok
+test finite_payroll_and_in_progress_orders_survive_day_rollover ... ok
+test rejects_restoring_an_already_paid_batch_as_pending_in_a_snapshot ... ok
+test shift_pays_once_and_adds_real_stock_after_reloading_the_packed_batch ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/yard.rs (target/debug/build/sim-core/8f8236d82cdb1867/out/yard-8f8236d82cdb1867)
+
+running 4 tests
+test invalid_layout_and_tampered_yard_state_are_rejected ... ok
+test console_route_preserves_automaton_and_rejects_gate_bypass_and_repeated_rewards ... ok
+test pulse_route_knockdown_and_aid_are_ordered_persistent_consequences ... ok
+test relay_cartridge_has_one_holder_and_restore_requires_local_custody ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (target/debug/build/sim-store/1f0c1fc58b13c801/out/sim_store-1f0c1fc58b13c801)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/persistence.rs (target/debug/build/sim-store/a89e36201427749d/out/persistence-a89e36201427749d)
+
+running 3 tests
+test t15_unrelated_database_and_checksum_corruption_are_not_overwritten ... ok
+test t15_bad_versions_corrupt_history_and_partial_transactions_are_rejected ... ok
+test t02_t15_sqlite_continuation_replay_and_repeatable_save ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+   Doc-tests sim_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sim_store
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s

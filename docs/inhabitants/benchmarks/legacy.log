@@ -1,0 +1,19 @@
+736839fcca21fed5142acdcc9a40de38c1b461d9
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Living Velin passed
+Replay matched: tick=0 events=5 digest=5fbe834d87ee5a36ae5934d02468e1bc6e8375e7838f3258574142fd6ee9e57a
+elapsed_ms=22
+0356e54919cb585ffc42bd4b99e4228c75794a2a
+Replay matched: tick=0 events=5 digest=5fbe834d87ee5a36ae5934d02468e1bc6e8375e7838f3258574142fd6ee9e57a
+elapsed_ms=4
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+v4 actor=1.0 space=clinic.street reservation=PackBatch
+Loaded the v4 indoor job into a running v5 scene, crossed, advanced one legacy day and saved under v4
+Replay matched: tick=1 events=9 digest=eaf6abfd1db963775b9b97116bc268508c8e56258554a13026c899a39338c7ad
+elapsed_ms=4
+Replay matched: tick=1 events=9 digest=eaf6abfd1db963775b9b97116bc268508c8e56258554a13026c899a39338c7ad
+elapsed_ms=35

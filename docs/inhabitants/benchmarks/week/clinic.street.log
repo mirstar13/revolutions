@@ -1,0 +1,13 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+RESIDENT_WATCH {"batches":80,"commands_to_date":81.0,"completions_to_date":9,"crossings":5,"day":1.0,"events_to_date":18.0,"failed_to_date":0,"floor":"clinic.street","paths":6,"peak_bodies":4,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":161.0,"completions_to_date":14,"crossings":3,"day":2.0,"events_to_date":27.0,"failed_to_date":0,"floor":"clinic.street","paths":6,"peak_bodies":3,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":243.0,"completions_to_date":23,"crossings":6,"day":3.0,"events_to_date":44.0,"failed_to_date":0,"floor":"clinic.street","paths":9,"peak_bodies":4,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":323.0,"completions_to_date":32,"crossings":5,"day":4.0,"events_to_date":63.0,"failed_to_date":0,"floor":"clinic.street","paths":9,"peak_bodies":4,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":403.0,"completions_to_date":38,"crossings":3,"day":5.0,"events_to_date":74.0,"failed_to_date":0,"floor":"clinic.street","paths":6,"peak_bodies":3,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":485.0,"completions_to_date":48,"crossings":6,"day":6.0,"events_to_date":96.0,"failed_to_date":0,"floor":"clinic.street","paths":9,"peak_bodies":4,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":623.0,"completions_to_date":58,"crossings":5,"day":7.0,"events_to_date":172.0,"failed_to_date":0,"floor":"clinic.street","paths":8,"peak_bodies":4,"rejected":0}
+Unattended district passed
+Replay matched: tick=7 events=172 digest=ace768c0571ff430292c4ca70dc4a679c620be194db3ca6e39df48274a3dba3b
+elapsed_ms=161

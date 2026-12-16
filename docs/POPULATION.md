@@ -1,5 +1,7 @@
 # Living Velin · M2.7B
 
+> The original M2.7B figure tests measure rendering. [Living physical inhabitants](INHABITANTS.md) documents v5 material batches, physical actors and separate campaign measurements.
+
 [Walk through the district](media/population/walk.mp4) · [Windows launch](../README.md#windows-launch) · [Test and capture](TESTING.md#population-review) · [Blender source and licensing](../asset_sources/characters/population/README.md)
 
 From [95fa860](https://github.com/mirstar13/revolutions/commit/95fa860728655a9fd982198c60935b2629892f88) on living-velin-foundation. This is a review build of the ordinary district. The roster remains 100 people, including Mira Venn and Neri Vale. The existing public street selection still caps at 16. The same presentations follow those people onto quarter paths on their scheduled days. Civic Hall shows the current steward beside the terminal when that person is neither the player nor an active street walker. Vera Branik (33) steps aside when Mira accepts the office.

@@ -43,3 +43,11 @@ These are conceptual entities, not a request for empty Rust structs for every fu
 ## Initial fixture subset
 
 Campaign, 3 organizations, 2–3 locations, 12–30 persistent characters, basic affiliation and office, 2–3 institutions, at least one resource/account transaction, support/controller/condition state, claims and knowledge, commands and events. Define typed schemas and validated scenario input. This smaller M0 fixture is an engineering choice; the eventual playable district grows to ~100 persistent NPCs. Add more only with behavior and tests.
+
+## Velin v5 activity records
+
+The optional `Campaign.routines` plan identifies enabled residents by `PersonId` and contacts by `Place`. A `Site` uses the stable space plus whole district centimetres. The spatial manifest resolves its building and level. The same coordinates on two floors identify distinct contacts. A personal locker also references the existing `ContainerId`. A staff role resolves the current officer from the institution.
+
+`World.routines` holds a clock interval and ordered agent map. An agent has a safe position, active task, optional suspended task, selection reason, performance state, checked travel progress, retry state, attendance and latest outcome. Task progress counts completed intervals at a reserved site. A reservation is the active task’s unique place. Counters survive remounts for the resident's time in the cohort. There is no saved body, rig, local path, transient door pose or camera.
+
+`RoutineStep` is a versioned external observation in the accepted stream. `CrossTogether` derives the accompanying person from the order. Rust generates any resident room evidence on ordinary inputs. A private `Routine` event stores the intended place, actual floor and position, outcome and settled fatigue. Building and public site bindings index the event at its strategic location. An interruption on the approach can therefore be recorded outside the intended workplace. Employment keeps its institutional location. Money, case custody and supply changes remain in the existing ledgers. Absent v5 fields are omitted for older campaigns. See [Living physical inhabitants](INHABITANTS.md).

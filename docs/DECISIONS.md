@@ -186,3 +186,13 @@ The immutable Velin 3 manifest selects appearance recipe 1. Its input is already
 ## M2.7C local volumes
 
 Keep one presented indoor floor at a time. This bounds scene construction, preserves the existing street and permits several rooms and a real stair run on one floor. No per-frame transform enters the journal. X confirms the spatial change after approaching a threshold. A named landing height disambiguates the bottom and top in presentation. Rust still trusts local physics for height and validates the submitted X/Z contact, identity, source and destination. Occupancy is at floor or suite granularity. Current content is v4. Old scenarios retain their embedded layouts and accepted input rules.
+
+## M2.7D · One activity owner per interval
+
+Velin v5 adds a district clock to the existing World. The CLI and the native adapter construct the same campaign. An active floor submits one validated observation batch every three game seconds. Off-screen travel, journal waits and unobserved days use the same Rust tasks. Only the day settlement credits production and service for employee attendance. The separate posted job retains its original wage and completion rules.
+
+A resident reserves one named position by holding the active task. A suspension frees that position and retains unfinished work. A resumed task must reclaim it. Godot can propose physical movement and contact outcomes. Rust determines access, eligibility, reassignment, custody and completion. Accepted contact batches are replay inputs. Outcomes needed for character history have their own restricted events.
+
+Bind transfer of control and credit exchanges to the participants’ actual rooms. The core records any additional resident room evidence on the accepted input, checks historical interactions against it, and regenerates it during independent replay. Preserve complete journal checks at commit and full replay at v5 import and export. See [the review](INHABITANTS.md) for costs and the proposal for future validation.
+
+Keep one mounted floor and one collision grid. Reuse the wardrobe at all three visual detail levels. Compatible sections share a skinned mesh per material. Grip morphs and first-person visibility remain separate. This keeps the character recipe and art editable without multiplying submissions per garment.

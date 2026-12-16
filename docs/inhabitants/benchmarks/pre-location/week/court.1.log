@@ -1,0 +1,13 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+RESIDENT_WATCH {"batches":80,"commands_to_date":82.0,"completions_to_date":9,"crossings":3,"day":1.0,"events_to_date":19.0,"failed_to_date":0,"floor":"court.1","paths":3,"peak_bodies":1,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":162.0,"completions_to_date":14,"crossings":0,"day":2.0,"events_to_date":28.0,"failed_to_date":0,"floor":"court.1","paths":0,"peak_bodies":0,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":244.0,"completions_to_date":23,"crossings":3,"day":3.0,"events_to_date":45.0,"failed_to_date":0,"floor":"court.1","paths":3,"peak_bodies":1,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":324.0,"completions_to_date":32,"crossings":3,"day":4.0,"events_to_date":64.0,"failed_to_date":0,"floor":"court.1","paths":3,"peak_bodies":1,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":404.0,"completions_to_date":38,"crossings":0,"day":5.0,"events_to_date":75.0,"failed_to_date":0,"floor":"court.1","paths":0,"peak_bodies":0,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":486.0,"completions_to_date":48,"crossings":3,"day":6.0,"events_to_date":97.0,"failed_to_date":0,"floor":"court.1","paths":3,"peak_bodies":1,"rejected":0}
+RESIDENT_WATCH {"batches":80,"commands_to_date":624.0,"completions_to_date":58,"crossings":2,"day":7.0,"events_to_date":173.0,"failed_to_date":0,"floor":"court.1","paths":2,"peak_bodies":1,"rejected":0}
+Unattended district passed
+Replay matched: tick=7 events=173 digest=436a092ed2432a6d9869321fe6607c5ba06ec2dc4603877ce1bd70d41b457e20
+elapsed_ms=1441

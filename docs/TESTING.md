@@ -321,9 +321,15 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo build --locked -p godot-extension
 python3 asset_sources/characters/population/audit.py
-export VELIN_MILLENNIUM_SAVE=/tmp/velin-v4.db
-bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke
-cargo test --locked -p sim-cli --test cli current_v4_velin_1000_day_digest
+export VELIN_MILLENNIUM_SAVE=/tmp/velin-v5.db
+export REVOLUTION_INHABITANTS_SMOKE_SAVE=/tmp/velin-morning.db
+export REVOLUTION_RESIDENT_CASE_SAVE=/tmp/velin-borrowed.db
+export REVOLUTION_RESIDENT_OFFICE_SAVE=/tmp/velin-handover.db
+cargo test --locked -p sim-cli --test cli resident_
+bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke inhabitants_smoke continuity_smoke
+cargo test --locked -p sim-cli --test cli current_v5_velin_1000_day_digest
+cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_INHABITANTS_SMOKE_SAVE"
+cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_RESIDENT_CASE_SAVE.after.db"
 ```
 
 With a display, run these separately. Use an empty directory for the output and keep the trailing slash.
@@ -342,7 +348,7 @@ The [review](POPULATION.md) lists the measurements, camera conditions and limita
 
 ## Connected buildings
 
-Use the full suite in Population review above. The ordered v4 fixture at seed 42 advances 1,000 days to 4,368 events and digest `e827d6588bdae16794fda3fc07f84c9e8a23b601cfe64e9819c062d69105bf96`. The current CLI test compares the native SQLite save when VELIN_MILLENNIUM_SAVE is set. Run `cargo test --locked -p sim-cli --test cli 1000_day_digest` to include v1, v2 and v3. Use a fresh export path.
+Use the full suite in Population review above. The ordered v4 fixture at seed 42 advances 1,000 days to 4,368 events and digest `e827d6588bdae16794fda3fc07f84c9e8a23b601cfe64e9819c062d69105bf96`. The current v5 CLI test compares the native SQLite save when VELIN_MILLENNIUM_SAVE is set. Run `cargo test --locked -p sim-cli --test cli 1000_day_digest` to include v1 through v5. Use a fresh export path.
 
 `architecture_smoke.gd` sends movement and interaction input through the ordinary campaign. Headless checks include reloads, clinic bench damage, shortage and treatment after courier arrival, borrowed case storage, both residences, door state changes, ascent and third-person descent. Movie mode omits save/load, treatment, damage, borrowing and descent detours to record a continuous walk. `living_smoke.gd` separately replaces the whole main scene indoors. For rendered review on Linux with a display, run from the repository root after import
 
@@ -354,3 +360,45 @@ ffmpeg -i /tmp/velin-review/walk.avi -c:v libx264 -preset fast -crf 25 -pix_fmt 
 ```
 
 Check the [comparison and timings](BUILDINGS.md). For manual acceptance, approach each threshold obliquely in both cameras, return down the steps, try closing a door while standing in it, inspect foot clearance at the rise, open the journal mid-shift and load while carrying a case. Check comfort and prompt readability in motion. Automated movement tests do not establish human acceptance.
+
+## Living physical inhabitants
+
+Run [the full suite](#population-review) on a fresh checkout. The native jobs in [Foundation](../.github/workflows/core.yml) do this on Ubuntu and Windows. Two `resident_` CLI fixtures write SQLite inputs for the borrowed case and the clinic handover. The third checks the one-way export of private tasks to the developer inspector. Set both variables before running `continuity_smoke` to include those paths. Unset variables omit just the corresponding cross-frontend checks. For an isolated Linux run use a prepared debug extension and a fresh directory.
+
+```sh
+out=$(mktemp -d)
+export REVOLUTION_RESIDENT_CASE_SAVE="$out/case.db"
+export REVOLUTION_RESIDENT_OFFICE_SAVE="$out/office.db"
+export REVOLUTION_INHABITANTS_SMOKE_SAVE="$out/route.db"
+cargo test --locked -p sim-core --test inhabitants
+cargo test --locked -p sim-cli --test cli resident_
+bash tools/test-godot.sh inhabitants_smoke continuity_smoke companion_smoke
+cargo run --locked -p sim-cli -- replay --save "$out/route.db"
+cargo run --locked -p sim-cli -- replay --save "$out/case.db.after.db"
+godot --headless --path frontends/godot --fixed-fps 60 --script continuity_smoke.gd -- --inspect-residents
+godot --headless --path frontends/godot --fixed-fps 60 --script inhabitants_benchmark.gd
+REVOLUTION_INHABITANTS_SMOKE_SAVE="$out/slow-input.db" godot --headless --path frontends/godot --fixed-fps 8 --quit-after 3200 --script inhabitants_benchmark.gd 2>&1 | tee "$out/slow-input.log"
+python3 docs/inhabitants/benchmarks/report-day.py "$out/slow-input.log"
+cargo run --locked -p sim-cli -- replay --save "$out/slow-input.db"
+RESIDENT_BREAK_SAVE="$out/rest.db" godot --headless --path frontends/godot --fixed-fps 60 --script "$PWD/docs/inhabitants/benchmarks/probes/interrupt.gd"
+cargo run --locked -p sim-cli -- developer-report --save "$out/rest.db" --out "$out/rest.html"
+cargo run --locked -p sim-cli -- replay --save "$out/rest.db"
+```
+
+* `inhabitants_smoke.gd` sets up the observer through two authorized crossings. From there it drives Mira with the gameplay inputs. Check actual capsule displacement, staircase descent, the sliding door, staff and companion arrivals, suspended work, identical progress on resumption, attendance and homecoming. The script never sets a resident position. The resulting save includes externally observed contact batches for independent CLI replay.
+* `continuity_smoke.gd` replaces the main scene and reloads SQLite during travel, performance, interruption and abstract execution. It covers travel credit, repeated activation, real furniture, a moved rigid body, a fully blocked corridor, an occupied threshold, resupply, a personal case and an actual change of officer. With `--inspect-residents` it also checks read-only selection.
+* `companion_smoke.gd` checks the existing outdoor orders and joint crossings. Close the sliding door behind Mira and check that Neri reopens it. An occupied threshold must prevent the panel from closing on either person.
+* `inhabitants_benchmark.gd` continues the observed journey through day settlement. Verify the remaining rest progress or exactly one completed rest. It reports frame intervals and the slowest frame per space only with a rendering display. Headless measurements cover simulation and navigation. See the [extension privacy check](inhabitants/benchmarks#extension-privacy) for an ordinary day with the release build.
+* Both native jobs also run the route with an eight Hz presentation step. This groups seven or eight physics ticks between draws. Each invitation or crossing uses one gameplay keypress, then checks the acknowledged order or destination. The slow-input check ends after settlement. Its timeout guard and missing-sample checks catch stalled routes. Keep this regression separate from the 20 Hz rendered measurements.
+* `inhabitants_observe.gd` places Mira on a chosen floor and leaves her there. It checks each day’s batch count, failed activities and rejected batches. Reproduce the seven-day checks independently on each floor.
+* Open `rest.html` in a browser. Select **Activities** and filter for **Fatigue**. Oren should be resting in the Works with packing suspended at 8 completed intervals. Open his timeline to see the last outcome and the reserved seat. Original campaigns without a resident clock keep their earlier inspector tabs.
+
+```sh
+for floor in clinic.street clinic.intake workshop.office court.1 court.2
+do
+    WATCH_SPACE="$floor" WATCH_DAYS=7 WATCH_SAVE="$out/$floor.db" godot --headless --path frontends/godot --fixed-fps 20 --script inhabitants_observe.gd
+    cargo run --locked -p sim-cli -- replay --save "$out/$floor.db"
+done
+```
+
+Seed 42, bound Mira, 100 people, no external movement, 1,000 days in v5 produce 14,938 events and digest `d6797d9a6d4b4727897e069970384d31373578150ee4b107b6e493124505c7b3`. This fixture compares canonical campaign construction, SQLite reload and independent replay. The accepted stream for a physical run can differ across frame rates. Each run must reproduce its own recorded history. See [measurements, controls and Windows commands](INHABITANTS.md#windows-measurements).

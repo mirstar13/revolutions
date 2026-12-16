@@ -6,11 +6,15 @@ M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 inst
 
 ## Living Velin
 
+[Living physical inhabitants](docs/INHABITANTS.md) · [Watch Oren’s working day](docs/inhabitants/morning.mp4) · [Reproduce the measurements](docs/INHABITANTS.md#windows-measurements)
+
+Four existing residents use the court, workshop and clinic on the same Rust clock that runs the rest of the district. Walk with Oren, see how Ada responds to a shortage, or leave and return during a shift. Mira remains the player. Neri can follow her through doors and up the stairs.
+
 [Population review, walkthrough and costs](docs/POPULATION.md) · [Rebuild the wardrobe](asset_sources/characters/population/README.md) · [Run the population checks](docs/TESTING.md#population-review)
 
 [Connected buildings, comparison views and costs](docs/BUILDINGS.md) · [Continuous campaign walk](docs/architecture/route.mp4) · [Windows launch](#windows-launch)
 
-Use **S** to back out of the Service Yard, turn with the mouse and use **WASD** to walk. **V** switches perspectives. **X** at a threshold uses the signed connection. **Tab** opens the journal for saves and loads. New campaigns use Velin v4.
+Use **S** to back out of the Service Yard, turn with the mouse and use **WASD** to walk. **V** switches perspectives. **X** at a threshold uses the signed connection. **Tab** opens the journal for saves and loads. New campaigns use Velin v5.
 
 * **Velin Works** has a brick front beside the outdoor shift desk. Press **X** at the green doors. Use **E** at the desk, turn around and pack at the far bench with **E**, then return to the desk for wages. **G** cancels a reservation there. The striped landing returns to the street.
 * **Canal Clinic** has a red cross. Enter beside intake, walk up to reception and use **E** for the briefing or delivery. **B** requests aid subject to condition and available service. **E** operates the sliding door beside reception.
@@ -28,16 +32,23 @@ Ren uses the extended humanoid rig. Mara and Orra retain their original fittings
 
 ### Windows launch
 
-Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. From a new PowerShell window:
+Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. Run the following in a new PowerShell window.
 
 ```powershell
-git clone --branch living-velin-architecture --single-branch https://github.com/mirstar13/revolutions.git
-cd revolutions
+git clone --branch living-velin-inhabitants --single-branch https://github.com/mirstar13/revolutions.git
+Set-Location revolutions
 rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
 cargo +1.100.1-x86_64-pc-windows-msvc build --locked -p godot-extension
 $godot = (Get-Command Godot_v4.7.2-stable_win64_console.exe).Source
 py -3 tools/prepare-godot.py --godot $godot
 & $godot --path frontends/godot
+```
+
+For the guided morning, close the game and run the first command below. The second gives you control upstairs. The optional inspector needs the debug build and opens with **F1**. **F2** cycles residents.
+
+```powershell
+& $godot --path frontends/godot --fixed-fps 20 --script inhabitants_smoke.gd
+& $godot --path frontends/godot --script inhabitants_smoke.gd -- --play-morning --inspect-residents
 ```
 
 For the independent Salt House reference, use the same build and run
@@ -56,7 +67,7 @@ With a prepared Linux checkout, run `godot --path frontends/godot res://salt_hou
 
 Validated on Linux x86_64 with Rust **1.100.1** (pinned in `rust-toolchain.toml`), GCC **14.2.0**, Godot **4.7.2**, godot-rust **0.5.6** (`api-4-7`), and rusqlite **0.43.0** with bundled SQLite. Cargo.lock pins transitive dependencies. Rust/C compiler/linker are required for the CLI and SQLite; Godot/GPU are not. Godot is required only to run the frontend. Initial Cargo downloads need crates.io access; ordinary runtime does not download anything or use API keys.
 
-In this prepared Cloud instance, activate the installed tools in each shell:
+If you are using a Cloud instance with a prepared `.revolutions-env` directory, activate the installed tools in each shell.
 
 ```sh
 source /workspace/.revolutions-env/activate.sh
@@ -64,6 +75,18 @@ cd /workspace/revolutions
 ```
 
 Elsewhere, install the pinned Rust toolchain with rustup plus a native C/C++ toolchain. Install Godot 4.7.2 separately if using the demo. No SQLite daemon or development package is needed.
+
+On Linux with the tools on PATH, run the upstairs opening from the repository root.
+
+```sh
+cargo build --locked -p godot-extension
+python3 tools/prepare-godot.py
+godot --path frontends/godot --script inhabitants_smoke.gd -- --play-morning --inspect-residents
+```
+
+For the guided sequence use `godot --path frontends/godot --fixed-fps 20 --script inhabitants_smoke.gd`. This advances one twentieth of a game second per draw. Playback speed depends on the renderer. The [recording](docs/inhabitants/morning.mp4) plays at the intended speed.
+
+The [saved-game inspector](docs/TESTING.md#living-physical-inhabitants) has an **Activities** tab for v5. Follow the name link to the character's timeline for the last checkpoint, reservation, interrupted work and employment. The in-game inspector adds the current representation and navigation state.
 
 ## Run and inspect
 
@@ -169,13 +192,13 @@ godot --path frontends/godot
 
 Start at the yard entrance as Mira Venn. Turn around, follow the open street to **Canal Clinic**, and press E at its intake to ask about the shortage. Return to the Service Yard and clear the automaton with three close-range pulses. The amber ring marks the warning. Jump as the wave reaches you, step past the ring, or land a pulse during the warning to interrupt the charge. For the noncombat route, take the left lane to the shutdown console. Press E to focus it, then Enter to release the interlock. Escape backs out. Open the gate. In a fresh campaign, pick up the **relay cartridge** from the rack on the left with E. Use E at the relay controls, then Enter to install it and restore service. The rack also accepts the cartridge back with E. Once service is restored, collect the parcel from the marked workshop loading bay. Carry it back to the clinic. The intake sign changes from limited service to open as soon as the clinic has supplies. The next simulation day uses that stock to serve patients.
 
-One district day takes 60 seconds outside the journal. **Wait a day** in the journal advances that same clock. A district courier is scheduled to dispatch on day 3 and reaches the clinic on day 4 in the default layout. A courier delivery can resolve the shortage while you explore or carry a parcel. You can still deliver a parcel already in your care, and the original resolution stays in the ledger.
+In v5 one district day takes four minutes of unpaused game time. Earlier campaigns keep their 60-second days. **Wait a day** in the journal advances that same clock. A district courier is scheduled to dispatch on day 3 and reaches the clinic on day 4 in the default layout. A courier delivery can resolve the shortage while you explore or carry a parcel. You can still deliver a parcel already in your care, and the original resolution stays in the ledger.
 
-The street represents up to 16 of the 99 NPCs at a time. Walk up to a resident to see their name and public activity. Clinic and workshop shifts rotate by day and drive who appears in service and production records. Market and canal walkers use short local paths. The civic journal shows activity totals across the whole roster.
+The street can show up to 16 lightweight walkers alongside the autonomous residents, civic steward and companion. Nearby walkers show their name and public activity. Clinic and workshop shifts rotate by day and drive who appears in service and production records. Market and canal walkers use short local paths. The civic journal shows activity totals across the whole roster.
 
-To travel together, meet **Neri Vale** on the left side of the clinic approach and press E. She follows on foot and avoids the active automaton's warning area. Wait for her to catch up once the area is clear. After collecting the clinic parcel, press H next to her to share the load and free Mira to sprint. When you are both near the intake, press E to deliver together. A waiting companion stays at the recorded spot across reloads. A following companion starts beside Mira at the entrance checkpoint.
+To travel together, meet **Neri Vale** on the left side of the clinic approach and press E. She follows on foot and avoids the active automaton's warning area. Wait for her to catch up once the area is clear. After collecting the clinic parcel, press H next to her to share the load and free Mira to sprint. When you are both near the intake, press E to deliver together. A waiting companion stays at the recorded spot across reloads. A following companion starts beside Mira at the entrance checkpoint. Let her catch up before pressing X. If either of you is out of reach, the connection stays put.
 
-For paid work, look for the **Workshop Desk** on the street. Press E to take the posted shift, follow the signs to the **Packing Bench**, then press E to pack the batch. Check out at the desk to receive **6 credits** and add **3 supply units** to the workshop inventory the courier draws from. The workshop completes one paid shift per day and pays from a finite reserve. You can save a shift in progress, or cancel at the desk with G.
+For paid work, look for the **Workshop Desk** sign and enter Velin Works or use the outdoor posting. Press E to take the posted shift, follow the signs to the **Packing Bench**, then press E to pack the batch. Check out at the desk to receive **6 credits** and add **3 supply units** to the workshop inventory the courier draws from. The workshop completes one paid shift per day and pays from a finite reserve. You can save a shift in progress, or cancel at the desk with G.
 
 Walk around Canal Clinic to reach **Canal Civic Plaza**. The three public registry desks let you join or leave the Aster Directorate, Lantern Assembly and Velin Civic Circle independently. To take office, join the Civic Circle and complete a workshop shift or help deliver the clinic parcel. Request stewardship at the **Civic Hall** terminal. As steward, you can send an **8-unit reserve shipment** when clinic stock is low and no shipment is already on the way. It uses the workshop courier and consumes Civic Hall's own reserve. Press T at the terminal to return stewardship before leaving the Civic Circle. The plaza sign shows territorial control and Civic Circle support independently.
 

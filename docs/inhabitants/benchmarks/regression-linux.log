@@ -1,0 +1,159 @@
+    Blocking waiting for file lock on build directory
+   Compiling sim-cli v0.1.0 (/workspace/revolutions/tools/sim-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.35s
+     Running tests/cli.rs (target/debug/build/sim-cli/e72928ac5bfbb74d/out/cli-e72928ac5bfbb74d)
+
+running 2 tests
+test resident_carrying_a_borrowed_case ... ok
+test resident_clinic_handover ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.14s
+
+Importing Godot assets for /workspace/revolutions/frontends/godot
+Godot assets ready.
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T16 passed: native state, validated command, rejection, knowledge, and presentation
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+M1 passed: first/third person, collision, both encounter routes, injury, and SQLite
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+M2 passed: resident routines, street, both delivery routes, courier, clinic state, and SQLite
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+M2 workshop passed: physical shift, cancellation, payroll, stock, and SQLite
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+M2 companion passed: following, waiting, parcel handoff, shared delivery, and SQLite
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+M2 civic passed: plaza access, registry, stewardship, reserve, control, and SQLite
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+East Quay passed: pump and freight routes, fall recovery, crew, welfare, and SQLite
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Workers' Quarter passed: homes, paid shift, local ballot, NPC votes, reserve, and SQLite
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Inventory passed: shared cabinet, private locker, carried model, return, and SQLite
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Lending office passed: qualifying shift, appointed term, deputy, visitor access, expiry, and SQLite
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Cooperative passed: registration, NPC enrollment, founder exit, dissolution, and SQLite
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Fixture integration passed: material damage, collision opening, stable identity, SQLite and legacy removal
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Foundry 01 passed: isolation, reset, stepping, views, condition, traversal, objects, storage, door and exact native replay
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Physical motion suite finished with 0 failures
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Echo court passed: two perspectives, equipment, charge, opponent, overload and replay
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Salt House finished; phase Escaped digest 2f9d6b8d8c779b686548d5f019b542817b43243b58da2ee7f0b34ea269cb3cb9
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Living Velin passed
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Population passed
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Connected Velin passed
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+t=0.00  court.2  Workers’ Court    /    Oren Hale
+t=19.80  court.1  Morning shift    /    downstairs
+t=26.92  clinic.street  Crossing the quarter    /    Velin Works
+t=41.35  clinic.street  Canal Clinic    /    Mira and Neri
+t=44.92  clinic.intake  Reception    /    Sela Thorn and Ada Kest
+t=51.02  clinic.street  Velin Works    /    approach
+t=66.02  clinic.street  Velin Works    /    upstairs to packing
+t=72.02  workshop.office  Packing    /    Oren Hale
+t=99.02  workshop.office  Rest break    /    batch on hold
+t=114.02  workshop.office  Back at the bench    /    finishing the same batch
+t=138.00  workshop.office  Shift finished    /    returning home
+t=198.00  clinic.street  Workers’ Court    /    homeward
+t=219.00  court.2  Home    /    rest after work
+Oren walked 157.074557997286 m, descent 3.26402282714844 m, observed { "Breakfast": true, "Packing": true, "Break": true, "Bed": true }
+Living inhabitants passed
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Resident continuity passed
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests/cli.rs (target/debug/build/sim-cli/e72928ac5bfbb74d/out/cli-e72928ac5bfbb74d)
+
+running 1 test
+test current_v5_velin_1000_day_digest ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 15.47s
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running `target/debug/sim-cli replay --save /workspace/scratch/history/linux/inhabitants.db`
+Replay matched: tick=0 events=25 digest=1fa9e2639939813513be1756bd4312cd07b8d819790740be8dcdb02ad9d0ae84
+elapsed_ms=168
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `target/debug/sim-cli replay --save /workspace/scratch/history/linux/borrowed.db.after.db`
+Replay matched: tick=2 events=33 digest=13470cdd39554c8e9f5eccba4021d2fe0b2aa864a5337d3ca1dbcdbeb5eeea42
+elapsed_ms=76
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `target/debug/sim-cli replay --save /workspace/scratch/history/linux/yard.db`
+Replay matched: tick=0 events=6 digest=036b2f571e87fc6ea8d415c28a790e350085989eb424fa1835aea55df835bf81
+elapsed_ms=5
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `target/debug/sim-cli replay --save /workspace/scratch/history/linux/quay.db`
+Replay matched: tick=1 events=22 digest=f9984b70cfa9a2ad19d69b83a8926a3ba14dc20a93e28b75218cdbdbfb8e721d
+elapsed_ms=70
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `target/debug/sim-cli replay --save /workspace/scratch/history/linux/quarter.db`
+Replay matched: tick=6 events=102 digest=36b382e5f2d614304851cc6a379f0398cd6ed7366ed03a8ab8b93e4c702eb97a
+elapsed_ms=107
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `target/debug/sim-cli replay --save /workspace/scratch/history/linux/inventory.db`
+Replay matched: tick=0 events=9 digest=cf841db6cc7ac36b749d825b7a9ee6b19f2e62b4a0bb3e69990a252bd6eec665
+elapsed_ms=45
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `target/debug/sim-cli replay --save /workspace/scratch/history/linux/lending.db`
+Replay matched: tick=6 events=105 digest=7a44b5994b3dcb73c536c53ee665ff5bfe446631596fe7bcc58e3995c298d780
+elapsed_ms=109
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `target/debug/sim-cli replay --save /workspace/scratch/history/linux/cooperative.db`
+Replay matched: tick=9 events=211 digest=4624aec143dcf07d6b6106e3d8b89be6de89bf46b4a5cfd78d562f180d093eeb
+elapsed_ms=111
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org

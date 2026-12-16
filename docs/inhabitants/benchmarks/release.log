@@ -1,0 +1,16 @@
+    Checking sim-core v0.1.0 (/workspace/revolutions/crates/sim-core)
+    Checking sim-store v0.1.0 (/workspace/revolutions/crates/sim-store)
+    Checking godot-extension v0.1.0 (/workspace/revolutions/adapters/godot-extension)
+    Finished `release` profile [optimized] target(s) in 9.95s
+   Compiling sim-core v0.1.0 (/workspace/revolutions/crates/sim-core)
+   Compiling sim-store v0.1.0 (/workspace/revolutions/crates/sim-store)
+   Compiling godot-extension v0.1.0 (/workspace/revolutions/adapters/godot-extension)
+   Compiling sim-cli v0.1.0 (/workspace/revolutions/tools/sim-cli)
+    Finished `release` profile [optimized] target(s) in 1m 00s
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards balanced)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Release extension day=1.0 accepted=80 rejected=0 crossings=5
+Release activity check passed
+Replay matched: tick=1 events=18 digest=68b74f635845b1bb5fd0ff5e4d6c9eccc73d65a66195b0a5842a8eac9748054e
+elapsed_ms=24

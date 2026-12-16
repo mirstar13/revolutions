@@ -1,0 +1,67 @@
+   Compiling godot-bindings v0.5.6
+   Compiling gdextension-api v0.5.1
+   Compiling nanoserde-derive v0.2.1
+    Checking serde_core v1.0.228
+    Checking typenum v1.20.1
+   Compiling nanoserde v0.2.1
+    Checking generic-array v0.14.7
+   Compiling libc v0.2.191
+   Compiling syn v2.0.119
+    Checking crypto-common v0.1.7
+    Checking block-buffer v0.10.4
+    Checking foldhash v0.2.0
+    Checking winnow v1.0.5
+    Checking toml_parser v1.1.7+spec-1.1.0
+    Checking serde_spanned v1.1.3
+    Checking toml_datetime v0.7.5+spec-1.1.0
+    Checking hashbrown v0.17.2
+    Checking digest v0.10.7
+    Checking zmij v1.0.23
+    Checking winnow v0.7.15
+   Compiling godot-codegen v0.5.6
+   Compiling serde_derive v1.0.228
+   Compiling godot-macros v0.5.6
+    Checking memchr v2.8.4
+    Checking cfg-if v1.0.5
+    Checking toml_writer v1.2.0+spec-1.1.0
+    Checking itoa v1.0.19
+    Checking cpufeatures v0.2.17
+    Checking serde_json v1.0.149
+    Checking sha2 v0.10.9
+    Checking toml v0.9.11+spec-1.1.0
+    Checking hashlink v0.12.2
+    Checking libsqlite3-sys v0.40.0
+   Compiling venial v0.6.1
+    Checking fallible-iterator v0.3.0
+    Checking glam v0.32.1
+    Checking bitflags v2.13.2
+    Checking fallible-streaming-iterator v0.1.9
+    Checking smallvec v1.16.6
+    Checking godot-cell v0.5.6
+    Checking rusqlite v0.43.0
+    Checking serde v1.0.228
+    Checking sim-core v0.1.0 (/workspace/revolutions/crates/sim-core)
+   Compiling godot-ffi v0.5.6
+   Compiling godot-core v0.5.6
+    Checking sim-store v0.1.0 (/workspace/revolutions/crates/sim-store)
+    Checking godot v0.5.6
+    Checking godot-extension v0.1.0 (/workspace/revolutions/adapters/godot-extension)
+    Finished `release` profile [optimized] target(s) in 23.26s
+   Compiling libc v0.2.191
+   Compiling sim-core v0.1.0 (/workspace/revolutions/crates/sim-core)
+   Compiling glam v0.32.1
+   Compiling godot-cell v0.5.6
+   Compiling godot-ffi v0.5.6
+   Compiling godot-core v0.5.6
+   Compiling sim-store v0.1.0 (/workspace/revolutions/crates/sim-store)
+   Compiling godot v0.5.6
+   Compiling sim-cli v0.1.0 (/workspace/revolutions/tools/sim-cli)
+   Compiling godot-extension v0.1.0 (/workspace/revolutions/adapters/godot-extension)
+    Finished `release` profile [optimized] target(s) in 1m 08s
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards balanced)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Release extension day=1.0 accepted=80 rejected=0 crossings=5
+Release activity check passed
+Replay matched: tick=1 events=18 digest=265146a5d54c64a4f16eac04c711a80a13d89e3c25a796dfd5614d1c2bb11d8b
+elapsed_ms=31
