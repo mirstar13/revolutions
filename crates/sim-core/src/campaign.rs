@@ -100,6 +100,10 @@ struct QuayExtension {
     connection: spatial::Connection,
     location: Location,
     people: [Person; 2],
+    encounter: EncounterDefinition,
+    seal: FurnitureFixture,
+    cabinet: ContainerLayout,
+    items: [ItemLayout; 2],
 }
 
 struct Edition {
@@ -112,6 +116,12 @@ impl Edition {
         s.spatial.as_ref() == Some(&self.layout)
             && self.quay.room.location == Some(self.quay.location.id)
             && s.locations.contains(&self.quay.location)
+            && s.encounters.as_slice() == std::slice::from_ref(&self.quay.encounter)
+            && s.furniture.contains(&self.quay.seal)
+            && s.inventory.as_ref().is_some_and(|i| {
+                i.containers.contains(&self.quay.cabinet)
+                    && self.quay.items.iter().all(|item| i.items.contains(item))
+            })
             && self.quay.people.iter().all(|p| s.people.contains(p))
             && s.waterfront.as_ref().is_some_and(|w| {
                 s.institutions
@@ -138,7 +148,7 @@ fn v6() -> Result<&'static Edition> {
 }
 
 pub fn velin(seed: u64) -> Result<World> {
-    velin_v5(seed)
+    velin_v6(seed)
 }
 
 pub fn velin_v6(seed: u64) -> Result<World> {
@@ -227,6 +237,14 @@ fn build(seed: u64, manifest: Manifest) -> Result<World> {
             condition.min.z = quay.room.min.z;
             scenario.locations.push(quay.location.clone());
             scenario.people.extend(quay.people.clone());
+            scenario.encounters.push(quay.encounter.clone());
+            scenario.furniture.push(quay.seal.clone());
+            let inventory = scenario
+                .inventory
+                .as_mut()
+                .ok_or("missing district inventory")?;
+            inventory.containers.push(quay.cabinet.clone());
+            inventory.items.extend(quay.items.clone());
         }
     }
     scenario.spatial = Some(manifest.spatial);

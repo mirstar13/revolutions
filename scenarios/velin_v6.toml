@@ -42,3 +42,57 @@ location = 101
 active = true
 balance = 0
 memberships = [3]
+
+[encounter]
+id = 41
+location = 101
+helper = 102
+witness = 103
+name = "Last shift at Salt House"
+briefing = "East Quay · Marshal Orra sealed the Salt House intake with Mara Tern inside. Take the loading slip beyond the market to help her out."
+task = "Get Mara to the loading slip"
+desk = { x = 0, z = 750 }
+station = { x = 0, z = -540 }
+contact = { radius_cm = 145 }
+exit_fixture = "sluice.seal"
+inductors = [211, 212]
+
+[encounter.shift]
+space = "salt.house"
+notice = { x = 525, z = 1820 }
+patrol = { x = 80, z = -250 }
+retreat = { x = 320, z = -390 }
+intake = { x = -74, z = -720 }
+threshold = { x = 0, z = -585 }
+safe = { x = -100, z = 440 }
+cabinet = 241
+
+[seal]
+id = "sluice.seal"
+location = 101
+space = "salt.house"
+at = { x = 0, z = -540 }
+profile = { material = "SteelRail", impact_cm_s = 550 }
+contact = { radius_cm = 120 }
+
+[cabinet]
+id = 241
+name = "Slip issue locker"
+location = 101
+at = { x = 0, z = 750 }
+capacity = 1
+contact = { radius_cm = 145 }
+access = { Personal = { resident = 1 } }
+
+[[items]]
+id = 211
+name = "Kestrel fork inductor"
+initial_container = 241
+organization_owner = 3
+
+[[items]]
+id = 212
+name = "Custodian arc inductor"
+initial_container = 241
+organization_owner = 1
+issued_to = 102

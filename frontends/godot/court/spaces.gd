@@ -4,6 +4,8 @@ const Rooms = preload("rooms.gd")
 const Street = preload("street.gd")
 var room: Rooms
 var street: Street
+var shift: Node3D
+var approach: Node3D
 var incoming := {}
 var exits := []
 var last_mount_us := 0
@@ -15,6 +17,7 @@ func mount(game: Node3D, restored: bool) -> void:
     var start := Time.get_ticks_usec()
     var yard = game.yard
     var state: Dictionary = game.state
+    shift = null
     if room:
         game.remove_child(room)
         room.queue_free()
@@ -28,6 +31,16 @@ func mount(game: Node3D, restored: bool) -> void:
         # Cover the full width of the street and near facades. More distant
         # blocks stay visible without resubmitting them to the shadow map.
         yard.atmosphere.sunlight.directional_shadow_max_distance = 22
+    if approach and not state.has("shift"):
+        game.remove_child(approach)
+        approach.queue_free()
+        approach = null
+    if state.has("shift") and not approach:
+        for link in state.spatial.connections:
+            if link.id == "quay.slip":
+                approach = preload("../salt_house/approach.gd").new()
+                game.add_child(approach)
+                approach.build(yard,state.shift,point(link.ends[0]))
     exits.clear()
     if restored: yard.reset_position()
     if state.has("spatial"):
@@ -50,6 +63,7 @@ func mount(game: Node3D, restored: bool) -> void:
             if room: spawn.y+=room.base
             yard.pawn.reset_at(spawn)
     incoming.clear()
+    if approach: approach.visible = not room
     if street: street.visible = not room and state.has("spatial")
     # Freeze all street residents, including the steward, along with distant
     # exterior fixtures. The pawn, carried items and follower belong to yard.
@@ -63,6 +77,19 @@ func mount(game: Node3D, restored: bool) -> void:
         camera.far = 18.0 if room else 125.0
     yard.pawn.chase_arm.spring_length = 1.86 if room else 3.2
     last_mount_us = Time.get_ticks_usec()-start
+
+func project(game: Node3D) -> void:
+    if approach:
+        approach.refresh(game.state.shift.phase)
+    if game.state.get("shift",{}).has("local"):
+        if not shift:
+            var start := Time.get_ticks_usec()
+            shift = load("res://salt_house/campaign_shift.gd").new()
+            room.add_child(shift)
+            shift.enter(game)
+            last_mount_us += Time.get_ticks_usec()-start
+        else:
+            shift.project()
 
 func contact(pawn: Node3D) -> Dictionary:
     for link in exits:
@@ -78,6 +105,10 @@ func cross(game: Node3D) -> void:
     var at: Vector3 = pawn.position*100
     var peer = game.yard.companion
     if game.state.campaign.version >= 5 and peer and peer.mode() == "Following":
+        if incoming.to.space == "salt.house":
+            incoming.clear()
+            game.yard.flash_notice("Ask Neri to wait here with C before entering.")
+            return
         var point_cm: Vector3 = peer.position * 100
         if absf(peer.position.y - pawn.position.y) > 1.0 or not game._receive(game.bridge.cross_together(
                 incoming.id, incoming.to.space, roundi(at.x), roundi(at.z), roundi(point_cm.x), roundi(point_cm.z))):
@@ -92,6 +123,7 @@ func interact(game: Node3D, key := 0) -> String:
     var pawn = yard.pawn
     var state: Dictionary = game.state
     var at: Vector3 = pawn.position
+    if shift: return shift.interact(key)
     var door := room.door_at(at-room.position)
     if not door.is_empty():
         if key==KEY_E:
@@ -137,10 +169,11 @@ func update(game: Node3D, delta: float) -> void:
     var link := contact(yard.pawn)
     if room:
         var detail := ""
+        if shift: detail = "Loading slip  /  East Quay" if not shift.equipped else "Kestrel   ·   " + game.state.shift.local.definition.task
         if room.sites.has("shift.desk"): detail=yard.block.workshop.desk_status.text
         if room.sites.has("intake"): detail=yard.block.status_sign.text
         yard.hud.text = "%s   /   Day %d\n%s" % [room.title,game.state.tick,detail]
         yard.notice_time=maxf(0,yard.notice_time-delta)
         yard.prompt.text = yard.notice_text if yard.notice_time>0 else interact(game)
     if not link.is_empty():
-        yard.prompt.text = (yard.prompt.text+"    " if not room and yard.prompt.text!="" else "")+"X   "+("Street" if link.to.space==game.state.spatial.exterior else Rooms.PLANS[link.to.space].title)
+        yard.prompt.text = (yard.prompt.text+"    " if (not room or shift) and yard.prompt.text!="" else "")+"X   "+("Street" if link.to.space==game.state.spatial.exterior else Rooms.PLANS[link.to.space].title)

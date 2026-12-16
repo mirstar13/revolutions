@@ -52,6 +52,7 @@ var rack_label: Label3D
 var paused := false
 var pending_action := ""
 var notice_text := ""
+var shift_notice: Node3D
 var notice_time := 0.0
 var notice_is_dialogue := false
 

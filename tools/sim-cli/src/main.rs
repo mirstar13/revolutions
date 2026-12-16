@@ -80,7 +80,7 @@ enum Action {
 #[derive(Args)]
 struct NewWorld {
     /// Start the same offline Velin campaign as Godot, including local control.
-    #[arg(long, value_parser = ["velin"], conflicts_with_all = ["scenario", "yard_layout", "district_layout", "neighborhood", "workshop_layout", "companion_layout", "civic_plaza", "waterfront", "social_profiles", "quarter", "inventory", "lending_charter", "cooperative_charter", "association_charter", "public_sentiment"])]
+    #[arg(long, value_parser = ["velin","velin-v5"], conflicts_with_all = ["scenario", "yard_layout", "district_layout", "neighborhood", "workshop_layout", "companion_layout", "civic_plaza", "waterfront", "social_profiles", "quarter", "inventory", "lending_charter", "cooperative_charter", "association_charter", "public_sentiment"])]
     campaign: Option<String>,
     #[arg(long, default_value = "scenarios/industrial_district.toml")]
     scenario: PathBuf,
@@ -151,7 +151,9 @@ impl View {
     }
 }
 fn create(options: &NewWorld) -> sim_core::Result<World> {
-    let mut world = if options.campaign.is_some() {
+    let mut world = if options.campaign.as_deref() == Some("velin-v5") {
+        sim_core::campaign::velin_v5(options.seed)?
+    } else if options.campaign.is_some() {
         sim_core::campaign::velin(options.seed)?
     } else {
         custom_world(options)?

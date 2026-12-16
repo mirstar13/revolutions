@@ -120,7 +120,7 @@ func _run() -> void:
     await frames(490)
     check(int(scene.local_condition.fatigue) < tired and scene.state.tick == 0, "Local rest recovers during the same strategic day")
     var block = scene.yard.block
-    check(scene.state.people.size() == 100 and block.street_residents.size() == 16, "Persistent population and rendered street subset have separate counts")
+    check(scene.state.people.size() == 102 and block.street_residents.size() == 16, "Persistent population and rendered street subset have separate counts")
     var starting_ids: Array = block.street_residents.keys()
     var walker = block.street_residents[starting_ids[0]]
     var before_walk: Vector3 = walker.position
@@ -138,7 +138,7 @@ func _run() -> void:
     check(block.street_residents.keys() != starting_ids and block.street_residents.size() <= 16, "Daily routines rotate the observed subset within its budget")
     var loaded = scene._receive(scene.bridge.load_campaign(path))
     check(loaded and scene.state.district.relief == "HandDelivery" and scene.state.yard.route == "Pulse", "Reload restores the hand-delivered campaign and its route")
-    check(scene.state.people.size() == 100 and block.street_residents.size() == 16, "Expanded SQLite save restores the street population")
+    check(scene.state.people.size() == 102 and block.street_residents.size() == 16, "Expanded SQLite save restores the street population")
     var legacy := OS.get_environment("REVOLUTION_DISTRICT_LEGACY_SAVE")
     if not legacy.is_empty():
         check(scene._receive(scene.bridge.load_campaign(legacy)), "Godot opens the earlier clinic district campaign")

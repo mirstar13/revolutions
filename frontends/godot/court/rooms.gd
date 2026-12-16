@@ -4,6 +4,7 @@ const LANDING_HEIGHTS = {"court.stairs":{"court.1":3.2}}
 # Keys match the Rust manifest. Coordinates of local destinations are in
 # district metres, relative to this presentation volume, like the furniture.
 const PLANS = {
+    "salt.house":{"title":"SALT HOUSE","builder":"shift"},
     "workshop.office":{
         "builder":"works", "title":"VELIN WORKS", "height":4.1,
         "wall":"brick", "dado":"steel", "light":"ffcc92",
@@ -37,6 +38,7 @@ func furnish(host: Node3D, room: Dictionary, state: Dictionary) -> void:
     position.y = base
     plan = PLANS[room.id]
     title = plan.title
+    if plan.builder == "shift": return # The pump floor supplies its own architecture.
     var lo := Vector3(room.min.x,0,room.min.z)*.01
     var hi := Vector3(room.max.x,0,room.max.z)*.01
     var center := (lo+hi)*.5

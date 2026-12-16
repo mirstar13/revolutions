@@ -70,6 +70,30 @@ pub struct EncounterId(pub u32);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct ShiftSites {
+    pub space: String,
+    pub notice: YardPoint,
+    pub patrol: YardPoint,
+    pub retreat: YardPoint,
+    pub intake: YardPoint,
+    pub threshold: YardPoint,
+    pub safe: YardPoint,
+    pub cabinet: ContainerId,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ShiftReport<'a> {
+    pub id: EncounterId,
+    pub notice: YardPoint,
+    pub phase: Option<EncounterAction>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub report: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub local: Option<EncounterView<'a>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct EncounterDefinition {
     pub id: EncounterId,
     pub location: LocationId,
@@ -93,10 +117,13 @@ pub struct EncounterDefinition {
     pub exit_fixture: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inductors: Option<[ItemId; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shift: Option<ShiftSites>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EncounterAction {
+    Discover,
     Tag {
         round: u32,
         beat: u8,
@@ -152,6 +179,12 @@ impl EncounterAction {
     ) -> Result<()> {
         if def.exit_fixture.is_some() {
             return match (prior, self) {
+                (None, Self::Discover) if def.shift.is_some() => {
+                    at.require_contact(def.shift.as_ref().ok_or("missing notice")?.notice, 145)
+                }
+                (Some(Self::Discover), Self::Begin) if def.shift.is_some() => {
+                    at.require_contact(def.desk, def.contact.radius())
+                }
                 (None, Self::Begin) => at.require_contact(def.desk, def.contact.radius()),
                 (Some(Self::Begin), Self::Repelled | Self::Overrun) => {
                     at.require_contact(def.station, 1600)
@@ -213,7 +246,7 @@ impl EncounterAction {
     fn accepts(self, previous: Option<Self>, route_len: usize) -> bool {
         use EncounterAction::*;
         match self {
-            Repelled | Overrun | Escaped | Tag { .. } | BeginRelay => false,
+            Discover | Repelled | Overrun | Escaped | Tag { .. } | BeginRelay => false,
             Begin => previous.is_none(),
             Assign => route_len > 0 && matches!(previous, Some(Begin | Resume)),
             Waypoint(n) => {
@@ -248,6 +281,46 @@ impl Scenario {
         let mut ids = BTreeSet::new();
         let mut helpers = BTreeSet::new();
         for def in &self.encounters {
+            if let Some(sites) = &def.shift {
+                let map = self.spatial.as_ref().ok_or("missing incident layout")?;
+                if self.campaign.as_ref().is_none_or(|c| c.version != 6)
+                    || map.site(&sites.space) != Some(def.location)
+                    || !map
+                        .exterior
+                        .as_ref()
+                        .is_some_and(|id| map.contains(id, sites.notice))
+                    || ![
+                        def.desk,
+                        def.station,
+                        sites.patrol,
+                        sites.retreat,
+                        sites.intake,
+                        sites.threshold,
+                        sites.safe,
+                    ]
+                    .into_iter()
+                    .all(|at| map.contains(&sites.space, at))
+                    || !map.connections.iter().any(|c| {
+                        c.ends
+                            .iter()
+                            .any(|end| end.space == sites.space && end.at == def.desk)
+                    })
+                    || !self.inventory.as_ref().is_some_and(|i| {
+                        i.containers.iter().any(|c| {
+                            c.id == sites.cabinet
+                                && c.at == def.desk
+                                && c.location == def.location
+                                && c.contact == def.contact
+                                && c.access
+                                    == (ContainerAccess::Personal {
+                                        resident: self.neutral_actor,
+                                    })
+                        })
+                    })
+                {
+                    return Err("invalid Salt House assignment or site".into());
+                }
+            }
             if def.id.0 == 0
                 || !ids.insert(def.id)
                 || !helpers.insert(def.helper)
@@ -291,7 +364,16 @@ impl Scenario {
                     ids[0] == ids[1]
                         || !ids.iter().all(|id| {
                             self.inventory.as_ref().is_some_and(|l| {
-                                l.items.iter().any(|i| i.id == *id && i.issued_to.is_some())
+                                l.items.iter().any(|i| {
+                                    i.id == *id
+                                        && if let Some(sites) = &def.shift {
+                                            i.initial_container == sites.cabinet
+                                                && i.issued_to
+                                                    == (*id == ids[1]).then_some(def.helper)
+                                        } else {
+                                            i.issued_to.is_some()
+                                        }
+                                })
                             })
                         })
                 })
@@ -330,6 +412,7 @@ impl World {
     ) -> Result<()> {
         if let Some([player, marshal]) = def.inductors {
             let issued = match action {
+                EncounterAction::Begin if def.shift.is_some() => true, // issued atomically on Begin
                 EncounterAction::Begin | EncounterAction::Repelled => {
                     self.item_is_issued(actor, player)
                 }
@@ -456,6 +539,71 @@ impl World {
             .is_none_or(|id| self.inventory.as_ref().and_then(|i| i.carried(actor)) == Some(id))
     }
 
+    /// The street gets a public contact, plus only information learned by this actor.
+    /// The full action definition and cast are projected on the mounted floor only.
+    pub fn shift_report(&self, actor: PersonId) -> Result<Option<ShiftReport<'_>>> {
+        let Some((def, sites)) = self
+            .scenario
+            .encounters
+            .iter()
+            .find_map(|d| d.shift.as_ref().map(|s| (d, s)))
+        else {
+            return Ok(None);
+        };
+        if actor != self.scenario.neutral_actor {
+            return Ok(None);
+        }
+        let phase = self
+            .latest_encounter(def)
+            .filter(|(e, _)| e.audience.allows(actor))
+            .map(|(_, a)| a);
+        let local = self
+            .encounter_views(actor)?
+            .into_iter()
+            .find(|e| e.definition.id == def.id);
+        let report = match phase {
+            Some(EncounterAction::Escaped) => {
+                Some("Mara escaped to the loading slip. The intake seal is broken.")
+            }
+            Some(EncounterAction::Overrun) => {
+                Some("Orra overran you. Mara remains under curfew. Canal Clinic offers care.")
+            }
+            Some(EncounterAction::Repelled)
+                if def
+                    .exit_fixture
+                    .as_ref()
+                    .is_some_and(|id| self.broken_furniture.contains(id)) =>
+            {
+                Some("The rail is open. Call Mara through at the intake.")
+            }
+            Some(EncounterAction::Repelled) => {
+                Some("Orra fell back. Break the intake seal to free Mara.")
+            }
+            Some(EncounterAction::Begin) => {
+                Some("Kestrel issued. Get past Orra and bring Mara out of Salt House.")
+            }
+            _ if phase.is_some()
+                || local.is_some()
+                || self.history.people.get(&actor).is_some_and(|events| {
+                    events.iter().any(|id| {
+                        matches!(&self.events[id.0 as usize-1].kind,
+                    EventKind::SpaceEntered { destination, .. } if destination == &sites.space)
+                    })
+                }) =>
+            {
+                Some(def.briefing.as_str())
+            }
+            _ => None,
+        };
+        Ok(Some(ShiftReport {
+            id: def.id,
+            notice: sites.notice,
+            phase,
+            report,
+            local,
+        }))
+    }
+
     pub fn encounter_views(&self, actor: PersonId) -> Result<Vec<EncounterView<'_>>> {
         let person = self
             .people
@@ -466,7 +614,13 @@ impl World {
             .scenario
             .encounters
             .iter()
-            .filter(|d| d.location == person.location)
+            .filter(|d| {
+                if let Some(sites) = &d.shift {
+                    self.space(actor) == Some(&sites.space) && actor == self.scenario.neutral_actor
+                } else {
+                    d.location == person.location
+                }
+            })
             .filter_map(|def| {
                 let helper = self
                     .people
@@ -483,7 +637,12 @@ impl World {
                 let helper_at = match phase {
                     Some(EncounterAction::Waypoint(i)) => def.route[usize::from(i)],
                     Some(EncounterAction::Delegate) if !def.route.is_empty() => def.station,
-                    _ => def.desk,
+                    Some(EncounterAction::Repelled | EncounterAction::Escaped)
+                        if def.shift.is_some() =>
+                    {
+                        def.shift.as_ref()?.retreat
+                    }
+                    _ => def.shift.as_ref().map_or(def.desk, |s| s.patrol),
                 };
                 let phase = phase.map(|a| match a {
                     EncounterAction::Waypoint(_) => EncounterAction::Assign,
@@ -513,14 +672,16 @@ impl World {
                     definition: def,
                     helper_name: &helper.name,
                     phase,
-                    available: previous.is_none() && self.encounter_available(actor, def),
+                    available: (previous.is_none() || phase == Some(EncounterAction::Discover))
+                        && self.encounter_available(actor, def),
                     helper_duty: duty,
                     next_waypoint,
                     helper_at,
-                    helper_room: self
-                        .spatial_layout()
-                        .and_then(|s| s.room_at(def.location, helper_at))
-                        .map(|r| r.id.as_str()),
+                    helper_room: def.shift.as_ref().map(|s| s.space.as_str()).or_else(|| {
+                        self.spatial_layout()
+                            .and_then(|s| s.room_at(def.location, helper_at))
+                            .map(|r| r.id.as_str())
+                    }),
                     score: def.signal.map(|_| {
                         previous
                             .filter(|(e, _)| e.audience.allows(actor))
@@ -545,6 +706,11 @@ impl World {
             .iter()
             .find(|d| d.id == id)
             .ok_or("unknown incident")?;
+        if def.shift.is_some()
+            && (self.player_character != Some(actor.id) || actor.id != self.scenario.neutral_actor)
+        {
+            return Err("shift requires the assigned local actor".into());
+        }
         self.check_inductor(def, actor.id, action)?;
         let previous = self.latest_encounter(def);
         let signal = def.signal;
@@ -629,19 +795,20 @@ impl World {
                 || self
                     .people
                     .get(&id)
-                    .is_none_or(|p| !p.active || p.location != actor.location)
+                    .is_none_or(|p| !p.active || p.location != def.location)
         }) {
             return Err("shift worker unavailable".into());
         }
-        if actor.location != def.location
+        if (actor.location != def.location && def.shift.is_none())
             || actor.id == def.helper
             || self
                 .people
                 .get(&def.helper)
-                .is_none_or(|p| !p.active || p.location != actor.location)
+                .is_none_or(|p| !p.active || p.location != def.location)
             || previous.is_some_and(|(e, _)| e.participants.first() != Some(&actor.id))
             || (action == EncounterAction::Begin && !self.encounter_available(actor.id, def))
             || !matches!(action, EncounterAction::Tag { .. })
+                && !(def.shift.is_some() && action == EncounterAction::Overrun)
                 && action
                     .worker(actor.id, def.helper)
                     .is_some_and(|worker| self.winded(worker))

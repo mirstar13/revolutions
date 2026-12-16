@@ -23,6 +23,8 @@ func discover(yard: Node3D) -> String:
         var district_contact: String = yard.block.contact(yard)
         if not district_contact.is_empty():
             return district_contact
+    if yard.shift_notice and yard._near(yard.shift_notice.notice,1.44) and yard._visible_target(yard.shift_notice.notice):
+        return "ReadShiftNotice"
     if yard._near_companion() and yard.companion.mode() == "AtPost":
         return "Invite"
     if yard.rack.visible and yard.model.gate_open and yard._near(yard.rack.position, yard.model.use_cm * 0.01) and yard._visible_target(yard.rack.position):
@@ -63,6 +65,7 @@ func step(yard: Node3D, delta: float) -> void:
         "ClaimShift": "E  Take paid shift",
         "PackBatch": "E  Pack clinic supplies",
         "CompleteShift": "E  Turn in batch and collect pay",
+        "ReadShiftNotice": "E  Read the East Quay notice",
         "ReadQuarterNotice": "E  Read your assembly notice",
         "WorkshopLamps": "E  Inspect workshop lamps proposal",
         "MeetingShelves": "E  Inspect meeting shelves proposal",

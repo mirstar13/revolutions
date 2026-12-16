@@ -124,6 +124,13 @@ impl SpatialLayout {
         Ok(())
     }
 
+    pub(crate) fn site(&self, space: &str) -> Option<LocationId> {
+        self.rooms
+            .iter()
+            .find(|r| r.id == space)
+            .map(|r| r.location.unwrap_or(self.district))
+    }
+
     pub(crate) fn contains(&self, id: &str, at: YardPoint) -> bool {
         self.rooms.iter().any(|r| {
             r.id == id && (r.min.x..=r.max.x).contains(&at.x) && (r.min.z..=r.max.z).contains(&at.z)
@@ -158,6 +165,9 @@ impl SpatialLayout {
         }
         let landing = self.traverse(source, connection, destination, at)?;
         if let Some((id, peer)) = follower {
+            if self.site(destination) != Some(self.district) {
+                return Err("Ask your companion to wait on the quay first.".into());
+            }
             if interiors.get(&id) != interiors.get(&actor) || !peer.near(at, 210) {
                 return Err("wait for your companion".into());
             }
@@ -242,6 +252,13 @@ impl World {
         Ok(None)
     }
 
+    pub(crate) fn local_site(&self, actor: PersonId) -> Option<LocationId> {
+        self.interiors
+            .get(&actor)
+            .and_then(|room| self.spatial_layout()?.site(room))
+            .or_else(|| self.people.get(&actor).map(|p| p.location))
+    }
+
     pub fn space(&self, actor: PersonId) -> Option<&str> {
         let layout = self.spatial_layout()?;
         if let Some(agent) = self.routine(actor) {
@@ -319,7 +336,36 @@ impl World {
         {
             return Err("transfer requires actors in the same space".into());
         }
-        if let Command::Furniture { id, at, .. } = &input.command {
+        if let Command::Encounter {
+            encounter,
+            action,
+            at,
+        } = &input.command
+            && let Some(sites) = self
+                .scenario
+                .encounters
+                .iter()
+                .find(|d| d.id == *encounter)
+                .and_then(|d| d.shift.as_ref())
+        {
+            let map = self.spatial_layout().ok_or("missing shift layout")?;
+            let space = interiors.get(&input.actor);
+            let here = if *action == EncounterAction::Discover {
+                space.is_none()
+                    && map
+                        .exterior
+                        .as_ref()
+                        .is_some_and(|id| map.contains(id, *at))
+            } else {
+                space == Some(&sites.space) && map.contains(&sites.space, *at)
+            };
+            return if here && input.actor == self.scenario.neutral_actor {
+                Ok(())
+            } else {
+                Err("incident outside the actor's space".into())
+            };
+        }
+        if let Command::Furniture { id, at, action } = &input.command {
             let f = self
                 .scenario
                 .furniture
@@ -328,7 +374,8 @@ impl World {
                 .ok_or("unknown fixture")?;
             if f.space.as_ref() != interiors.get(&input.actor)
                 || f.space.as_ref().is_some_and(|room| {
-                    self.spatial_layout().is_none_or(|l| !l.contains(room, *at))
+                    self.spatial_layout().is_none_or(|l| !l.contains(room, *at)
+                        || matches!(action, FurnitureAction::Induction { from, .. } if !l.contains(room, *from)))
                 })
             {
                 return Err("fixture in a different space".into());

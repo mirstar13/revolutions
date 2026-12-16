@@ -549,6 +549,25 @@ impl World {
                 )?;
             }
             match e.kind {
+                EventKind::EncounterChanged {
+                    encounter,
+                    action: EncounterAction::Begin,
+                } => {
+                    if let Some(def) = self
+                        .scenario
+                        .encounters
+                        .iter()
+                        .find(|d| d.id == encounter && d.shift.is_some())
+                    {
+                        inventory_history
+                            .as_mut()
+                            .ok_or("missing issue ledger")?
+                            .issue_shift(
+                                def,
+                                *e.participants.first().ok_or("missing issue recipient")?,
+                            )?;
+                    }
+                }
                 EventKind::AssociationChanged { .. } if self.scenario.charters.is_empty() => {
                     return Err("association event without charters".into());
                 }

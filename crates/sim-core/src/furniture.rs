@@ -85,7 +85,7 @@ impl Scenario {
             if f.id.is_empty()
                 || f.space.as_ref().is_some_and(|room| {
                     self.spatial.as_ref().is_none_or(|layout| {
-                        layout.district != f.location
+                        layout.site(room) != Some(f.location)
                             || layout.exterior.as_ref() == Some(room)
                             || !layout.contains(room, f.at)
                     })

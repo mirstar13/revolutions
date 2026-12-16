@@ -37,7 +37,7 @@ jobs:
       - name: Run Godot smoke suites and replay native saves
         if: runner.os == 'Linux'
         run: |
-          export VELIN_MILLENNIUM_SAVE="$RUNNER_TEMP/velin-v5.db"
+          export VELIN_MILLENNIUM_SAVE="$RUNNER_TEMP/velin-v6.db"
           export REVOLUTION_RESIDENT_CASE_SAVE="$RUNNER_TEMP/borrowed.db"
           export REVOLUTION_RESIDENT_OFFICE_SAVE="$RUNNER_TEMP/office.db"
           cargo test --locked -p sim-cli --test cli resident_
@@ -49,7 +49,7 @@ jobs:
           export REVOLUTION_LENDING_SMOKE_SAVE="$RUNNER_TEMP/lending.db"
           export REVOLUTION_COOPERATIVE_SMOKE_SAVE="$RUNNER_TEMP/cooperative.db"
           bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke inhabitants_smoke continuity_smoke recovery_smoke
-          cargo test --locked -p sim-cli --test cli current_v5_velin_1000_day_digest
+          cargo test --locked -p sim-cli --test cli current_v6_velin_1000_day_digest
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_INHABITANTS_SMOKE_SAVE"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_RESIDENT_CASE_SAVE.after.db"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_YARD_SMOKE_SAVE"
@@ -93,7 +93,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$env:RUNNER_TEMP/godot-launch.log" -Pattern '^\s*(SCRIPT )?ERROR:')) {
             throw 'Windows Godot launch failed'
           }
-          $env:VELIN_MILLENNIUM_SAVE = Join-Path $env:RUNNER_TEMP velin-v5.db
+          $env:VELIN_MILLENNIUM_SAVE = Join-Path $env:RUNNER_TEMP velin-v6.db
           $env:REVOLUTION_RESIDENT_CASE_SAVE = Join-Path $env:RUNNER_TEMP borrowed.db
           $env:REVOLUTION_RESIDENT_OFFICE_SAVE = Join-Path $env:RUNNER_TEMP office.db
           cargo test --locked -p sim-cli --test cli resident_
@@ -128,8 +128,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows lending replay failed' }
           cargo run --locked -p sim-cli -- replay --save "$env:REVOLUTION_COOPERATIVE_SMOKE_SAVE"
           if ($LASTEXITCODE -ne 0) { throw 'Windows cooperative replay failed' }
-          cargo test --locked -p sim-cli --test cli current_v5_velin_1000_day_digest
-          if ($LASTEXITCODE -ne 0) { throw 'Windows Velin v5 comparison failed' }
+          cargo test --locked -p sim-cli --test cli current_v6_velin_1000_day_digest
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Velin v6 comparison failed' }
           $env:REVOLUTION_INHABITANTS_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP slow-input.db
           $log = Join-Path $env:RUNNER_TEMP slow-input.log
           godot --headless --path frontends/godot --fixed-fps 8 --quit-after 3200 --script inhabitants_benchmark.gd 2>&1 | Tee-Object -FilePath $log

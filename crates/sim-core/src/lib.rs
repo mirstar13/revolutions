@@ -16,7 +16,8 @@ mod cooperative;
 mod district;
 mod encounter;
 pub use encounter::{
-    EncounterAction, EncounterDefinition, EncounterId, EncounterView, SignalRules, SignalScore,
+    EncounterAction, EncounterDefinition, EncounterId, EncounterView, ShiftReport, ShiftSites,
+    SignalRules, SignalScore,
 };
 mod exertion;
 pub use exertion::{ActivityContact, CharacterCondition, ConditionPolicy, ExertionStations};
@@ -599,6 +600,19 @@ impl World {
             } => {
                 let (helper, partner, previous) =
                     self.encounter_contact(&actor, encounter, action, at)?;
+                let def = self
+                    .scenario
+                    .encounters
+                    .iter()
+                    .find(|d| d.id == encounter)
+                    .ok_or("missing incident")?;
+                location = def.location;
+                if action == EncounterAction::Begin && def.shift.is_some() {
+                    self.inventory
+                        .as_mut()
+                        .ok_or("missing inventory")?
+                        .issue_shift(def, actor.id)?;
+                }
                 self.record_incident_effort(action, actor.id, encounter)?;
                 people.push(helper);
                 people.extend(partner);
@@ -613,7 +627,10 @@ impl World {
             }
             Command::Furniture { id, action, at } => {
                 self.check_fixture_source(&id, actor.id, action)?;
-                self.change_furniture(actor.location, &id, action, at)?;
+                location = self
+                    .local_site(actor.id)
+                    .ok_or("unknown fixture location")?;
+                self.change_furniture(location, &id, action, at)?;
                 EventKind::FurnitureChanged { id, action }
             }
             Command::Quay { action, at } => {

@@ -163,6 +163,19 @@ impl SimBridge {
                 looks[id.0.to_string()] =
                     serde_json::json!(world.appearance(id).ok_or("missing campaign appearance")?);
             }
+            if let Some(shift) = world.shift_report(actor)? {
+                if let Some(local) = &shift.local {
+                    for id in [Some(local.definition.helper), local.definition.witness]
+                        .into_iter()
+                        .flatten()
+                    {
+                        looks[id.0.to_string()] = serde_json::json!(
+                            world.appearance(id).ok_or("missing shift appearance")?
+                        );
+                    }
+                }
+                view["shift"] = serde_json::json!(shift);
+            }
             view["appearances"] = looks;
             view["campaign"] = serde_json::json!(campaign);
             if world.routines().is_some() {
@@ -289,6 +302,49 @@ impl SimBridge {
             self.view()
         })())
     }
+    #[func]
+    fn shift_contact(&mut self, id: u32, action: GString, at: Vector2i) -> GString {
+        response((|| {
+            use sim_core::EncounterAction::*;
+            let action = match action.to_string().as_str() {
+                "Discover" => Discover,
+                "Begin" => Begin,
+                "Repelled" => Repelled,
+                "Escaped" => Escaped,
+                "Overrun" => Overrun,
+                _ => return Err("unsupported shift contact".into()),
+            };
+            let world = self.world.as_ref().ok_or("simulation not initialized")?;
+            let encounter = sim_core::EncounterId(id);
+            if world
+                .shift_report(world.player_controller().character)?
+                .is_none_or(|s| s.id != encounter)
+            {
+                return Err("shift unavailable".into());
+            }
+            self.submit(Command::Encounter {
+                encounter,
+                action,
+                at: YardPoint { x: at.x, z: at.y },
+            })
+        })())
+    }
+
+    #[func]
+    fn discharge_seal(&mut self, id: GString, item: u32, from: Vector2i, hit: Vector2i) -> GString {
+        response(self.submit(Command::Furniture {
+            id: id.to_string(),
+            action: sim_core::FurnitureAction::Induction {
+                item: sim_core::ItemId(item),
+                from: YardPoint {
+                    x: from.x,
+                    z: from.y,
+                },
+            },
+            at: YardPoint { x: hit.x, z: hit.y },
+        }))
+    }
+
     #[func]
     fn service_fixture(&mut self, id: GString, rebuild: bool, x_cm: i32, z_cm: i32) -> GString {
         response(self.submit(Command::Furniture {

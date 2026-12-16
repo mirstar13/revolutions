@@ -276,6 +276,24 @@ impl InventoryState {
         }
     }
 
+    // The slip locker is for issue only. Custody and the encounter begin
+    // together, including when reconstructing the ledger from its events.
+    pub(crate) fn issue_shift(&mut self, def: &EncounterDefinition, actor: PersonId) -> Result<()> {
+        let sites = def.shift.as_ref().ok_or("missing issue site")?;
+        let [item, marshal] = def.inductors.ok_or("missing shift equipment")?;
+        if self.carried(actor).is_some() {
+            return Err("Store your tool case before accepting the Kestrel.".into());
+        }
+        if self.places.get(&item) != Some(&ItemPlace::Stored(sites.cabinet))
+            || self.places.get(&marshal) != Some(&ItemPlace::Issued(def.helper))
+            || self.places.values().any(|p| *p == ItemPlace::Issued(actor))
+        {
+            return Err("shift equipment unavailable".into());
+        }
+        self.places.insert(item, ItemPlace::Issued(actor));
+        Ok(())
+    }
+
     pub(crate) fn carried(&self, actor: PersonId) -> Option<ItemId> {
         self.places
             .iter()
@@ -381,6 +399,14 @@ impl World {
                     .find(|candidate| candidate.id == transfer.container)
             })
             .ok_or("inventory container unavailable")?;
+        if self
+            .scenario
+            .encounters
+            .iter()
+            .any(|d| d.shift.as_ref().is_some_and(|s| s.cabinet == container.id))
+        {
+            return Err("equipment requires a shift issue".into());
+        }
         let returning = transfer.action == InventoryAction::Store
             && self.loan_return(container.id, transfer.item);
         if !self.inventory_access(container, actor, public_lending) && !returning {
@@ -501,6 +527,14 @@ impl World {
         let containers = layout
             .containers
             .iter()
+            .filter(|c| {
+                actor.is_none()
+                    || !self
+                        .scenario
+                        .encounters
+                        .iter()
+                        .any(|d| d.shift.as_ref().is_some_and(|s| s.cabinet == c.id))
+            })
             .map(|container| {
                 let accessible =
                     actor.is_none_or(|id| self.inventory_access(container, id, public_lending));

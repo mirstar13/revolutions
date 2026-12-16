@@ -94,3 +94,47 @@ fn reject_edited_v6_sites_and_roles() {
         );
     }
 }
+
+const SEAL: YardPoint = YardPoint { x: 0, z: -540 };
+const FLOOR: YardPoint = YardPoint { x: 0, z: 120 };
+const NOTICE: YardPoint = YardPoint { x: 525, z: 1820 };
+fn contact(action: EncounterAction, at: YardPoint) -> Command {
+    Command::Encounter {
+        encounter: EncounterId(41),
+        action,
+        at,
+    }
+}
+fn hit(item: u32, from: YardPoint) -> Command {
+    Command::Furniture {
+        id: "sluice.seal".into(),
+        action: FurnitureAction::Induction {
+            item: ItemId(item),
+            from,
+        },
+        at: SEAL,
+    }
+}
+
+#[test]
+fn discovery_issue_and_escape() {
+    use EncounterAction::*;
+    let mut w = campaign::velin(42).unwrap();
+    assert!(w.shift_report(MIRA).unwrap().unwrap().report.is_none());
+    assert!(!w.item_is_issued(MIRA, ItemId(211)));
+    submit(&mut w, contact(Discover, NOTICE)).unwrap();
+    let report = w.shift_report(MIRA).unwrap().unwrap();
+    assert!(report.report.unwrap().contains("Mara"));
+    assert!(report.local.is_none());
+    submit(&mut w, cross("salt.house", QUAY)).unwrap();
+    submit(&mut w, contact(Begin, SLIP)).unwrap();
+    assert!(w.item_is_issued(MIRA, ItemId(211)));
+    assert!(w.item_is_issued(ORRA, ItemId(212)));
+    submit(&mut w, contact(Repelled, FLOOR)).unwrap();
+    submit(&mut w, hit(211, FLOOR)).unwrap();
+    submit(&mut w, contact(Escaped, SEAL)).unwrap();
+    assert!(w.character_condition(ORRA).unwrap().strain > 0);
+    assert_eq!(w.shift_report(MIRA).unwrap().unwrap().phase, Some(Escaped));
+    submit(&mut w, cross("clinic.street", SLIP)).unwrap();
+    assert_eq!(w.replay().unwrap(), w);
+}

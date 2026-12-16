@@ -5,6 +5,8 @@ const Sheet = preload("sheet.png")
 const Concrete = preload("res://assets/industrial/concrete.png")
 const Tread = preload("res://assets/industrial/tread.png")
 var surfaces := {}
+var district := false
+var shift_sky: Environment
 
 func paint(color: String, tile: Texture2D = null, tiling := 1.0) -> StandardMaterial3D:
     var key := color + str(tile) + str(tiling)
@@ -97,15 +99,17 @@ func _ready() -> void:
     env.fog_enabled = true
     env.fog_light_color = Color("#aab8b4")
     env.fog_density = 0.007
-    var sky := WorldEnvironment.new()
-    sky.environment = env
-    add_child(sky)
+    shift_sky = env
+    if not district:
+        var sky := WorldEnvironment.new()
+        sky.environment = env
+        add_child(sky)
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-31,-41,0)
     sun.light_color = Color("#e7dcc6")
     sun.light_energy = 0.86
     # All playable architecture fits in one directional shadow split.
-    RenderingServer.directional_shadow_atlas_set_size(1024,true)
+    if not district: RenderingServer.directional_shadow_atlas_set_size(1024,true)
     sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
     sun.directional_shadow_max_distance = 30.0
     sun.shadow_enabled = true

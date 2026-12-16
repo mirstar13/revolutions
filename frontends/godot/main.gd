@@ -178,7 +178,10 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     if yard.inventory:
         for id in yard.inventory.cabinets:
             yard.inventory.cabinets[id].position.y = spaces.room.base if spaces.room and spaces.room.locker==id else 0
-    yard.sync_furniture(state.get("furniture", []), scatter, restored, spaces.room.base if spaces.room else 0.0)
+    spaces.project(self)
+    yard.shift_notice = spaces.approach
+    # The shift's rail is mounted with the pump floor and its transient fragments.
+    yard.sync_furniture([] if spaces.shift else state.get("furniture", []), scatter, restored, spaces.room.base if spaces.room else 0.0)
     if yard.block != null:
         yard.block.update_neighborhood(state.get("neighborhood", {}), looks)
         yard.block.update_workshop(yard, state.get("workshop", {}))
@@ -196,6 +199,12 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
     var lines := PackedStringArray()
+    if state.get("shift",{}).has("report"):
+        lines.append("SALT HOUSE   /   EAST QUAY")
+        lines.append(state.shift.report)
+        for item in state.inventory.get("issued",[]):
+            lines.append("Issued · " + item.name)
+        lines.append("")
     if not local_condition.is_empty():
         lines.append("Energy %d/100 · stress %d · strain %d\nRest briefly to catch your breath. B at clinic intake requests first aid." % [100 - local_condition.fatigue, local_condition.stress, local_condition.strain])
     if state.has("inventory") and state.inventory.carried != null:
@@ -357,6 +366,7 @@ func _retry_residents() -> void:
 func _set_journal(open: bool) -> void:
     if not open and population.halted: return
     journal.visible = open
+    if spaces.shift: spaces.shift.pause_open = open
     if open and resident_inspector:
         resident_inspector.hide()
     yard.set_paused(open)
@@ -388,6 +398,11 @@ func _yard_action(action: String, at: Vector3) -> void:
     if action == "TalkToCompanion":
         var peer: Vector3 = yard.companion.position
         _show_dialogue(bridge.companion_dialogue(x_cm, z_cm, roundi(peer.x * 100), roundi(peer.z * 100)))
+        return
+    if action == "ReadShiftNotice":
+        if state.shift.phase == null and not _receive(bridge.shift_contact(state.shift.id,"Discover",Vector2i(x_cm,z_cm))):
+            return
+        yard.flash_notice(state.shift.report.replace(". ",".\n"),true)
         return
     if action == "ReadQuarterNotice":
         yard.flash_notice(yard.block.quarter.notice())
@@ -552,5 +567,6 @@ func _input(event: InputEvent) -> void:
     if not journal.visible:
         if event is InputEventMouseMotion:
             yard.pawn.look_motion(event.relative)
-        if not spaces.room and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-            yard.pending_action = "pulse"
+        if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+            if spaces.shift: spaces.shift.fire()
+            elif not spaces.room: yard.pending_action = "pulse"

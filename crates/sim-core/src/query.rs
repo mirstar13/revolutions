@@ -159,9 +159,7 @@ impl World {
                 positions: charter.positions,
             });
         }
-        let visible_site = actor
-            .and_then(|id| self.people.get(&id))
-            .map(|person| person.location);
+        let visible_site = actor.and_then(|id| self.local_site(id));
         let furniture = self
             .scenario
             .furniture

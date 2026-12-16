@@ -15,7 +15,7 @@ func _run() -> void:
     var path := ProjectSettings.globalize_path("user://living-%s.db" % OS.get_process_id())
     var bridge = scene.bridge
     check(not bridge.has_method("reset_session") and not bridge.has_method("start_salt_house") and not bridge.has_method("restore_session"), "No sandbox controls")
-    check(scene.state.campaign.version == 5 and scene.state.space == "clinic.street", "Current campaign")
+    check(scene.state.campaign.version == 6 and scene.state.space == "clinic.street", "Current campaign")
     var pawn: CharacterBody3D = scene.yard.pawn
     var looks: Dictionary = scene.state.appearances
     await move_axis(pawn,2,10.8)

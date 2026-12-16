@@ -461,35 +461,43 @@ fn v4_velin_1000_day_digest() {
 }
 
 #[test]
-fn current_v5_velin_1000_day_digest() {
-    let save = std::env::temp_dir().join(format!("velin-v5-{}.db", std::process::id()));
+fn historical_v5_velin_1000_day_digest() {
+    check_millennium(
+        "velin-v5",
+        "VELIN_V5_MILLENNIUM_SAVE",
+        sim_core::campaign::velin_v5(42).unwrap(),
+        "d6797d9a6d4b4727897e069970384d31373578150ee4b107b6e493124505c7b3",
+    );
+}
+
+#[test]
+fn current_v6_velin_1000_day_digest() {
+    check_millennium(
+        "velin",
+        "VELIN_MILLENNIUM_SAVE",
+        sim_core::campaign::velin(42).unwrap(),
+        "e1b42efef45dc4cd778b71e624b4845631da9ed9216a5a874e45552fc80ea3cf",
+    );
+}
+
+fn check_millennium(name: &str, native: &str, mut expected: sim_core::World, digest: &str) {
+    let save = std::env::temp_dir().join(format!("{name}-{}.db", std::process::id()));
     let path = save.to_str().unwrap();
     let output: serde_json::Value = serde_json::from_slice(
-        &good(&[
-            "run",
-            "--campaign",
-            "velin",
-            "--days",
-            "1000",
-            "--save",
-            path,
-        ])
-        .stdout,
+        &good(&["run", "--campaign", name, "--days", "1000", "--save", path]).stdout,
     )
     .unwrap();
-    let digest = "d6797d9a6d4b4727897e069970384d31373578150ee4b107b6e493124505c7b3";
     assert_eq!(output["digest"], digest);
     let restored = sim_store::load(&save).unwrap();
-    let mut expected = sim_core::campaign::velin(42).unwrap();
     expected.advance(1000).unwrap();
     assert_eq!(restored, expected);
-    if let Some(godot) = std::env::var_os("VELIN_MILLENNIUM_SAVE") {
+    if let Some(godot) = std::env::var_os(native) {
         assert_eq!(sim_store::load(godot).unwrap(), expected);
     }
     assert_eq!(restored.replay().unwrap(), expected);
     std::fs::remove_file(save).unwrap();
     assert!(
-        !run(&["run", "--campaign", "velin", "--scenario", "other"])
+        !run(&["run", "--campaign", name, "--scenario", "other"])
             .status
             .success()
     );
