@@ -32,6 +32,13 @@ func _run() -> void:
     var specs: Dictionary = scene.state.appearances
     var block = scene.yard.block
     var neri = scene.yard.companion.figure.figure
+    var sela = scene.population.bodies[3].actions
+    var ada = scene.population.bodies[5].actions
+    check(sela.file.mesh == ada.file.mesh and sela.package.mesh == ada.package.mesh, "Shared work props")
+    check(sela.file != ada.file and sela.package != ada.package, "Independent prop motion")
+    check(sela.file.mesh.get_surface_count()==1 and sela.file.mesh.get_faces().size()==5*36, "One complete file")
+    check(sela.package.mesh.get_surface_count()==1 and sela.package.mesh.get_faces().size()==3*36, "One complete carton")
+    check(sela.file.mesh.surface_get_material(0) == sela.package.mesh.surface_get_material(0), "Shared coloured material")
     check(mira.appearance == specs["1"] and mira.appearance.hair=="Bob","Mira at startup")
     check(neri.appearance == specs["7"] and neri.appearance.outer=="Smock","Neri at her post")
     var bad: Dictionary = specs["7"].duplicate()

@@ -1,0 +1,16 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+3 Reception (-0.258164, 40.00083, 23.86411) LOD 0
+5 Waiting (2.304485, 40.00083, 26.09819) LOD 0
+full draws=137.0 primitives=128214.0 median=49.142 p95=60.313
+nofile draws=134.0 primitives=128034.0 median=45.7405 p95=51.588
+nofile draws=134.0 primitives=128034.0 median=45.578 p95=54.887
+full draws=137.0 primitives=128214.0 median=49.969 p95=59.963
+nofile draws=134.0 primitives=128034.0 median=48.6625 p95=64.767
+full draws=137.0 primitives=128214.0 median=48.424 p95=62.892
+full draws=137.0 primitives=128214.0 median=46.1655 p95=54.61
+nofile draws=134.0 primitives=128034.0 median=49.7735 p95=61.524

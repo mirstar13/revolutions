@@ -11,8 +11,10 @@ const HANDS := ["Packing", "Reception", "Desk", "Treatment"]
 const BENCH := Vector3(8.64,41.119,18.55)
 var seat := preload("seated.gd").new()
 var hands := preload("../workwear_contacts.gd").new()
-var package := Node3D.new()
-var file := Node3D.new()
+static var carton_mesh: ArrayMesh
+static var file_mesh: ArrayMesh
+var package := MeshInstance3D.new()
+var file := MeshInstance3D.new()
 var socket := Node3D.new()
 var sit := 0.0
 var seated_at := Vector3.ZERO
@@ -34,17 +36,39 @@ func carry(rig: Node3D, item: Variant) -> void:
     cases.place_case(id,preload("../local_inventory.gd").Case,rig,Vector3(0,.92,-.34),true)
     held = cases.items[id]
 
-func piece(holder: Node3D, size: Vector3, offset: Vector3, color: String) -> void:
-    var node := MeshInstance3D.new()
+static func prop(pieces: Array, material: StandardMaterial3D) -> ArrayMesh:
+    # A rigid prop moves as a whole. Bake the coloured parts once, keeping
+    # flat face normals and the same winding as the original boxes.
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    surface.set_material(material)
     var box := BoxMesh.new()
-    box.size = size
+    for piece in pieces:
+        box.size = piece[0]
+        var face := box.get_mesh_arrays()
+        surface.set_color(Color(piece[2]))
+        for i in face[Mesh.ARRAY_INDEX]:
+            surface.set_normal(face[Mesh.ARRAY_NORMAL][i])
+            surface.add_vertex(face[Mesh.ARRAY_VERTEX][i] + piece[1])
+    return surface.commit()
+
+static func build_props() -> void:
     var material := StandardMaterial3D.new()
-    material.albedo_color = Color(color)
+    material.vertex_color_use_as_albedo = true
+    material.vertex_color_is_srgb = true
     material.roughness = .83
-    box.material = material
-    node.mesh = box
-    node.position = offset
-    holder.add_child(node)
+    carton_mesh = prop([
+        [Vector3(.4,.23,.27),Vector3.ZERO,"ba874c"],
+        [Vector3(.075,.235,.276),Vector3(.07,0,0),"e5ce92"],
+        [Vector3(.13,.072,.005),Vector3(-.085,0,-.136),"e5ead4"]
+    ],material)
+    var pages := [
+        [Vector3(.34,.038,.24),Vector3.ZERO,"28545e"],
+        [Vector3(.302,.009,.21),Vector3(.01,.021,0),"eee3c4"]
+    ]
+    for line in 3:
+        pages.append([Vector3(.17,.002,.008),Vector3(.034,.026,-.058+line*.03),"416063"])
+    file_mesh = prop(pages,material)
 
 func setup(rig: Node3D) -> void:
     rig.skeleton.add_child(seat)
@@ -53,13 +77,9 @@ func setup(rig: Node3D) -> void:
     socket.add_child(package)
     package.top_level = true
     socket.add_child(file)
-    piece(package,Vector3(.4,.23,.27),Vector3.ZERO,"ba874c")
-    piece(package,Vector3(.075,.235,.276),Vector3(.07,0,0),"e5ce92")
-    piece(package,Vector3(.13,.072,.005),Vector3(-.085,0,-.136),"e5ead4")
-    piece(file,Vector3(.34,.038,.24),Vector3.ZERO,"28545e")
-    piece(file,Vector3(.302,.009,.21),Vector3(.01,.021,0),"eee3c4")
-    for line in 3:
-        piece(file,Vector3(.17,.002,.008),Vector3(.034,.026,-.058+line*.03),"416063")
+    if not carton_mesh: build_props()
+    package.mesh = carton_mesh
+    file.mesh = file_mesh
     file.hide()
     package.hide()
     hands.active = false
