@@ -183,6 +183,7 @@ impl SimBridge {
             if world.routines().is_some() {
                 if let Some(fields) = view["campaign"].as_object_mut() {
                     fields.remove("routines");
+                    fields.remove("consequences");
                 }
                 view["routines"] = Self::local_residents(world)?;
             }

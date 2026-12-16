@@ -11,6 +11,8 @@ pub struct Campaign {
     rules: String,
     base: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) consequences: Option<aftermath::Rules>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) routines: Option<routines::Plan>,
 }
 
@@ -24,10 +26,16 @@ struct Manifest {
 impl Campaign {
     pub(crate) fn validate(&self, s: &Scenario) -> Result<()> {
         if self.id != "velin"
-            || !matches!(self.version, 3..=6)
+            || !matches!(self.version, 3..=7)
+            || self.consequences.as_ref()
+                != if self.version == 7 {
+                    Some(aftermath::rules()?)
+                } else {
+                    None
+                }
             || (self.version >= 5) != self.routines.is_some()
             || (matches!(self.version, 4 | 5) && s.spatial.as_ref() != Some(v4_layout()?)
-                || (self.version == 6 && !v6()?.matches(s)))
+                || (self.version >= 6 && !v6()?.matches(s)))
             || self.schema != s.schema
             || self.rules != RULES
             || self.base != s.content_version
@@ -60,6 +68,9 @@ impl Campaign {
             })
         {
             return Err("incompatible or incomplete Velin campaign".into());
+        }
+        if let Some(rules) = self.consequences {
+            rules.validate(s)?;
         }
         if let Some(plan) = &self.routines {
             plan.validate(self.version, s)?;
@@ -151,10 +162,21 @@ pub fn velin(seed: u64) -> Result<World> {
     velin_v6(seed)
 }
 
+pub fn velin_v7(seed: u64) -> Result<World> {
+    quay_campaign(seed, 7)
+}
+
 pub fn velin_v6(seed: u64) -> Result<World> {
+    quay_campaign(seed, 6)
+}
+
+fn quay_campaign(seed: u64, version: u32) -> Result<World> {
     let mut recipe = manifest(V4)?;
-    recipe.campaign.version = 6;
-    recipe.campaign.routines = Some(routines::definition(6)?.clone());
+    recipe.campaign.version = version;
+    if version == 7 {
+        recipe.campaign.consequences = Some(*aftermath::rules()?);
+    }
+    recipe.campaign.routines = Some(routines::definition(version)?.clone());
     recipe.spatial = v6()?.layout.clone();
     build(seed, recipe)
 }
@@ -232,7 +254,7 @@ fn build(seed: u64, manifest: Manifest) -> Result<World> {
             .ok_or("missing condition")?;
         condition.min.x = -3000;
         condition.max.z = 4600;
-        if manifest.campaign.version == 6 {
+        if manifest.campaign.version >= 6 {
             let quay = &v6()?.quay;
             condition.min.z = quay.room.min.z;
             scenario.locations.push(quay.location.clone());

@@ -14,6 +14,10 @@ pub struct ReportView {
     pub source: PersonId,
     pub tick: u64,
     pub confidence: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub developer_about: Option<EventId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub developer_audience: Option<Audience>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct HistoryView {
@@ -254,6 +258,8 @@ impl World {
                     source: c.source,
                     tick: c.tick,
                     confidence: c.confidence,
+                    developer_about: actor.is_none().then_some(c.about),
+                    developer_audience: actor.is_none().then(|| c.audience.clone()),
                 })
                 .collect(),
             yard: self

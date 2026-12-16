@@ -288,7 +288,7 @@ impl Scenario {
         for def in &self.encounters {
             if let Some(sites) = &def.shift {
                 let map = self.spatial.as_ref().ok_or("missing incident layout")?;
-                if self.campaign.as_ref().is_none_or(|c| c.version != 6)
+                if self.campaign.as_ref().is_none_or(|c| c.version < 6)
                     || map.site(&sites.space) != Some(def.location)
                     || !map
                         .exterior

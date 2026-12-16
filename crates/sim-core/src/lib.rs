@@ -1,5 +1,6 @@
 //! Single-writer, engine-independent strategic simulation. One tick is one day.
 //! All persisted ordering is explicit. No I/O, wall clock, engine or database lives here.
+mod aftermath;
 pub mod appearance;
 pub mod campaign;
 mod charter;
@@ -115,6 +116,8 @@ pub struct World {
     opportunity: Option<Opportunity>,
     events: Vec<Event>,
     claims: Vec<Claim>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    review: Option<aftermath::Review>,
     history: HistoryIndex,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     social_experience: BTreeMap<PersonId, relationships::SocialExperience>,
@@ -302,6 +305,7 @@ impl World {
             opportunity: None,
             events: vec![],
             claims: vec![],
+            review: None,
             history: HistoryIndex::default(),
             social_experience: BTreeMap::new(),
             accepted: vec![],
@@ -1056,6 +1060,7 @@ impl World {
         }
         self.waterfront_day()?;
         self.quarter_day()?;
+        self.review_day()?;
         self.update_public_sentiment(day_events_start)?;
         self.lending_day()?;
         self.cooperative_day()?;
@@ -1310,6 +1315,9 @@ impl World {
         };
         if self.projects_social_state() {
             relationships::project_event(&self.scenario, &event, &mut self.social_experience);
+        }
+        if let Some(review) = aftermath::Review::from_outcome(&self.scenario, &event) {
+            self.review = Some(review);
         }
         self.history.add(&event);
         self.events.push(event);

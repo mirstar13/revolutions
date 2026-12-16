@@ -471,6 +471,16 @@ fn historical_v5_velin_1000_day_digest() {
 }
 
 #[test]
+fn v7_velin_1000_day_digest() {
+    check_millennium(
+        "velin-v7",
+        "VELIN_V7_MILLENNIUM_SAVE",
+        sim_core::campaign::velin_v7(42).unwrap(),
+        "7fb75fa488b9c32b6338d7dcb24ecb0c6bfb58f2eb5dff2224b580b78d3eab1b",
+    );
+}
+
+#[test]
 fn current_v6_velin_1000_day_digest() {
     check_millennium(
         "velin",

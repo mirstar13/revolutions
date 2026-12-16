@@ -1,0 +1,8 @@
+# Civic Hall receives written accounts from the assigned posts.
+# The curfew mandate stays with this organization even if the marshal
+# changes personal affiliations. No power over territorial control.
+version = 1
+encounter = 41
+curfew_authority = 1
+exit_confirmed_bp = -12
+access_disputed_bp = -24

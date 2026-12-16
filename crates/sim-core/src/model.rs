@@ -383,6 +383,9 @@ pub enum EventKind {
     AssociationChanged {
         action: crate::CharterAction,
     },
+    TestimonyReceived {
+        encounter: crate::EncounterId,
+    },
     EncounterChanged {
         encounter: crate::EncounterId,
         action: crate::EncounterAction,

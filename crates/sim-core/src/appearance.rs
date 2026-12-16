@@ -24,7 +24,7 @@ impl World {
     pub fn appearance(&self, id: PersonId) -> Option<Appearance> {
         let campaign = self.campaign()?;
         match (campaign.id.as_str(), campaign.version) {
-            ("velin", 3..=6) => self.velin_appearance_v1(id),
+            ("velin", 3..=7) => self.velin_appearance_v1(id),
             _ => None,
         }
     }
@@ -42,10 +42,10 @@ impl World {
         let industrial = person.employment == Some(self.scenario.factory);
         let (body, height_cm, head, face, hair, outer, dye) = match id.0 {
             1 => ("Willow", 175, "Heart", "freckle", "Bob", "Dock", "oxide"),
-            102 if self.campaign()?.version == 6 => {
+            102 if self.campaign()?.version >= 6 => {
                 ("Frame", 184, "Lean", "sable", "Crop", "Dock", "indigo")
             }
-            103 if self.campaign()?.version == 6 => {
+            103 if self.campaign()?.version >= 6 => {
                 ("Pear", 169, "Round", "umber", "Knot", "Bib", "saffron")
             }
             7 => ("Pear", 165, "Round", "umber", "Knot", "Smock", "chalk"),

@@ -1,4 +1,4 @@
-//! Velin v5 and v6. One reservation and at most one suspended assignment per resident.
+//! Velin v5 through v7. One reservation and at most one suspended assignment per resident.
 //! The caller supplies observations only for the mounted space. Strategic skips
 //! run the same state machine with distance-based travel in all spaces.
 use crate::{spatial::Site, *};
@@ -94,7 +94,7 @@ pub(crate) fn definition(version: u32) -> Result<&'static Plan> {
             include_str!("../../../scenarios/velin_v5_routines.toml"),
             "ed50b30a7e01d9a625c3d0474159aca33561449e5206b6e1e0b46549424ff4b4",
         ),
-        6 => (
+        6 | 7 => (
             &V6,
             include_str!("../../../scenarios/velin_v6_routines.toml"),
             "072d41df2d8b727fb66f33e3412c6b29536cddb58127ec1a25415265e8ecc377",
