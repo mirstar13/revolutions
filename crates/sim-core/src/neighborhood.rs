@@ -137,7 +137,12 @@ impl World {
         }
         let mut groups: BTreeMap<Activity, Vec<&Person>> = BTreeMap::new();
         for person in self.people.values().filter(|p| {
-            p.active && p.id != self.scenario.neutral_actor && self.player_character != Some(p.id)
+            p.active
+                && !self
+                    .spatial_layout()
+                    .is_some_and(|l| l.rooms.iter().any(|r| r.location == Some(p.location)))
+                && p.id != self.scenario.neutral_actor
+                && self.player_character != Some(p.id)
         }) {
             groups
                 .entry(self.resident_activity(person))

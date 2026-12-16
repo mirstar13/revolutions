@@ -24,9 +24,10 @@ struct Manifest {
 impl Campaign {
     pub(crate) fn validate(&self, s: &Scenario) -> Result<()> {
         if self.id != "velin"
-            || !matches!(self.version, 3..=5)
-            || (self.version == 5) != self.routines.is_some()
-            || (self.version >= 4 && s.spatial.as_ref() != Some(v4_layout()?))
+            || !matches!(self.version, 3..=6)
+            || (self.version >= 5) != self.routines.is_some()
+            || (matches!(self.version, 4 | 5) && s.spatial.as_ref() != Some(v4_layout()?)
+                || (self.version == 6 && !v6()?.matches(s)))
             || self.schema != s.schema
             || self.rules != RULES
             || self.base != s.content_version
@@ -92,8 +93,60 @@ fn v4_layout() -> Result<&'static SpatialLayout> {
         .map_err(Clone::clone)
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QuayExtension {
+    room: SpatialRoom,
+    connection: spatial::Connection,
+    location: Location,
+    people: [Person; 2],
+}
+
+struct Edition {
+    layout: SpatialLayout,
+    quay: QuayExtension,
+}
+
+impl Edition {
+    fn matches(&self, s: &Scenario) -> bool {
+        s.spatial.as_ref() == Some(&self.layout)
+            && self.quay.room.location == Some(self.quay.location.id)
+            && s.locations.contains(&self.quay.location)
+            && self.quay.people.iter().all(|p| s.people.contains(p))
+            && s.waterfront.as_ref().is_some_and(|w| {
+                s.institutions
+                    .iter()
+                    .any(|i| i.id == w.pump_house && Some(i.location) == self.quay.location.parent)
+            })
+    }
+}
+
+fn v6() -> Result<&'static Edition> {
+    static CONTENT: std::sync::OnceLock<Result<Edition>> = std::sync::OnceLock::new();
+    CONTENT
+        .get_or_init(|| {
+            let quay: QuayExtension =
+                toml::from_str(include_str!("../../../scenarios/velin_v6.toml"))
+                    .map_err(|e| format!("Velin v6: {e}"))?;
+            let mut layout = v4_layout()?.clone();
+            layout.rooms.push(quay.room.clone());
+            layout.connections.push(quay.connection.clone());
+            Ok(Edition { layout, quay })
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
 pub fn velin(seed: u64) -> Result<World> {
     velin_v5(seed)
+}
+
+pub fn velin_v6(seed: u64) -> Result<World> {
+    let mut recipe = manifest(V4)?;
+    recipe.campaign.version = 6;
+    recipe.campaign.routines = Some(routines::definition(6)?.clone());
+    recipe.spatial = v6()?.layout.clone();
+    build(seed, recipe)
 }
 
 pub fn velin_v5(seed: u64) -> Result<World> {
@@ -169,6 +222,12 @@ fn build(seed: u64, manifest: Manifest) -> Result<World> {
             .ok_or("missing condition")?;
         condition.min.x = -3000;
         condition.max.z = 4600;
+        if manifest.campaign.version == 6 {
+            let quay = &v6()?.quay;
+            condition.min.z = quay.room.min.z;
+            scenario.locations.push(quay.location.clone());
+            scenario.people.extend(quay.people.clone());
+        }
     }
     scenario.spatial = Some(manifest.spatial);
     if manifest.campaign.version >= 4 {

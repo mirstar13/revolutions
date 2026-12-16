@@ -6,6 +6,10 @@ use crate::*;
 pub struct SpatialRoom {
     #[serde(default, skip_serializing_if = "ground")]
     pub level: i16,
+    /// Optional dedicated site within the district frame. Its stationary
+    /// personnel belong here even while the space has no loaded scene.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<LocationId>,
     pub id: String,
     pub building: String,
     pub min: YardPoint,
@@ -70,7 +74,12 @@ impl SpatialLayout {
             return Err("invalid district spatial frame".into());
         }
         for (index, room) in self.rooms.iter().enumerate() {
-            if room.id.trim().is_empty()
+            if room.location.is_some_and(|id| {
+                source.campaign.as_ref().is_none_or(|c| c.version < 6)
+                    || id == self.district
+                    || !source.locations.iter().any(|l| l.id == id)
+                    || self.rooms[..index].iter().any(|r| r.location == Some(id))
+            }) || room.id.trim().is_empty()
                 || room.building.trim().is_empty() != (Some(&room.id) == self.exterior.as_ref())
                 || room.min.x > room.max.x
                 || room.min.z > room.max.z
@@ -238,8 +247,13 @@ impl World {
         if let Some(agent) = self.routine(actor) {
             return Some(&agent.position.space);
         }
-        if self.people.get(&actor)?.location != layout.district {
-            return None;
+        let location = self.people.get(&actor)?.location;
+        if location != layout.district {
+            return layout
+                .rooms
+                .iter()
+                .find(|r| r.location == Some(location))
+                .map(|r| r.id.as_str());
         }
         self.interiors
             .get(&actor)

@@ -58,8 +58,9 @@ impl Scenario {
         } else {
             3
         };
+        let extra_site = usize::from(self.campaign.as_ref().is_some_and(|c| c.version == 6));
         if !(12..=max_people).contains(&self.people.len())
-            || !(2..=max_sites + usize::from(self.quarter.is_some()))
+            || !(2..=max_sites + extra_site + usize::from(self.quarter.is_some()))
                 .contains(&self.locations.len())
             || !(2..=max_sites).contains(&self.institutions.len())
         {

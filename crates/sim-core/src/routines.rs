@@ -86,17 +86,28 @@ pub(crate) struct Plan {
 // This is an allowlist for construction and validation only. A new edition
 // needs its own source, fingerprint and explicit campaign version.
 pub(crate) fn definition(version: u32) -> Result<&'static Plan> {
-    if version != 5 {
-        return Err(format!("unsupported resident routine version {version}"));
-    }
-    const V5: &str = include_str!("../../../scenarios/velin_v5_routines.toml");
-    const SHA256: &str = "ed50b30a7e01d9a625c3d0474159aca33561449e5206b6e1e0b46549424ff4b4";
-    static CONTENT: std::sync::OnceLock<Result<Plan>> = std::sync::OnceLock::new();
-    CONTENT
+    static V5: std::sync::OnceLock<Result<Plan>> = std::sync::OnceLock::new();
+    static V6: std::sync::OnceLock<Result<Plan>> = std::sync::OnceLock::new();
+    let (cache, source, digest) = match version {
+        5 => (
+            &V5,
+            include_str!("../../../scenarios/velin_v5_routines.toml"),
+            "ed50b30a7e01d9a625c3d0474159aca33561449e5206b6e1e0b46549424ff4b4",
+        ),
+        6 => (
+            &V6,
+            include_str!("../../../scenarios/velin_v6_routines.toml"),
+            "072d41df2d8b727fb66f33e3412c6b29536cddb58127ec1a25415265e8ecc377",
+        ),
+        _ => return Err(format!("unsupported resident routine version {version}")),
+    };
+    cache
         .get_or_init(|| {
-            let source = V5.replace("\r\n", "\n");
-            if format!("{:x}", Sha256::digest(source.as_bytes())) != SHA256 {
-                return Err("compiled Velin v5 routine definition changed".into());
+            let source = source.replace("\r\n", "\n");
+            if format!("{:x}", Sha256::digest(source.as_bytes())) != digest {
+                return Err(format!(
+                    "compiled Velin v{version} routine definition changed"
+                ));
             }
             toml::from_str(&source).map_err(|e| e.to_string())
         })
@@ -970,7 +981,7 @@ impl World {
     }
 
     pub(crate) fn validate_routines(&self) -> Result<()> {
-        let enabled = self.campaign().is_some_and(|c| c.version == 5);
+        let enabled = self.campaign().is_some_and(|c| c.version >= 5);
         if enabled != self.routines.is_some() {
             return Err("routine clock version mismatch".into());
         }

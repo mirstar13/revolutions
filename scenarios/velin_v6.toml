@@ -1,0 +1,44 @@
+# Extension to the frozen Velin building layout. One continuous volume
+# for the slip, inspection floor and intake. X/Z are local centimetres.
+[room]
+id = "salt.house"
+building = "salt.house"
+level = -1
+location = 101
+min = { x = -750, z = -1100 }
+max = { x = 750, z = 1300 }
+
+[connection]
+id = "quay.slip"
+ends = [
+  { space = "clinic.street", at = { x = 3300, z = 4250 } },
+  { space = "salt.house", at = { x = 0, z = 750 } }
+]
+
+[location]
+id = 101
+parent = 5
+name = "Salt House"
+controller = 1
+successor = 2
+support = [1900, 3600, 3100, 1400]
+welfare = 45
+condition = 65
+
+# Directorate curfew marshal and Civic Circle pump worker. The intake
+# has no separate payroll or stock. Duty here does not staff the pump.
+[[people]]
+id = 102
+name = "Orra Dain"
+location = 101
+active = true
+balance = 0
+memberships = [1]
+
+[[people]]
+id = 103
+name = "Mara Tern"
+location = 101
+active = true
+balance = 0
+memberships = [3]
