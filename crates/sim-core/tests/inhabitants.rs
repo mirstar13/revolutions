@@ -618,6 +618,49 @@ fn routine_room_controls_transfer_and_an_explicit_controller_handoff() {
 }
 
 #[test]
+fn a_bound_worker_keeps_his_floor_without_granting_entry_to_remote_staff() {
+    let mut w = campaign::velin(42).unwrap();
+    let mira = PersonId(1);
+    let ivo = PersonId(4);
+    let foundry = w.people()[&OREN].location;
+    assert_eq!(foundry, w.people()[&ivo].location);
+    assert_eq!(w.space(ivo), None);
+    assert_eq!(w.space(OREN), Some("court.2"));
+    let descend = Command::Cross {
+        connection: "court.stairs".into(),
+        destination: "court.1".into(),
+        at: YardPoint { x: -2820, z: 3800 },
+    };
+    // Being present alone does not give the frontend control.
+    assert!(input(&mut w, OREN, descend.clone()).is_err());
+    input(&mut w, mira, Command::BindPlayer { character: OREN }).unwrap();
+    assert!(w.routine(OREN).unwrap().task.is_none());
+    input(&mut w, OREN, descend.clone()).unwrap();
+    assert_eq!(w.space(OREN), Some("court.1"));
+    let before = w.clone();
+    assert!(input(&mut w, OREN, descend).is_err());
+    assert_eq!(before, w);
+    w = restore(&w);
+    input(&mut w, OREN, Command::BindPlayer { character: mira }).unwrap();
+    assert_eq!(w.space(OREN), Some("court.1"));
+    assert_eq!(
+        w.goal(OREN).unwrap().unwrap().connection,
+        Some("court.stairs")
+    );
+    assert_eq!(w.people()[&OREN].location, foundry);
+    input(&mut w, mira, Command::BindPlayer { character: ivo }).unwrap();
+    let before = w.clone();
+    let enter = Command::Cross {
+        connection: "court.entry".into(),
+        destination: "court.1".into(),
+        at: YardPoint { x: -2720, z: 4540 },
+    };
+    assert!(input(&mut w, ivo, enter).is_err());
+    assert_eq!(w, before);
+    assert_eq!(w.replay().unwrap(), w);
+}
+
+#[test]
 fn condition_updates_follow_event_order_across_a_controller_handoff() {
     let mut w = campaign::velin(42).unwrap();
     let mira = PersonId(1);

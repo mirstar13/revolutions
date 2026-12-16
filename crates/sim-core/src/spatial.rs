@@ -134,7 +134,7 @@ impl SpatialLayout {
     pub(crate) fn cross(
         &self,
         interiors: &mut BTreeMap<PersonId, String>,
-        actor: &Person,
+        actor: PersonId,
         bound: Option<PersonId>,
         origin: Origin,
         connection: &str,
@@ -143,20 +143,19 @@ impl SpatialLayout {
         follower: Option<(PersonId, YardPoint)>,
     ) -> Result<&Site> {
         let outside = self.exterior.as_deref().ok_or("no district exterior")?;
-        let source = interiors.get(&actor.id).map_or(outside, String::as_str);
-        if origin != Origin::External || bound != Some(actor.id) || actor.location != self.district
-        {
+        let source = interiors.get(&actor).map_or(outside, String::as_str);
+        if origin != Origin::External || bound != Some(actor) {
             return Err("unavailable connection".into());
         }
         let landing = self.traverse(source, connection, destination, at)?;
         if let Some((id, peer)) = follower {
-            if interiors.get(&id) != interiors.get(&actor.id) || !peer.near(at, 210) {
+            if interiors.get(&id) != interiors.get(&actor) || !peer.near(at, 210) {
                 return Err("wait for your companion".into());
             }
             self.traverse(source, connection, destination, peer)
                 .map_err(|_| "wait for your companion at the landing")?;
         }
-        for id in std::iter::once(actor.id).chain(follower.map(|p| p.0)) {
+        for id in std::iter::once(actor).chain(follower.map(|p| p.0)) {
             self.track(interiors, id, destination);
         }
         Ok(landing)
@@ -279,6 +278,17 @@ impl World {
         input: &Envelope,
         residents: &[(PersonId, String)],
     ) -> Result<()> {
+        // A worker's strategic location describes their institution. A v5
+        // resident with an explicit floor keeps that presence on handover.
+        // Everyone else still needs the ordinary district location. The
+        // directed source itself comes from the ordered crossing history.
+        if matches!(
+            input.command,
+            Command::Cross { .. } | Command::CrossTogether { .. }
+        ) && self.space(input.actor).is_none()
+        {
+            return Err("unavailable connection".into());
+        }
         let mut interiors = std::borrow::Cow::Borrowed(interiors);
         for (id, space) in residents {
             let layout = self.spatial_layout().ok_or("no local layout")?;

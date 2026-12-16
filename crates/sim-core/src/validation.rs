@@ -642,7 +642,7 @@ impl World {
                         .ok_or("missing spatial layout")?;
                     layout.cross(
                         &mut interiors,
-                        actor,
+                        actor.id,
                         bound_character,
                         a.origin,
                         connection,

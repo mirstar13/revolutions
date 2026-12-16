@@ -539,7 +539,7 @@ impl World {
                     .ok_or("no local connections")?;
                 let landing = layout.cross(
                     &mut self.interiors,
-                    &actor,
+                    actor.id,
                     self.player_character,
                     origin,
                     &connection,
@@ -547,6 +547,7 @@ impl World {
                     at,
                     follower,
                 )?;
+                location = layout.district;
                 if let Some(agent) = self
                     .routines
                     .as_mut()
