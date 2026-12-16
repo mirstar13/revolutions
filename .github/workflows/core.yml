@@ -63,6 +63,12 @@ jobs:
           godot --headless --path frontends/godot --fixed-fps 8 --quit-after 3200 --script inhabitants_benchmark.gd 2>&1 | tee "$RUNNER_TEMP/slow-input.log"
           python3 docs/inhabitants/benchmarks/report-day.py "$RUNNER_TEMP/slow-input.log"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_INHABITANTS_SMOKE_SAVE"
+          export V4_SAVE="$RUNNER_TEMP/v4.db"
+          gzip -dc docs/inhabitants/benchmarks/legacy.db.gz >"$V4_SAVE"
+          godot --headless --path frontends/godot --fixed-fps 60 --script "$PWD/docs/inhabitants/benchmarks/probes/legacy.gd" -- --inspect-residents 2>&1 | tee "$RUNNER_TEMP/legacy.log"
+          grep -q '^Closed the inspector' "$RUNNER_TEMP/legacy.log"
+          if grep -Eq '^\s*(SCRIPT )?ERROR:' "$RUNNER_TEMP/legacy.log"; then exit 1; fi
+          cargo run --locked -p sim-cli -- replay --save "$V4_SAVE.after.db"
 
       - name: Prepare and playtest a clean Windows checkout
         if: runner.os == 'Windows'
@@ -132,3 +138,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Incomplete Windows day' }
           cargo run --locked -p sim-cli -- replay --save "$env:REVOLUTION_INHABITANTS_SMOKE_SAVE"
           if ($LASTEXITCODE -ne 0) { throw 'Windows low frame rate replay failed' }
+          $env:V4_SAVE = Join-Path $env:RUNNER_TEMP v4.db
+          python -c "import gzip,pathlib,sys; pathlib.Path(sys.argv[1]).write_bytes(gzip.open('docs/inhabitants/benchmarks/legacy.db.gz','rb').read())" $env:V4_SAVE
+          if ($LASTEXITCODE -ne 0) { throw 'Could not extract the v4 save' }
+          $probe = (Resolve-Path docs/inhabitants/benchmarks/probes/legacy.gd).Path
+          $log = Join-Path $env:RUNNER_TEMP legacy.log
+          godot --headless --path frontends/godot --fixed-fps 60 --script $probe -- --inspect-residents 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path $log -Pattern '^\s*(SCRIPT )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '^Closed the inspector')) {
+            throw 'Windows v4 restore and inspector check failed'
+          }
+          cargo run --locked -p sim-cli -- replay --save "$($env:V4_SAVE).after.db"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows legacy replay failed' }

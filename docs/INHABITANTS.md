@@ -12,7 +12,7 @@ Start in the Service Yard as **Mira Venn** or use the upstairs opening below. On
 * Invite Neri Vale with **E** on the street beside Canal Clinic. Let her catch up before pressing **X**. If the party cannot cross, neither moves. **C** on the street changes her wait or follow order.
 * Enter the clinic to see Sela at reception and Ada waiting during the opening shortage. Deliver the clinic parcel through the existing mission or wait for freight. With supplies available, Ada opens the treatment room and works there.
 * **Tab** opens the journal for saves, loads and strategic time. Waiting a day resolves the remaining activity intervals. Ordinary local play advances one day in four minutes of unpaused game time.
-* In a debug build launched with `-- --inspect-residents`, **F1** toggles the read-only inspector. **F2** cycles the current roster, including off-screen people. It shows the last accepted position in centimetres, building and floor, condition, selection reason, reserved destination, next connection, progress, suspension and outcome. Local navigation status, retries, tier counts, crossings, completions, failures, solve cost and transaction cost help distinguish a blocked route from an unavailable service.
+* In a debug build launched with `-- --inspect-residents`, **F1** toggles the read-only inspector. Opening the journal or loading a legacy game closes the overlay. **F2** cycles the current roster, including off-screen people. It shows the last accepted position in centimetres, building and floor, condition, selection reason, reserved destination, next connection, progress, suspension and outcome. Local navigation status, retries, tier counts, crossings, completions, failures, solve cost and transaction cost help distinguish a blocked route from an unavailable service.
 
 ### What the recording does
 
@@ -20,7 +20,7 @@ The guided script loads the campaign scene, uses two authorized setup crossings 
 
 The normal launch starts in the yard. The [free-play opening](inhabitants/free-play.jpg) starts Mira beside the upstairs table facing the bedroom door. After breakfast, follow Oren to the landing behind you. Movement, camera and interaction are under player control. Both modes run the residents independently.
 
-The [recording](inhabitants/morning.mp4) lasts **3 minutes 44 seconds**. It contains all 4,486 frames in order at 20 fps. The MP4 uses the original ambience with a uniform 24 dB increase because Movie Maker's audio peaked at −47 dB. The [capture](inhabitants/benchmarks/movie.log) predates the final handoff checks, shared prop meshes and input timing adjustment. The [20 Hz repeat](inhabitants/benchmarks/twenty.log) on the final code followed the same stages. The following stills are from the recording.
+The [recording](inhabitants/morning.mp4) lasts **3 minutes 44 seconds**. It contains all 4,486 frames in order at 20 fps. The MP4 uses the original ambience with a uniform 24 dB increase because Movie Maker's audio peaked at −47 dB. The [capture](inhabitants/benchmarks/movie.log) predates the final handoff checks, shared prop meshes and input timing adjustment. The [20 Hz repeat](inhabitants/benchmarks/twenty.log) with the revised input timing followed the same stages. The following stills are from the recording.
 
 | Workers’ Court | Canal Clinic | Velin Works |
 |---|---|---|

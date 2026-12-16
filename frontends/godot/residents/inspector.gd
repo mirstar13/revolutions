@@ -73,7 +73,7 @@ func update(game: Node3D, delta: float) -> void:
     var lines := [
         "RESIDENTS    /    F1 close    F2 next",
         "Day %d    ·    interval %d    ·    %d commands" % [info.day,info.interval,info.commands],
-        "Physical %d    Light %d    Abstract %d    + Mira" % [counts.x,counts.y,counts.z],
+        "Physical %d    Light %d    Abstract %d    + %s" % [counts.x,counts.y,counts.z,game.active_person().name],
         "Crossings %d    Done %d    Failed %d" % [crossings,completed,failed],
         "Paths %d    Mean %.2f ms    Grids %.2f ms total" % [p.navigation.requests,p.navigation.path_us*.001/maxi(1,p.navigation.requests),p.navigation.build_us*.001],
         "Batches %d    Rejected %d    Mean %.2f ms" % [p.accepted,p.rejected,p.transaction_us*.001/maxi(1,p.accepted+p.rejected)],

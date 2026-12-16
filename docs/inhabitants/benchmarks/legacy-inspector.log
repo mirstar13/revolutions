@@ -1,0 +1,10 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+v4 actor=1.0 space=clinic.street reservation=PackBatch
+Closed the inspector for the journal and legacy load
+Loaded the v4 indoor job into a running v5 scene, crossed, advanced one legacy day and saved under v4
+Replay matched: tick=1 events=9 digest=eaf6abfd1db963775b9b97116bc268508c8e56258554a13026c899a39338c7ad
+elapsed_ms=49
+d55a91216496ae8f96d96832c9a96d57480f248025ea5629026254f6100e3286  /tmp/tmp.OdG5bQOoDb/v4.db.after.db
+d55a91216496ae8f96d96832c9a96d57480f248025ea5629026254f6100e3286  /workspace/scratch/history/v4-verify/indoor.db.after.db

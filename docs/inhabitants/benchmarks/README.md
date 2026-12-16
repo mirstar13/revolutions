@@ -27,6 +27,7 @@ The comparison used a separate prepared worktree for each revision and the same 
 * `variable.log` and `variable.db.gz` are the live-clock check with that revised guide. The display, resolution and renderer matched days 3 and 4. The command omitted `--fixed-fps` and recorded the same pre-settlement stage as the movement regression. The measured interval includes a one-time save near the end. Use days 3 and 4 for the fixed-workload comparison.
 * [Final Linux checks](regression-final-linux.log), [release extension](release-final.log), [20 Hz headless comparison](twenty.log) and [release CLI](archive.log) ran on `0356e54919cb585ffc42bd4b99e4228c75794a2a`. The last log checks the route, interruption, live-clock input, five unattended saves, the continued route, inspector and M0 split run. The 20 Hz check used the headless day command with `--fixed-fps 20`. Its stage times and observed walk match the recording. A headless run samples one process frame after settlement, whereas the fixed display run ends on the draw that includes settlement.
 * [Archived v4 reservation](legacy.db.gz) was made in the original main worktree by the workshop entry and first save in `living_smoke.gd`, retaining its normally temporary file. The [restore probe](probes/legacy.gd) in the updated game loads it over a running v5 district, returns to the street and progresses one 60-second day. The [comparison](legacy.log) replays the original and the resaved game on both revisions. Use a fresh directory for this probe.
+* [Overlay and journal check](legacy-inspector.log) repeats the restore with F1 enabled. Opening the journal and loading v4 each dismiss the panel. The recorded checksum compares the resaved game from this check with the same day played without the developer overlay.
 * [Unattended week](week) contains five independent runs from `cc4bc5f`. Day counters with `_to_date` are cumulative. Crossings count physical resident connections in that day on that floor. Each test leaves the controlled character at a different arrival point. All five compressed SQLite saves are included. The different external contact logs must each reproduce their own digest. `current-replay.log` records a second verification in filename order.
 * [Endurance check](endurance.log) compares two final saves and CLI JSON reports at 10,000 days. Both produced the same digest, 145,184 events and identical file checksums on this Linux run. The two replay calls ran alongside the unattended floor checks. Their elapsed times serve only as diagnostics.
 * [Previous location model](pre-location) preserves the earlier timing and verification logs. The weekly inputs there were recorded on `10c6704`. Replay them with `8470b28`. The current v5 recipe records the physical position at an outcome and binds each building to a strategic area. A private activity in Workers’ Court previously inherited the worker’s employment address. That correction and the short courtyard visit change the current digest. Use the top-level [week](week) inputs for the finished recipe.
@@ -60,7 +61,7 @@ cargo run --release --locked -p sim-cli -- history --save "$out/observed.db" --e
 cargo run --release --locked -p sim-cli -- history --save "$out/observed.db" --entity person:2 --actor 1 >"$out/mira.json"
 cargo run --release --locked -p sim-cli -- replay --save "$out/observed.db"
 gzip -dc docs/inhabitants/benchmarks/legacy.db.gz >"$out/v4.db"
-V4_SAVE="$out/v4.db" godot --headless --path frontends/godot --fixed-fps 60 --script "$scripts/legacy.gd"
+V4_SAVE="$out/v4.db" godot --headless --path frontends/godot --fixed-fps 60 --script "$scripts/legacy.gd" -- --inspect-residents
 cargo run --release --locked -p sim-cli -- replay --save "$out/v4.db.after.db"
 ```
 
@@ -78,7 +79,7 @@ py -3 -c "import gzip,pathlib,sys; pathlib.Path(sys.argv[1]).write_bytes(gzip.op
 cargo run --release --locked -p sim-cli -- replay --save "$out/archived-route.db"
 $env:V4_SAVE = Join-Path $out "v4.db"
 py -3 -c "import gzip,pathlib,sys; pathlib.Path(sys.argv[1]).write_bytes(gzip.open('docs/inhabitants/benchmarks/legacy.db.gz','rb').read())" $env:V4_SAVE
-& $godot --headless --path frontends/godot --fixed-fps 60 --script "$probes/legacy.gd"
+& $godot --headless --path frontends/godot --fixed-fps 60 --script "$probes/legacy.gd" -- --inspect-residents
 cargo run --release --locked -p sim-cli -- replay --save "$out/v4.db.after.db"
 Remove-Item Env:V4_SAVE
 ```

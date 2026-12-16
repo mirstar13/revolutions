@@ -10,8 +10,24 @@ func _run() -> void:
     root.add_child(game)
     await frames(30)
     check(game.state.campaign.version == 5 and not game.population.bodies.is_empty(), "V5 live bodies")
+    if OS.get_cmdline_user_args().has("--inspect-residents"):
+        if not game.resident_inspector:
+            push_error("Use the debug extension for the resident inspector check")
+            quit(1)
+            return
+        await key(KEY_F1)
+        check(game.resident_inspector.visible and game.resident_inspector.label.text.contains(game.active_person().name), "Inspect v5 residents and identify the player")
+        await key(KEY_TAB)
+        check(game.journal.visible and not game.resident_inspector.visible, "Journal controls stay accessible")
+        await key(KEY_F1)
+        check(not game.resident_inspector.visible, "Keep journal clear")
+        await key(KEY_TAB)
+        await key(KEY_F1)
+        check(game.resident_inspector.visible, "Inspect before switching campaigns")
     check(game._receive(game.bridge.load_campaign(slot),false,true), "Load actual v4")
     await frames(8)
+    if game.resident_inspector:
+        check(not game.resident_inspector.visible, "Discard previous campaign overlay")
     check(game.state.campaign.version == 4 and not game.state.has("routines") and game.population.bodies.is_empty(), "No live routine")
     check(game.state.tick == 0 and game.state.actor == 1 and game.state.space == "workshop.office" and game.spaces.room != null and game.state.workshop.status == "PackBatch", "Indoor reservation and actor")
     await key(KEY_X)
@@ -22,5 +38,7 @@ func _run() -> void:
     await frames(100)
     check(game.state.tick == 1 and game.population.accepted == 0 and game.population.bodies.is_empty(), "V4 day on legacy clock")
     check(JSON.parse_string(game.bridge.save_campaign(slot + ".after.db")).ok, "Resave")
-    if failures == 0: print("Loaded the v4 indoor job into a running v5 scene, crossed, advanced one legacy day and saved under v4")
+    if failures == 0:
+        if game.resident_inspector: print("Closed the inspector for the journal and legacy load")
+        print("Loaded the v4 indoor job into a running v5 scene, crossed, advanced one legacy day and saved under v4")
     quit(1 if failures else 0)

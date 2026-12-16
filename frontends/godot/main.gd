@@ -135,6 +135,8 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     var skipped: bool = state.has("routines") and (response.value.tick > previous_day+1 or (
         response.value.tick != previous_day and state.routines.interval < state.routines.intervals))
     state = response.value
+    if resident_inspector and not state.has("routines"):
+        resident_inspector.hide()
     if restored or previous_day != state.tick:
         district_elapsed = state.routines.interval * state.routines.seconds if state.has("routines") else 0.0
     if previous != state.get("space", "") or restored:
@@ -318,6 +320,8 @@ func _refresh_presentation() -> void:
 
 func _set_journal(open: bool) -> void:
     journal.visible = open
+    if open and resident_inspector:
+        resident_inspector.hide()
     yard.set_paused(open)
     if DisplayServer.get_name() != "headless":
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
@@ -473,7 +477,7 @@ func _input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
         return
     if event is InputEventKey and event.pressed and not event.echo:
-        if resident_inspector and state.has("routines") and resident_inspector.handle(event.physical_keycode):
+        if resident_inspector and not journal.visible and state.has("routines") and resident_inspector.handle(event.physical_keycode):
             get_viewport().set_input_as_handled()
             return
         if event.physical_keycode in [KEY_TAB, KEY_ESCAPE]:
