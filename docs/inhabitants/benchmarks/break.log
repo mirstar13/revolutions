@@ -1,0 +1,20 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+t=0.00  court.2  Workers’ Court    /    Oren Hale
+t=19.80  court.1  Morning shift    /    downstairs
+t=26.92  clinic.street  Crossing the quarter    /    Velin Works
+t=41.35  clinic.street  Canal Clinic    /    Mira and Neri
+t=44.92  clinic.intake  Reception    /    Sela Thorn and Ada Kest
+t=51.02  clinic.street  Velin Works    /    approach
+t=66.02  clinic.street  Velin Works    /    upstairs to packing
+t=72.02  workshop.office  Packing    /    Oren Hale
+Suspension captured at interval 33.0
+t=99.02  workshop.office  Rest break    /    batch on hold
+t=114.02  workshop.office  Back at the bench    /    finishing the same batch
+t=138.00  workshop.office  Shift finished    /    returning home
+t=198.00  clinic.street  Workers’ Court    /    homeward
+t=219.00  court.2  Home    /    rest after work
+Oren walked 157.074557997286 m, descent 3.26402282714844 m, observed { "Breakfast": true, "Packing": true, "Break": true, "Bed": true }
+Living inhabitants passed
+Replay matched: tick=0 events=14 digest=e542138a3ca6fc11b64d01cf729eae9a09567cd096f837206b41e6f67303f666

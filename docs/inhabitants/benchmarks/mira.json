@@ -1,0 +1,36 @@
+[
+  {
+    "tick": 1,
+    "kind": {
+      "Produced": {
+        "amount": 4
+      }
+    },
+    "participants": [
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      20,
+      28,
+      34,
+      42,
+      48,
+      56,
+      62,
+      70,
+      76,
+      84,
+      90,
+      98
+    ],
+    "location": 3,
+    "institutions": [
+      2
+    ],
+    "organizations": []
+  }
+]

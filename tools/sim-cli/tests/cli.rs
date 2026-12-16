@@ -261,6 +261,46 @@ fn t17_cli_valid_and_unauthorized_command_roundtrip() {
     std::fs::remove_file(path).unwrap();
 }
 
+fn embedded_report(page: &str) -> serde_json::Value {
+    let (_, embedded) = page.split_once("id=\"campaign-data\">").unwrap();
+    let (encoded, _) = embedded.split_once("</script>").unwrap();
+    serde_json::from_str(encoded).unwrap()
+}
+
+#[test]
+fn resident_report_exposes_saved_tasks_only_to_the_developer() {
+    let dir = std::env::temp_dir().join(format!(
+        "resident-report-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir(&dir).unwrap();
+    let save = dir.join("opening.db");
+    let page = dir.join("opening.html");
+    let save = save.to_str().unwrap();
+    let page = page.to_str().unwrap();
+    good(&["run", "--campaign", "velin", "--days", "0", "--save", save]);
+    let original = std::fs::read(save).unwrap();
+    good(&["developer-report", "--save", save, "--out", page]);
+    let data = embedded_report(&std::fs::read_to_string(page).unwrap());
+    let clock = &data["residents"];
+    assert_eq!(clock["interval"], 0);
+    assert_eq!(clock["intervals"], 80);
+    let agents = &clock["agents"];
+    assert_eq!(agents.as_object().unwrap().len(), 4);
+    assert_eq!(agents["2"]["activity"]["task"]["place"], "Breakfast");
+    assert_eq!(agents["2"]["activity"]["position"]["space"], "court.2");
+    assert_eq!(agents["3"]["goal"]["connection"], "clinic.entry");
+    assert_eq!(agents["3"]["goal"]["destination"]["space"], "clinic.intake");
+    assert_eq!(agents["5"]["activity"]["reason"], "NoSupplies");
+    let view = good(&["inspect", "--save", save, "--actor", "1"]);
+    let public: serde_json::Value = serde_json::from_slice(&view.stdout).unwrap();
+    assert!(public.get("residents").is_none());
+    assert!(!public.to_string().contains("NoSupplies"));
+    assert_eq!(std::fs::read(save).unwrap(), original);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn developer_report_preserves_campaign_text_and_large_quantities() {
     let root = std::env::temp_dir().join(format!(
@@ -302,9 +342,8 @@ fn developer_report_preserves_campaign_text_and_large_quantities() {
     ]);
     good(&["developer-report", "--save", save, "--out", report]);
     let page = std::fs::read_to_string(report).unwrap();
-    let (_, embedded) = page.split_once("id=\"campaign-data\">").unwrap();
-    let (encoded, _) = embedded.split_once("</script>").unwrap();
-    let data: serde_json::Value = serde_json::from_str(encoded).unwrap();
+    let data = embedded_report(&page);
+    assert!(data.get("residents").is_none());
     assert_eq!(data["snapshot"]["locations"][0]["name"], title);
     assert_eq!(
         data["snapshot"]["institutions"][1]["stock"],

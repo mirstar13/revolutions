@@ -1,0 +1,165 @@
+[
+  {
+    "tick": 0,
+    "kind": {
+      "Routine": {
+        "place": "Breakfast",
+        "position": {
+          "space": "court.2",
+          "at": {
+            "x": -2350,
+            "z": 4321
+          }
+        },
+        "outcome": "Completed",
+        "fatigue": 0
+      }
+    },
+    "participants": [
+      2
+    ],
+    "location": 6,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 6,
+    "developer_causes": []
+  },
+  {
+    "tick": 0,
+    "kind": {
+      "Routine": {
+        "place": "Packing",
+        "position": {
+          "space": "workshop.office",
+          "at": {
+            "x": 861,
+            "z": 1789
+          }
+        },
+        "outcome": {
+          "Interrupted": "Fatigue"
+        },
+        "fatigue": 72
+      }
+    },
+    "participants": [
+      2
+    ],
+    "location": 3,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 14,
+    "developer_causes": []
+  },
+  {
+    "tick": 0,
+    "kind": {
+      "Routine": {
+        "place": "Break",
+        "position": {
+          "space": "workshop.office",
+          "at": {
+            "x": 801,
+            "z": 1539
+          }
+        },
+        "outcome": "Completed",
+        "fatigue": 0
+      }
+    },
+    "participants": [
+      2
+    ],
+    "location": 3,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 16,
+    "developer_causes": []
+  },
+  {
+    "tick": 0,
+    "kind": {
+      "Routine": {
+        "place": "Packing",
+        "position": {
+          "space": "workshop.office",
+          "at": {
+            "x": 801,
+            "z": 1539
+          }
+        },
+        "outcome": "Resumed",
+        "fatigue": 0
+      }
+    },
+    "participants": [
+      2
+    ],
+    "location": 3,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 18,
+    "developer_causes": []
+  },
+  {
+    "tick": 0,
+    "kind": {
+      "Routine": {
+        "place": "Packing",
+        "position": {
+          "space": "workshop.office",
+          "at": {
+            "x": 863,
+            "z": 1788
+          }
+        },
+        "outcome": "Completed",
+        "fatigue": 72
+      }
+    },
+    "participants": [
+      2
+    ],
+    "location": 3,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 19,
+    "developer_causes": []
+  },
+  {
+    "tick": 1,
+    "kind": {
+      "Produced": {
+        "amount": 4
+      }
+    },
+    "participants": [
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      20,
+      28,
+      34,
+      42,
+      48,
+      56,
+      62,
+      70,
+      76,
+      84,
+      90,
+      98
+    ],
+    "location": 3,
+    "institutions": [
+      2
+    ],
+    "organizations": [],
+    "developer_id": 26,
+    "developer_causes": []
+  }
+]

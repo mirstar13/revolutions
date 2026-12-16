@@ -9,6 +9,25 @@ pub(crate) fn render(world: &World) -> Result<String> {
         "legends": world.developer_legends(),
         "digest": world.digest()?,
     });
+    // Keep individual plans in the privileged report only. A save has no
+    // mounted Godot scene, so local tier and path status are not inferred.
+    if let Some(clock) = world.routines() {
+        let mut agents = serde_json::Map::new();
+        for (&id, activity) in &clock.agents {
+            agents.insert(
+                id.0.to_string(),
+                serde_json::json!({
+                    "activity": activity,
+                    "goal": world.goal(id)?,
+                    "offstage_cm": activity.offstage_cm(),
+                    "case": world.held_case(id),
+                }),
+            );
+        }
+        data["residents"] = serde_json::json!({
+            "interval": clock.interval, "intervals": sim_core::routines::INTERVALS, "agents": agents
+        });
+    }
     preserve_large_integers(&mut data);
     // JSON in a script data node must not be able to close the node from campaign text.
     Ok(include_str!("inspector/page.html")

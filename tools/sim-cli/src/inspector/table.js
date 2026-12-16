@@ -3,6 +3,7 @@
 const byId = (id) => document.getElementById(id);
 const report = JSON.parse(byId("campaign-data").textContent);
 const { snapshot, events, legends, digest } = report;
+const residents = report.residents?.agents ?? {};
 const names = (rows) => new Map(rows.map(({ id, name }) => [id, name]));
 const locationNames = names(snapshot.locations);
 const personNames = names(snapshot.people);
@@ -43,8 +44,50 @@ function supportShares(support) {
   return shares.sort((a, b) => b[1] - a[1]).map(([name, value]) => `${name} ${value / 100}%`).join(" · ");
 }
 
+function routineOutcome(outcome) {
+  if (typeof outcome === "string") return label(outcome);
+  const [kind, reason] = Object.entries(outcome)[0];
+  return `${kind} · ${label(reason)}`;
+}
+
+function currentActivity(a, goal) {
+  if (!a.task) {
+    if (a.abandoned) return "Postponed";
+    if (a.retry) return `Retry in ${a.retry} intervals`;
+    return a.courtyard_day ? "Courtyard day" : "No active task";
+  }
+  const { place, progress } = a.task;
+  const action = {
+    Bed: "Resting", Break: "On a break", Breakfast: "Having breakfast", Locker: "Storing a case",
+    Desk: "Checking records", Reception: "Staffing reception", Treatment: "Treatment duty", Packing: "Packing",
+  }[place] ?? `Visiting the ${label(place).toLowerCase()}`;
+  if (!a.performing) return progress ? `Travelling · ${progress}/${goal.required} retained` : "Travelling";
+  if (place === "Waiting") return `Waiting · ${progress} intervals`;
+  return `${action} · ${progress}/${goal.required}`;
+}
+
+function activityFacts({ activity: a, goal, offstage_cm, case: item }) {
+  const site = ({ space, at }) => `${space} · ${at.x}, ${at.z} cm`;
+  return [
+    ["Last checkpoint", site(a.position)],
+    ["Activity", currentActivity(a, goal)],
+    ["Selection", label(a.reason)],
+    ["Reserved site", goal ? `${label(a.task.place)} · ${goal.destination.space}` : "—"],
+    ["Suspended", a.suspended ? `${label(a.suspended.place)} · ${a.suspended.progress} intervals` : "—"],
+    ["Last outcome", a.last ? `${label(a.last[0])} · ${routineOutcome(a.last[1])}` : "—"],
+    ["Destination", goal ? site(goal.destination) : "—"],
+    ["Next connection", goal?.connection ?? "—"],
+    ["Off-screen travel", `${offstage_cm} cm`],
+    ["Carried case", item == null ? "—" : `#${item}`],
+    ["Attendance", a.attended ? "Shift completed" : "No completed shift"],
+    ["Activities", `${a.completions} completed · ${a.failures} failed`],
+    ["Interruptions", `${a.interruptions} interrupted · ${a.resumptions} resumed`],
+  ];
+}
+
 function eventTitle(event) {
   const [kind, fields] = eventFields(event);
+  if (kind === "Routine") return `${label(fields.place)} · ${routineOutcome(fields.outcome)}`;
   if (kind === "AssociationChanged") {
     const action = fields.action;
     if (typeof action === "string") return { Found: "Association founded", Join: "Joined association", Leave: "Left association", Revoke: "Revoked admissions delegation" }[action];
@@ -114,13 +157,14 @@ function legendDirectory() {
 function legendProfile(type, subject) {
   const ids = [...legendEvents(type, subject.id)].reverse();
   const facts = type === "person" ? [
-    ["Location", locationNames.get(subject.location)],
+    [residents[subject.id] ? "Strategic location" : "Location", locationNames.get(subject.location)],
     ["Employment", institutionNames.get(subject.employment) ?? "—"],
     ["Memberships", affiliations(subject.memberships, factionNames)],
   ] : [
     ["Current members", memberCount(subject.id)],
     ["Public platform", showPositions(platforms.get(subject.id))],
   ];
+  if (type === "person" && residents[subject.id]) facts.push(...activityFacts(residents[subject.id]));
   if (type === "person" && subject.condition) {
     const { fatigue, stress, strain, impairment } = subject.condition;
     facts.push(["Energy", 100 - fatigue], ["Stress", stress], ["Strain", strain], ["Mobility impairment", impairment ? "Present" : "Clear"]);
@@ -226,6 +270,20 @@ const views = {
     rows: legendDirectory(),
   },
 };
+
+if (Object.keys(residents).length) {
+  const columns = ["Last checkpoint", "Activity", "Selection", "Reserved site", "Suspended", "Last outcome"];
+  views.residents = {
+    title: "Resident activities",
+    columns: ["Person", ...columns],
+    rows: Object.entries(residents).map(([id, resident]) => {
+      const person = figures.person.get(Number(id));
+      const facts = new Map(activityFacts(resident));
+      return [{ ...legendLink("person", person), title: `#${id} · ${person.name}` }, ...columns.map(key => facts.get(key))];
+    }),
+  };
+  byId("views").querySelector('[href="#residents"]').hidden = false;
+}
 
 if (snapshot.lending_office) {
   const office = snapshot.lending_office;
@@ -413,6 +471,7 @@ function selectView() {
 
 byId("campaign-name").textContent = locationNames.get(1) ?? "Campaign";
 byId("campaign-summary").textContent = `Day ${snapshot.tick.toLocaleString()} · ${snapshot.people.length.toLocaleString()} residents · ${events.length.toLocaleString()} events`;
+if (report.residents) byId("campaign-summary").textContent += ` · Interval ${report.residents.interval}/${report.residents.intervals}`;
 byId("digest").textContent = digest;
 search.addEventListener("input", findRows);
 timeline.addEventListener("change", findRows);
