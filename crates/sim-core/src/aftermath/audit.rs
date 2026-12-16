@@ -90,6 +90,24 @@ impl Audit {
             return Err("unauthorized civic review".into());
         }
         match e.kind {
+            TestimonyReceived { encounter, account } if review.opened.is_some() => {
+                let opened = review.opened.ok_or("no open case")?;
+                let source = *outcome.participants.first().ok_or("missing intervenor")?;
+                if review.volunteered.is_some()
+                    || encounter != rules.encounter
+                    || self.player != Some(source)
+                    || e.participants != [source, officer]
+                    || e.organizations != [office.operator]
+                    || world.events[opened.0 as usize - 1].participants != [officer]
+                    || e.causes != [outcome.id, opened]
+                    || !outcome.audience.allows(source)
+                    || e.audience != Audience::Restricted([source, officer].into())
+                    || Account::firsthand(outcome) != Some(account)
+                {
+                    return Err("invalid volunteered account".into());
+                }
+                review.volunteered = Some(e.id);
+            }
             TestimonyReceived { encounter, account } => {
                 let [_, marshal, worker] = outcome.participants[..] else {
                     return Err("missing witnesses".into());
@@ -141,7 +159,11 @@ impl Audit {
                 let opened = review.opened.ok_or("decision without assignment")?;
                 let assignment = &world.events[opened.0 as usize - 1];
                 if self.decision.is_some()
-                    || e.causes != [opened]
+                    || !e
+                        .causes
+                        .iter()
+                        .copied()
+                        .eq(std::iter::once(opened).chain(review.volunteered))
                     || assignment.tick >= e.tick
                     || assignment.participants != [officer]
                     || e.audience != Audience::Restricted([officer].into())
@@ -149,6 +171,7 @@ impl Audit {
                         != Finding::assess(
                             &world.events,
                             review.received.ok_or("missing testimony")?,
+                            review.volunteered,
                             officer,
                         )?
                 {

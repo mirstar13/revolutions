@@ -657,6 +657,9 @@ impl World {
             Command::Civic { action, at } => {
                 let outcome =
                     self.apply_civic(&actor, action, at, &mut people, &mut organizations)?;
+                if action == CivicAction::GiveAccount {
+                    audience = Audience::Restricted(people.iter().copied().collect());
+                }
                 location = outcome.location;
                 institutions = outcome.institutions;
                 causes = outcome.causes;
@@ -856,6 +859,15 @@ impl World {
             causes,
             audience,
         )?;
+        if matches!(
+            envelope.command,
+            Command::Civic {
+                action: CivicAction::GiveAccount,
+                ..
+            }
+        ) {
+            self.record_volunteered_account(event)?;
+        }
         if delivered {
             self.resolve_clinic_opportunity(event)?;
         }

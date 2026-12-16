@@ -325,6 +325,8 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         lines.append("%s: control %d, support %s, welfare %d" % [location.name, location.controller, str(location.support), location.welfare])
     lines.append("\nREPORTS / no objective truth markers")
     for report in state.reports:
+        if state.get("campaign", {}).get("version", 0) >= 7:
+            lines.append(report.subject)
         lines.append("Day %d · source %d · confidence %d%%\n%s" % [report.tick, report.source, report.confidence, report.assertion])
     lines.append("\n" + str(state.opportunity))
     terminal.text = "\n".join(lines)
@@ -454,13 +456,15 @@ func _yard_action(action: String, at: Vector3) -> void:
             elif action == "StartStandby":
                 yard.flash_notice("Standby water service online")
         return
-    if action in ["Civic", "ReturnStewardship"]:
+    if action in ["Civic", "ReturnStewardship", "GiveAccount"]:
         var civic_action: Variant = yard.block.plaza.action(yard) if action == "Civic" else action
         if civic_action == null:
             return
         if _receive(bridge.civic_action(JSON.stringify(civic_action), x_cm, z_cm)):
             if civic_action is Dictionary:
                 yard.flash_notice("Affiliation updated")
+            elif civic_action == "GiveAccount":
+                yard.flash_notice("Private account received by Civic Hall")
             elif civic_action == "RequestStewardship":
                 yard.flash_notice("Stewardship delegated")
             elif civic_action == "ReleaseClinicReserve":

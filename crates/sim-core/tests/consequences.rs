@@ -724,3 +724,110 @@ fn the_board_and_local_companion_relay_only_the_released_account() {
         );
     }
 }
+
+#[test]
+fn an_optional_firsthand_account_is_private_physical_and_never_a_vote() {
+    fn try_file(w: &mut World, actor: PersonId, at: YardPoint) -> Result<Receipt> {
+        w.submit(
+            Controller { character: actor },
+            Envelope {
+                actor,
+                id: w.next_command_id(),
+                command: Command::Civic {
+                    action: CivicAction::GiveAccount,
+                    at,
+                },
+            },
+        )
+    }
+
+    fn reject(w: &mut World, actor: PersonId, at: YardPoint) {
+        let before = w.canonical_bytes().unwrap();
+        assert!(try_file(w, actor, at).is_err());
+        assert_eq!(before, w.canonical_bytes().unwrap());
+    }
+
+    for escape in [true, false] {
+        let mut w = campaign::velin(42).unwrap();
+        let at = view(&w, MIRA).civic.unwrap().layout.terminal;
+        reject(&mut w, MIRA, at);
+        resolve(&mut w, escape).unwrap();
+        let outcome = w.events().last().unwrap().id;
+        let mut inside = w.clone();
+        inside.advance(2).unwrap();
+        reject(&mut inside, MIRA, at);
+        submit(&mut w, cross("clinic.street", SLIP)).unwrap();
+        w.advance(1).unwrap();
+        reject(&mut w, MIRA, at);
+        w.advance(1).unwrap();
+        let preview = view(&w, MIRA).civic.unwrap().account_offer.unwrap();
+        assert_eq!(preview.contains("called"), escape);
+        let mut silent = w.clone();
+        let bystander = PersonId(4);
+        for id in [bystander, MARA, ORRA, VERA] {
+            assert!(view(&w, id).civic.unwrap().account_offer.is_none());
+            reject(&mut w, id, at);
+        }
+        reject(&mut w, MIRA, FLOOR);
+        try_file(&mut w, MIRA, at).unwrap();
+        let e = w.events().last().unwrap();
+        assert_eq!(e.participants, [MIRA, VERA]);
+        assert_eq!(e.audience, Audience::Restricted([MIRA, VERA].into()));
+        let [cause, opened] = e.causes[..] else {
+            panic!("missing evidence")
+        };
+        assert_eq!(cause, outcome);
+        assert_eq!(
+            w.events()[opened.0 as usize - 1].kind,
+            EventKind::ReviewOpened
+        );
+        let volunteered = e.id;
+        let claim = w.claims().last().unwrap();
+        assert_eq!(
+            (claim.source, claim.assertion.as_str(), claim.about),
+            (MIRA, preview, volunteered)
+        );
+        assert!(view(&w, MIRA).civic.unwrap().account_offer.is_none());
+        assert_eq!(view(&w, MIRA).reports.len(), 1);
+        assert_eq!(view(&w, VERA).reports.len(), 3);
+        reject(&mut w, MIRA, at);
+        let mut filed = restore(&w);
+        for advance in [0, 1, 4] {
+            filed.advance(advance).unwrap();
+            silent.advance(advance).unwrap();
+            for id in [bystander, MARA, ORRA, NERI] {
+                assert_eq!(
+                    serde_json::to_value(view(&filed, id)).unwrap(),
+                    serde_json::to_value(view(&silent, id)).unwrap()
+                );
+                let ctx = ViewContext::Actor(id);
+                assert_eq!(
+                    filed.history(ctx, Entity::Institution(HALL)).unwrap(),
+                    silent.history(ctx, Entity::Institution(HALL)).unwrap()
+                );
+            }
+            assert_eq!(filed.institutions(), silent.institutions());
+            assert_eq!(filed.locations(), silent.locations());
+            assert_eq!(filed.people(), silent.people());
+        }
+        reject(&mut filed, MIRA, at);
+        let decision = filed
+            .events()
+            .iter()
+            .find(|e| matches!(e.kind, EventKind::ReviewDecided { .. }))
+            .unwrap();
+        assert_eq!(decision.causes, [opened, volunteered]);
+        assert_eq!(decision.participants, [VERA]);
+        let mut bad = serde_json::to_value(&filed).unwrap();
+        bad["events"][volunteered.0 as usize - 1]["kind"]["TestimonyReceived"]["account"] =
+            json!("Withdrew");
+        assert!(World::from_snapshot(&serde_json::to_vec(&bad).unwrap()).is_err());
+        restore(&filed);
+    }
+    let mut old = campaign::velin_v6(42).unwrap();
+    let at = view(&old, MIRA).civic.unwrap().layout.terminal;
+    resolve(&mut old, true).unwrap();
+    submit(&mut old, cross("clinic.street", SLIP)).unwrap();
+    old.advance(2).unwrap();
+    reject(&mut old, MIRA, at);
+}

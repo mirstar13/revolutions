@@ -150,6 +150,7 @@ pub enum CivicAction {
     RequestStewardship,
     ReturnStewardship,
     ReleaseClinicReserve,
+    GiveAccount,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -169,6 +170,8 @@ pub enum CivicStatus {
 pub struct CivicView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notice: Option<CivicNotice>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_offer: Option<&'static str>,
     pub layout: CivicLayout,
     pub status: CivicStatus,
     pub circle: OrgId,
@@ -250,6 +253,9 @@ impl World {
         );
         Some(CivicView {
             notice: self.civic_notice(),
+            account_offer: actor
+                .and_then(|id| self.account_offer(id))
+                .map(|(a, _)| a.assertion()),
             layout: layout.clone(),
             status,
             circle: office.operator,
@@ -360,6 +366,25 @@ impl World {
         organizations.push(organization);
         let mut institutions = vec![office.id];
         let kind = match action {
+            CivicAction::GiveAccount => {
+                let (account, evidence) = self
+                    .account_offer(actor.id)
+                    .ok_or("no open review for this account")?;
+                participants.push(office.officer);
+                return Ok(LocalOutcome {
+                    kind: EventKind::TestimonyReceived {
+                        encounter: self
+                            .scenario
+                            .consequences()
+                            .ok_or("no civic review")?
+                            .encounter,
+                        account,
+                    },
+                    location: office.location,
+                    institutions,
+                    causes: evidence.into(),
+                });
+            }
             CivicAction::Join { .. } | CivicAction::Leave { .. } => self.change_membership(
                 actor,
                 organization,

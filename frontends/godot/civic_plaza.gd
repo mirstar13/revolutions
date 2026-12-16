@@ -130,7 +130,7 @@ func update_model(snapshot: Dictionary, member_ids: Array, orgs: Array) -> void:
         desk.trim.material_override.albedo_color = FactionAppearance.tint(organization)
         desk.sign.text = "%s\n%s" % [FactionAppearance.caption(organization, "Public registry"), "MEMBER" if joined else "PUBLIC REGISTRY"]
 
-# One read-only application on the existing board. E and T keep their office actions.
+# The existing Hall board also accepts an optional witnessed account.
 func _show_notice(notice: Dictionary) -> void:
     if reader == null:
         reader = YardTerminal.new()
@@ -154,6 +154,11 @@ func _show_notice(notice: Dictionary) -> void:
     else:
         entry += "\nDecision pending"
     pages.append({"text": entry})
+    if model.has("account_offer"):
+        pages.append({
+            "preview": "PRIVATE ACCOUNT   /   OPTIONAL\nTo %s\n\n%s" % [notice.assigned_to, model.account_offer],
+            "action": "File my account", "dispatch": "GiveAccount",
+        })
     reader.configure_pages(heading + "\n" + screen.text, pages)
 
 func action(yard: Node3D) -> Variant:

@@ -8,7 +8,10 @@ import tempfile
 
 
 def verify(cli, folder):
-    for stage in ("filed", "pending", "published"):
+    notices = {}
+    for stage in ("filed", "pending", "account", "corroborated", "published"):
+        signed = stage in ("account", "corroborated")
+        public = stage in ("corroborated", "published")
         path = folder / f"incident-{stage}.db"
         subprocess.run([cli, "replay", "--save", path], check=True)
 
@@ -21,11 +24,18 @@ def verify(cli, folder):
 
         actor = query("inspect", "--actor", "4")
         notice = actor["civic"].get("notice", {})
-        if bool(notice) != (stage != "filed") or ("publication" in notice) != (stage == "published"):
+        notices[stage] = notice
+        if bool(notice) != (stage != "filed") or ("publication" in notice) != public:
             raise ValueError(f"{stage} has the wrong public lifecycle")
-        if "private testimony" in str(actor) or "developer_" in str(actor):
+        if "private testimony" in str(actor) or "developer_" in str(actor) or "account_offer" in actor["civic"]:
             raise ValueError("private testimony or references visible to Ivo")
-        if stage != "published":
+        mira = query("inspect", "--actor", "1")
+        if ("account_offer" in mira["civic"]) != (stage == "pending"):
+            raise ValueError(f"{stage} has the wrong opportunity to file")
+        own = [c for c in mira["reports"] if "private testimony" in c["subject"]]
+        if len(own) != int(signed) or any(c["source"] != 1 for c in own):
+            raise ValueError("Mira should only see her own private receipt")
+        if not public:
             continue
         publication = notice["publication"]
         if publication["finding"] != "ExitConfirmed" or publication["change_bp"] != -12:
@@ -45,7 +55,7 @@ def verify(cli, folder):
 
         posted = unique("FindingPublished")
         decision, = causes(posted)
-        assignment, = causes(decision)
+        assignment, *other = causes(decision)
         returns = causes(assignment)
         if decision != unique("ReviewDecided") or assignment != unique("ReviewOpened"):
             raise ValueError("missing civic authority")
@@ -54,8 +64,14 @@ def verify(cli, folder):
         outcome, = causes(returns[0])
         if outcome["kind"]["EncounterChanged"]["action"] != "Escaped" or causes(returns[1]) != [outcome]:
             raise ValueError("unrelated statements")
+        if len(other) != int(signed) or any(
+            r["participants"] != [1, 33] or causes(r) != [outcome, assignment]
+            or r["kind"]["TestimonyReceived"]["account"] != "CalledThrough"
+            for r in other
+        ):
+            raise ValueError("wrong corroboration")
         claims = [c for c in data["snapshot"]["reports"] if "Salt House" in c["subject"]]
-        if [c["developer_about"] for c in claims] != [r["id"] for r in [*returns, posted]]:
+        if [c["developer_about"] for c in claims] != [r["id"] for r in [*returns, *other, posted]]:
             raise ValueError("missing report provenance")
         changes = [e for e in events.values() if "SupportShifted" in e["kind"] and causes(e) == [posted]]
         if len(changes) != 1 or changes[0]["kind"]["SupportShifted"] != {"organization": 1, "points": -12}:
@@ -66,6 +82,8 @@ def verify(cli, folder):
                 raise ValueError("missing memory in Legends")
         if posted["id"] not in legends["institutions"]["3"] or outcome["id"] not in legends["locations"]["101"]:
             raise ValueError("missing institutional or site history")
+    if notices["pending"] != notices["account"] or notices["published"] != notices["corroborated"]:
+        raise ValueError("private account changed the public case or support")
     print("Civic receipts, assignment, decision, report, memories and support verified.")
 
 

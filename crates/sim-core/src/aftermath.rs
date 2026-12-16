@@ -61,6 +61,8 @@ pub(crate) struct Review {
     outcome: EventId,
     received: Option<[EventId; 2]>,
     opened: Option<EventId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    volunteered: Option<EventId>,
     published: Option<EventId>,
     response: Option<EventId>,
 }
@@ -77,6 +79,7 @@ impl Review {
                 outcome: event.id,
                 received: None,
                 opened: None,
+                volunteered: None,
                 published: None,
                 response: None,
             })
@@ -92,6 +95,8 @@ pub enum Account {
     RemainedInside,
     Withdrew,
     StoppedIntervention,
+    CalledThrough,
+    TurnedBack,
 }
 
 impl Account {
@@ -109,8 +114,24 @@ impl Account {
         }
     }
 
-    fn assertion(self) -> &'static str {
+    fn firsthand(outcome: &Event) -> Option<Self> {
+        match outcome.kind {
+            EventKind::EncounterChanged {
+                action: EncounterAction::Escaped,
+                ..
+            } => Some(Self::CalledThrough),
+            EventKind::EncounterChanged {
+                action: EncounterAction::Overrun,
+                ..
+            } => Some(Self::TurnedBack),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn assertion(self) -> &'static str {
         match self {
+            Self::CalledThrough => "I called the worker through after the marshal withdrew.",
+            Self::TurnedBack => "The marshal stopped me. I could not get the worker out.",
             Self::ReachedSlip => {
                 "Mira called me through. I reached the slip. I think she was right to intervene."
             }
@@ -132,9 +153,14 @@ pub enum Finding {
 }
 
 impl Finding {
-    // The officer can read the two statements, never the private encounter.
-    fn assess(events: &[Event], received: [EventId; 2], officer: PersonId) -> Result<Self> {
-        let [worker, marshal] = received.map(|id| {
+    // The officer reads the returned statements. The private encounter stays restricted.
+    fn assess(
+        events: &[Event],
+        received: [EventId; 2],
+        volunteered: Option<EventId>,
+        officer: PersonId,
+    ) -> Result<Self> {
+        let read = |id: EventId| {
             let e = &events[id.0 as usize - 1];
             if let EventKind::TestimonyReceived { account, .. } = e.kind
                 && e.audience.allows(officer)
@@ -143,14 +169,21 @@ impl Finding {
             } else {
                 None
             }
-        });
-        match (worker, marshal) {
-            (Some(Account::ReachedSlip), Some(Account::Withdrew)) => Ok(Self::ExitConfirmed),
-            (Some(Account::RemainedInside), Some(Account::StoppedIntervention)) => {
-                Ok(Self::AccessUnresolved)
+        };
+        let (finding, corroboration) = match received.map(read) {
+            [Some(Account::ReachedSlip), Some(Account::Withdrew)] => {
+                (Self::ExitConfirmed, Account::CalledThrough)
             }
-            _ => Err("insufficient evidence for finding".into()),
+            [
+                Some(Account::RemainedInside),
+                Some(Account::StoppedIntervention),
+            ] => (Self::AccessUnresolved, Account::TurnedBack),
+            _ => return Err("insufficient evidence for finding".into()),
+        };
+        if volunteered.is_some_and(|id| read(id) != Some(corroboration)) {
+            return Err("inconsistent additional account".into());
         }
+        Ok(finding)
     }
 
     fn notice(self) -> &'static str {
@@ -291,6 +324,31 @@ impl World {
         .then_some(office)
     }
 
+    // The command supplies intent and physical contact only. A preview is
+    // available to the intervening player while the assigned office can read it.
+    pub(crate) fn account_offer(&self, actor: PersonId) -> Option<(Account, [EventId; 2])> {
+        let review = self.review?;
+        let opened = review.opened?;
+        let event = &self.events[review.outcome.0 as usize - 1];
+        if review.published.is_some()
+            || review.volunteered.is_some()
+            || self.player_character != Some(actor)
+            || event.participants.first() != Some(&actor)
+            || !event.audience.allows(actor)
+        {
+            return None;
+        }
+        self.review_officer(review)?;
+        Some((Account::firsthand(event)?, [event.id, opened]))
+    }
+
+    pub(crate) fn record_volunteered_account(&mut self, receipt: EventId) -> Result<()> {
+        self.claims
+            .push(report(&self.events[receipt.0 as usize - 1])?);
+        self.review.as_mut().ok_or("no review")?.volunteered = Some(receipt);
+        Ok(())
+    }
+
     fn interpret(
         &mut self,
         person: PersonId,
@@ -399,14 +457,15 @@ impl World {
                 )?);
             }
             (Some(accounts), Some(opened)) => {
-                let finding = Finding::assess(&self.events, accounts, office.officer)?;
+                let finding =
+                    Finding::assess(&self.events, accounts, review.volunteered, office.officer)?;
                 let decision = self.emit(
                     EventKind::ReviewDecided { finding },
                     vec![office.officer],
                     office.location,
                     vec![office.id],
                     vec![office.operator],
-                    vec![opened],
+                    std::iter::once(opened).chain(review.volunteered).collect(),
                     Audience::Restricted([office.officer].into()),
                 )?;
                 let mandate = *self.events[accounts[1].0 as usize - 1]

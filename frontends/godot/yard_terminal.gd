@@ -50,6 +50,6 @@ func refresh() -> void:
     if not is_current():
         screen.text = idle_readout
     elif can_confirm():
-        screen.text = str(_entry().action).to_upper() + "?"
+        screen.text = str(_entry().get("preview", str(_entry().action).to_upper() + "?"))
     else:
         screen.text = str(_entry().get("text", idle_readout))
