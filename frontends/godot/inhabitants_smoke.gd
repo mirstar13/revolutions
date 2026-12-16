@@ -31,8 +31,11 @@ func _run() -> void:
     check(game._receive(game.bridge.cross_connection("court.entry","court.1",-2720,4540)),"Enter the court")
     check(game._receive(game.bridge.cross_connection("court.stairs","court.2",-2820,3800)),"Enter Oren's floor")
     if OS.get_cmdline_user_args().has("--play-morning"):
-        # Same opening, with normal cameras and full player control from here.
-        actor.rotation.y = -2.61
+        # Begin beside the table with the sliding door and chair in view.
+        # Only Mira gets a starting viewpoint. All movement is live from here.
+        actor.reset_at(Vector3(-25.2,game.spaces.room.base,44.88))
+        actor.rotation.y = -.72
+        actor.head.rotation.x = -.20
         return
     camera = Camera3D.new()
     caption = Label.new()

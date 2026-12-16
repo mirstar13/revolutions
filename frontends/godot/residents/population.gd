@@ -10,6 +10,7 @@ var rejected := 0
 var crossings := 0
 var transaction_us := 0
 var execution_us := 0
+var projection_us := 0
 var halted := false
 var last_error := ""
 
@@ -22,6 +23,7 @@ func neighbours(game: Node3D, actor: Body) -> PackedVector3Array:
     return positions
 
 func project(game: Node3D, restored: bool) -> void:
+    var started := Time.get_ticks_usec()
     var current: String = game.state.get("space", "")
     if restored or current != space:
         space = current
@@ -48,6 +50,7 @@ func project(game: Node3D, restored: bool) -> void:
         if not observed.has(id):
             bodies[id].free()
             bodies.erase(id)
+    projection_us += Time.get_ticks_usec() - started
 
 func execute(game: Node3D, delta: float) -> void:
     if not game.state.has("routines") or halted: return

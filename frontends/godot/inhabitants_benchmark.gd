@@ -7,6 +7,10 @@ var last_execution := 0
 var last_path := 0
 var last_build := 0
 var last_batch := 0
+var last_projection := 0
+var last_space := ""
+var mount_frame := 0
+var slowest := {}
 var samples := {}
 var rendered := false
 var measured_frames := 0
@@ -35,8 +39,22 @@ func sample() -> void:
             record("frame_ms",elapsed)
             record(space+".frame_ms",elapsed)
             record(space+".draws",draws)
+            # Keep one peak per floor, including the first draws after a
+            # crossing. Timing every frame must not entail logging every frame.
+            if space != last_space: mount_frame = measured_frames
+            if not slowest.has(space) or slowest[space].ms < elapsed:
+                slowest[space] = {"ms":elapsed,"frame":measured_frames,
+                    "stage":stage,"space":space,"draws":draws,
+                    "frames_since_mount":measured_frames-mount_frame,
+                    "mount_us":game.spaces.last_mount_us if space!=last_space else 0,
+                    "execution_us":p.execution_us-last_execution,
+                    "projection_us":p.projection_us-last_projection,
+                    "bridge_us":p.transaction_us-last_batch,"path_us":nav.path_us-last_path,
+                    "grid_us":nav.build_us-last_build}
         var tiers: Vector3i = p.counts(game)
         record(space+".physical",tiers.x)
+        record(space+".autonomous",p.bodies.size())
+        record(space+".following",tiers.x-p.bodies.size())
         record(space+".light",tiers.y)
         record(space+".abstract",tiers.z)
         record("execution_us",p.execution_us-last_execution)
@@ -44,6 +62,9 @@ func sample() -> void:
     if nav.path_us != last_path: record("path_us_per_active_frame",nav.path_us-last_path)
     if nav.build_us != last_build: record("grid_build_us",nav.build_us-last_build)
     if p.transaction_us != last_batch: record("bridge_us",p.transaction_us-last_batch)
+    if p.projection_us != last_projection: record("projection_us",p.projection_us-last_projection)
+    last_space = space
+    last_projection = p.projection_us
     last_path = nav.path_us
     last_build = nav.build_us
     last_batch = p.transaction_us
@@ -104,3 +125,5 @@ func finish_review() -> void:
         "execution_total_us":p.execution_us,"bridge_total_us":p.transaction_us}))
     for key in samples:
         print("RESIDENT_SAMPLE ",key," ",JSON.stringify(distribution(samples[key])))
+    for space in slowest:
+        print("RESIDENT_PEAK ",JSON.stringify(slowest[space]))
