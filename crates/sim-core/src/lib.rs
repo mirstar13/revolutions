@@ -1,6 +1,7 @@
 //! Single-writer, engine-independent strategic simulation. One tick is one day.
 //! All persisted ordering is explicit. No I/O, wall clock, engine or database lives here.
 mod aftermath;
+pub use aftermath::{Account, Finding, Perspective};
 pub mod appearance;
 pub mod campaign;
 mod charter;
@@ -621,6 +622,12 @@ impl World {
                         .ok_or("missing inventory")?
                         .issue_shift(def, actor.id)?;
                 }
+                if let Some(rules) = self.scenario.consequences()
+                    && rules.encounter == encounter
+                    && matches!(action, EncounterAction::Escaped | EncounterAction::Overrun)
+                {
+                    organizations.push(rules.curfew_authority);
+                }
                 self.record_incident_effort(action, actor.id, encounter)?;
                 causes.extend(previous);
                 audience = Audience::Restricted(people.iter().copied().collect());
@@ -1237,19 +1244,20 @@ impl World {
         Ok(())
     }
 
+    fn available_employee(&self, p: &Person, id: InstitutionId) -> bool {
+        p.active
+            && self
+                .character_condition(p.id)
+                .is_none_or(|c| !c.impairment && c.fatigue < 90)
+            && self.works_today(p)
+            && !self.is_accompanying(p.id)
+            && p.employment == Some(id)
+            && p.location == self.institutions[&id].location
+    }
     fn staff(&self, id: InstitutionId) -> Vec<PersonId> {
         self.people
             .values()
-            .filter(|p| {
-                p.active
-                    && self
-                        .character_condition(p.id)
-                        .is_none_or(|c| !c.impairment && c.fatigue < 90)
-                    && self.works_today(p)
-                    && !self.is_accompanying(p.id)
-                    && p.employment == Some(id)
-                    && p.location == self.institutions[&id].location
-            })
+            .filter(|p| self.available_employee(p, id))
             .map(|p| p.id)
             .collect()
     }

@@ -289,6 +289,9 @@ impl World {
             return Err("unsupported snapshot schema/rules".into());
         }
         self.scenario.validate()?;
+        if self.review.is_some() && self.scenario.consequences().is_none() {
+            return Err("unversioned civic file".into());
+        }
         self.validate_routines()?;
         match (&self.scenario.yard, &self.yard) {
             (Some(layout), Some(yard)) => yard.validate(layout, &self.people, &self.events)?,
@@ -512,6 +515,17 @@ impl World {
                 || e.causes.iter().any(|c| c.0 == 0 || c.0 >= e.id.0)
             {
                 return Err("invalid history identity, order or reference".into());
+            }
+            if matches!(
+                e.kind,
+                EventKind::TestimonyReceived { .. }
+                    | EventKind::ReviewOpened
+                    | EventKind::ReviewDecided { .. }
+                    | EventKind::FindingPublished { .. }
+                    | EventKind::IncidentInterpreted { .. }
+            ) && self.scenario.consequences().is_none()
+            {
+                return Err("unversioned incident consequence".into());
             }
             if matches!(
                 e.kind,

@@ -87,9 +87,14 @@ impl CivicLayout {
 
     pub(crate) fn validate_office(&self, world: &World) -> Result<()> {
         let mut officer = self.convenor;
-        let mut review = aftermath::Audit::default();
+        let mut review = world
+            .scenario
+            .consequences()
+            .map(|_| aftermath::Audit::default());
         for event in &world.events {
-            review.observe(world, event, officer)?;
+            if let Some(review) = &mut review {
+                review.observe(world, event, officer)?;
+            }
             if let EventKind::CivicStewardship { before, after } = event.kind {
                 if before != officer
                     || before == after
@@ -109,7 +114,9 @@ impl CivicLayout {
                 return Err("invalid authority over the civic reserve".into());
             }
         }
-        review.finish(world)?;
+        if let Some(review) = review {
+            review.finish(world)?;
+        }
         let office = &world.institutions[&self.office];
         let original = world
             .scenario

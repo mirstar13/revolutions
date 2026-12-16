@@ -6,6 +6,10 @@ const JOURNAL_MEMORIES: usize = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum MemoryKind {
+    HelpedToSafety,
+    AttemptedHelp,
+    ForcedToRetreat,
+    HeldCurfew,
     WorkshopCrew,
     DeliveredClinicSupplies,
     AppointedDeputy,
@@ -51,6 +55,16 @@ impl RelationshipView {
     }
     fn remember(&mut self, kind: MemoryKind) {
         let (trust, respect, affection) = match kind {
+            MemoryKind::HelpedToSafety => (5, 3, 1),
+            MemoryKind::AttemptedHelp => (1, 1, 0),
+            MemoryKind::ForcedToRetreat | MemoryKind::HeldCurfew => {
+                let displaced = kind == MemoryKind::ForcedToRetreat;
+                self.resentment = self
+                    .resentment
+                    .saturating_add(if displaced { 4 } else { 2 })
+                    .min(100);
+                (0, u8::from(displaced), 0)
+            }
             MemoryKind::ResolvedIncident => (5, 3, 1),
             MemoryKind::LeftIncident => (0, 0, 0),
             MemoryKind::AbandonedIncident => {
@@ -77,6 +91,18 @@ impl RelationshipView {
 }
 
 impl Event {
+    // Only the intervention itself is remembered by the two assigned people.
+    // Neither receives credit or blame for the other's encounter with Mira.
+    fn memory_peers(&self, kind: MemoryKind) -> &[PersonId] {
+        match kind {
+            MemoryKind::HelpedToSafety
+            | MemoryKind::AttemptedHelp
+            | MemoryKind::ForcedToRetreat
+            | MemoryKind::HeldCurfew => &self.participants[..1],
+            _ => &self.participants,
+        }
+    }
+
     fn memory_kind(
         &self,
         scenario: &Scenario,
@@ -114,6 +140,22 @@ impl Event {
                     MemoryKind::EndedDelegation
                 } else {
                     MemoryKind::LostDelegation
+                }
+            }
+            EventKind::EncounterChanged { encounter, action }
+                if scenario
+                    .consequences()
+                    .is_some_and(|r| r.encounter == encounter) =>
+            {
+                let [_, marshal, worker] = self.participants[..] else {
+                    return None;
+                };
+                match action {
+                    EncounterAction::Escaped if actor == worker => MemoryKind::HelpedToSafety,
+                    EncounterAction::Overrun if actor == worker => MemoryKind::AttemptedHelp,
+                    EncounterAction::Escaped if actor == marshal => MemoryKind::ForcedToRetreat,
+                    EncounterAction::Overrun if actor == marshal => MemoryKind::HeldCurfew,
+                    _ => return None,
                 }
             }
             EventKind::EncounterChanged {
@@ -181,7 +223,7 @@ impl World {
                 Some((event, kind))
             })
             .flat_map(move |(event, kind)| {
-                event.participants.iter().filter_map(move |peer| {
+                event.memory_peers(kind).iter().filter_map(move |peer| {
                     (actor != *peer && event.audience.allows(*peer))
                         .then_some((event.tick, *peer, kind))
                 })
@@ -316,6 +358,9 @@ pub(crate) fn project_event(
     records: &mut BTreeMap<PersonId, SocialExperience>,
 ) {
     let (work, service, autonomy) = match event.kind {
+        EventKind::IncidentInterpreted {
+            autonomy_evidence, ..
+        } => (0, 0, i16::from(autonomy_evidence)),
         EventKind::Produced { .. } if event.participants.len() > 1 => (1, 0, 0),
         EventKind::ParcelDelivered { .. } => (0, 2, 0),
         EventKind::Service { consumed, .. } => (
@@ -354,7 +399,7 @@ pub(crate) fn project_event(
             continue;
         };
         for &peer in event
-            .participants
+            .memory_peers(kind)
             .iter()
             .rev()
             .filter(|id| **id != actor && event.audience.allows(**id))

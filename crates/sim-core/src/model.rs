@@ -385,6 +385,18 @@ pub enum EventKind {
     },
     TestimonyReceived {
         encounter: crate::EncounterId,
+        account: crate::Account,
+    },
+    IncidentInterpreted {
+        perspective: crate::Perspective,
+        autonomy_evidence: i8,
+    },
+    ReviewOpened,
+    ReviewDecided {
+        finding: crate::Finding,
+    },
+    FindingPublished {
+        finding: crate::Finding,
     },
     EncounterChanged {
         encounter: crate::EncounterId,

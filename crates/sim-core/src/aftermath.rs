@@ -6,8 +6,8 @@ use crate::*;
 #[serde(deny_unknown_fields)]
 pub(crate) struct Rules {
     version: u32,
-    encounter: EncounterId,
-    curfew_authority: OrgId,
+    pub(crate) encounter: EncounterId,
+    pub(crate) curfew_authority: OrgId,
     exit_confirmed_bp: i16,
     access_disputed_bp: i16,
 }
@@ -60,6 +60,8 @@ impl Scenario {
 pub(crate) struct Review {
     outcome: EventId,
     received: Option<[EventId; 2]>,
+    opened: Option<EventId>,
+    published: Option<EventId>,
 }
 
 impl Review {
@@ -73,6 +75,8 @@ impl Review {
             Some(Self {
                 outcome: event.id,
                 received: None,
+                opened: None,
+                published: None,
             })
         } else {
             None
@@ -80,57 +84,201 @@ impl Review {
     }
 }
 
-const TESTIMONY: &str = "Salt House · private testimony";
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Eq, PartialEq)]
+pub enum Account {
+    ReachedSlip,
+    RemainedInside,
+    Withdrew,
+    StoppedIntervention,
+}
 
-fn testimony(outcome: &Event, receipt: &Event) -> Result<Claim> {
-    let [source, _] = receipt.participants[..] else {
-        return Err("invalid return".into());
-    };
-    let [_, marshal, worker] = outcome.participants[..] else {
-        return Err("missing witnesses".into());
-    };
-    let escaped = matches!(
-        outcome.kind,
-        EventKind::EncounterChanged {
-            action: EncounterAction::Escaped,
-            ..
+impl Account {
+    fn observed(outcome: &Event) -> Result<[Self; 2]> {
+        match outcome.kind {
+            EventKind::EncounterChanged {
+                action: EncounterAction::Escaped,
+                ..
+            } => Ok([Self::ReachedSlip, Self::Withdrew]),
+            EventKind::EncounterChanged {
+                action: EncounterAction::Overrun,
+                ..
+            } => Ok([Self::RemainedInside, Self::StoppedIntervention]),
+            _ => Err("no terminal observation".into()),
         }
-    );
-    let assertion = match (source, escaped) {
-        (id, true) if id == worker => {
-            "Mira called me through. I reached the slip. I think she was right to intervene."
+    }
+
+    fn assertion(self) -> &'static str {
+        match self {
+            Self::ReachedSlip => {
+                "Mira called me through. I reached the slip. I think she was right to intervene."
+            }
+            Self::RemainedInside => "Mira tried to help. I stayed inside the intake.",
+            Self::Withdrew => {
+                "I fell back when Mira confronted me. I consider that interference with curfew."
+            }
+            Self::StoppedIntervention => {
+                "I stopped Mira at my post. I believe the curfew still applied."
+            }
         }
-        (id, false) if id == worker => "Mira tried to help. I stayed inside the intake.",
-        (id, true) if id == marshal => {
-            "I fell back when Mira confronted me. I consider that interference with curfew."
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Eq, PartialEq)]
+pub enum Finding {
+    ExitConfirmed,
+    AccessUnresolved,
+}
+
+impl Finding {
+    // The officer can read the two statements, never the private encounter.
+    fn assess(events: &[Event], received: [EventId; 2], officer: PersonId) -> Result<Self> {
+        let [worker, marshal] = received.map(|id| {
+            let e = &events[id.0 as usize - 1];
+            if let EventKind::TestimonyReceived { account, .. } = e.kind
+                && e.audience.allows(officer)
+            {
+                Some(account)
+            } else {
+                None
+            }
+        });
+        match (worker, marshal) {
+            (Some(Account::ReachedSlip), Some(Account::Withdrew)) => Ok(Self::ExitConfirmed),
+            (Some(Account::RemainedInside), Some(Account::StoppedIntervention)) => {
+                Ok(Self::AccessUnresolved)
+            }
+            _ => Err("insufficient evidence for finding".into()),
         }
-        (id, false) if id == marshal => {
-            "I stopped Mira at my post. I believe the curfew still applied."
+    }
+
+    fn notice(self) -> &'static str {
+        match self {
+            Self::ExitConfirmed => {
+                "Exit confirmed. Review closed. The worker reports reaching the slip after a Directorate curfew stop."
+            }
+            Self::AccessUnresolved => {
+                "Access unresolved. Review closed. The worker reports remaining inside under Directorate curfew."
+            }
         }
-        _ => return Err("invalid testimony source".into()),
+    }
+
+    pub(crate) fn response(self, scenario: &Scenario, event: &Event) -> Option<(OrgId, i16)> {
+        let rules = scenario.consequences()?;
+        let [_, authority] = event.organizations[..] else {
+            return None;
+        };
+        if event.audience != Audience::Public || authority != rules.curfew_authority {
+            return None;
+        }
+        let points = match self {
+            Self::ExitConfirmed => rules.exit_confirmed_bp,
+            Self::AccessUnresolved => rules.access_disputed_bp,
+        };
+        Some((authority, points))
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Eq, PartialEq)]
+pub enum Perspective {
+    Worker,
+    Marshal,
+    NoticeReader,
+}
+
+impl Perspective {
+    // A personal experience weighs more than reading a notice. A commitment
+    // to autonomy or public service can make the report more salient.
+    // SocialExperience applies the existing caution divisor and belief caps.
+    fn evidence(self, profile: &ResidentProfile, cause: &Event) -> Result<i8> {
+        use Account::*;
+        let base: i8 = match (self, &cause.kind) {
+            (
+                Self::Worker,
+                EventKind::TestimonyReceived {
+                    account: ReachedSlip,
+                    ..
+                },
+            ) => 7,
+            (
+                Self::Worker,
+                EventKind::TestimonyReceived {
+                    account: RemainedInside,
+                    ..
+                },
+            ) => 5,
+            (
+                Self::Marshal,
+                EventKind::TestimonyReceived {
+                    account: Withdrew, ..
+                },
+            ) => -7,
+            (
+                Self::Marshal,
+                EventKind::TestimonyReceived {
+                    account: StoppedIntervention,
+                    ..
+                },
+            ) => -5,
+            (Self::NoticeReader, EventKind::FindingPublished { finding }) => {
+                let weight = if *finding == Finding::ExitConfirmed {
+                    2
+                } else {
+                    3
+                };
+                if profile.beliefs.local_autonomy < 0 {
+                    -weight
+                } else {
+                    weight
+                }
+            }
+            _ => return Err("unsupported incident interpretation".into()),
+        };
+        let affinity = profile.beliefs.local_autonomy.signum();
+        let priority = matches!(
+            profile.aspiration,
+            Some(Aspiration::LocalAutonomy | Aspiration::PublicService)
+        );
+        Ok(base + affinity + base.signum() * i8::from(priority))
+    }
+}
+
+const TESTIMONY: &str = "Salt House · private testimony";
+const NOTICE: &str = "Salt House · Civic Hall finding";
+
+fn report(event: &Event) -> Result<Claim> {
+    let (subject, assertion, confidence) = match event.kind {
+        EventKind::TestimonyReceived { account, .. } => (TESTIMONY, account.assertion(), 85),
+        EventKind::FindingPublished { finding } => (NOTICE, finding.notice(), 90),
+        _ => return Err("missing report source".into()),
     };
     Ok(Claim {
-        source,
-        subject: TESTIMONY.into(),
+        source: *event.participants.first().ok_or("missing author")?,
+        subject: subject.into(),
         assertion: assertion.into(),
-        confidence: 85,
-        about: receipt.id,
-        tick: receipt.tick,
-        audience: receipt.audience.clone(),
+        confidence,
+        about: event.id,
+        tick: event.tick,
+        audience: event.audience.clone(),
     })
 }
 
 impl World {
-    fn review_officer(&self, outcome: &Event) -> Option<&Institution> {
+    fn review_officer(&self, review: Review) -> Option<&Institution> {
         let office = self
             .institutions
             .get(&self.scenario.civic.as_ref()?.office)?;
         let officer = self.people.get(&office.officer)?;
-        (officer.active
+        let outcome = &self.events[review.outcome.0 as usize - 1];
+        // Civic stewardship transfers the office, not the previous holder's
+        // confidential correspondence. Never auto-decide for a player.
+        (self.available_employee(officer, office.id)
             && self.player_character != Some(officer.id)
             && !outcome.participants.contains(&officer.id)
-            && officer.employment == Some(office.id)
             && officer.memberships.contains(&office.operator)
+            && review.received.is_none_or(|ids| {
+                ids.iter()
+                    .all(|id| self.events[id.0 as usize - 1].audience.allows(officer.id))
+            })
             && !self
                 .character_condition(officer.id)
                 .is_some_and(CharacterCondition::incapacitated)
@@ -141,21 +289,45 @@ impl World {
         .then_some(office)
     }
 
-    pub(crate) fn review_day(&mut self) -> Result<()> {
-        let Some(mut review) = self.review else {
-            return Ok(());
-        };
-        if review.received.is_some() {
+    fn interpret(
+        &mut self,
+        person: PersonId,
+        perspective: Perspective,
+        cause: EventId,
+    ) -> Result<()> {
+        if self.player_character == Some(person) || !self.people[&person].active {
             return Ok(());
         }
-        let rules = self
-            .scenario
-            .consequences()
-            .ok_or("missing incident rules")?;
+        let profile = self
+            .current_profile(person)
+            .ok_or("missing incident profile")?;
+        let event = &self.events[cause.0 as usize - 1];
+        if !event.audience.allows(person) {
+            return Err("undisclosed report".into());
+        }
+        let autonomy_evidence = perspective.evidence(&profile, event)?;
+        self.emit(
+            EventKind::IncidentInterpreted {
+                perspective,
+                autonomy_evidence,
+            },
+            vec![person],
+            self.people[&person].location,
+            vec![],
+            vec![],
+            vec![cause],
+            Audience::Restricted([person].into()),
+        )?;
+        Ok(())
+    }
+
+    fn receive_accounts(
+        &mut self,
+        review: &mut Review,
+        office: &Institution,
+        rules: Rules,
+    ) -> Result<()> {
         let outcome = &self.events[review.outcome.0 as usize - 1];
-        let Some(office) = self.review_officer(outcome).cloned() else {
-            return Ok(());
-        };
         let [_, marshal, worker] = outcome.participants[..] else {
             return Err("missing assigned posts".into());
         };
@@ -165,119 +337,101 @@ impl World {
         {
             return Ok(());
         }
-        let mut receive = |source| -> Result<EventId> {
+        let [exit, curfew] = Account::observed(outcome)?;
+        let [mandate] = outcome.organizations[..] else {
+            return Err("missing curfew mandate".into());
+        };
+        let mut receive = |source, account| -> Result<EventId> {
             let receipt = self.emit(
                 EventKind::TestimonyReceived {
                     encounter: rules.encounter,
+                    account,
                 },
                 vec![source, office.officer],
                 office.location,
                 vec![office.id],
-                vec![office.operator],
+                if source == marshal {
+                    vec![office.operator, mandate]
+                } else {
+                    vec![office.operator]
+                },
                 vec![review.outcome],
                 Audience::Restricted([source, office.officer].into()),
             )?;
-            self.claims.push(testimony(
-                &self.events[review.outcome.0 as usize - 1],
-                &self.events[receipt.0 as usize - 1],
-            )?);
+            self.claims
+                .push(report(&self.events[receipt.0 as usize - 1])?);
             Ok(receipt)
         };
-        review.received = Some([receive(worker)?, receive(marshal)?]);
+        let a = receive(worker, exit)?;
+        let b = receive(marshal, curfew)?;
+        review.received = Some([a, b]);
+        self.interpret(worker, Perspective::Worker, a)?;
+        self.interpret(marshal, Perspective::Marshal, b)
+    }
+
+    pub(crate) fn review_day(&mut self) -> Result<()> {
+        let Some(mut review) = self.review else {
+            return Ok(());
+        };
+        if review.published.is_some() {
+            return Ok(());
+        }
+        let rules = self
+            .scenario
+            .consequences()
+            .ok_or("missing incident rules")?;
+        let Some(office) = self.review_officer(review).cloned() else {
+            return Ok(());
+        };
+        match (review.received, review.opened) {
+            (None, _) => self.receive_accounts(&mut review, &office, rules)?,
+            (Some(accounts), None) => {
+                review.opened = Some(self.emit(
+                    EventKind::ReviewOpened,
+                    vec![office.officer],
+                    office.location,
+                    vec![office.id],
+                    vec![office.operator],
+                    accounts.to_vec(),
+                    Audience::Public,
+                )?);
+            }
+            (Some(accounts), Some(opened)) => {
+                let finding = Finding::assess(&self.events, accounts, office.officer)?;
+                let decision = self.emit(
+                    EventKind::ReviewDecided { finding },
+                    vec![office.officer],
+                    office.location,
+                    vec![office.id],
+                    vec![office.operator],
+                    vec![opened],
+                    Audience::Restricted([office.officer].into()),
+                )?;
+                let mandate = *self.events[accounts[1].0 as usize - 1]
+                    .organizations
+                    .get(1)
+                    .ok_or("missing marshal mandate")?;
+                let publication = self.emit(
+                    EventKind::FindingPublished { finding },
+                    vec![office.officer],
+                    office.location,
+                    vec![office.id],
+                    vec![office.operator, mandate],
+                    vec![decision],
+                    Audience::Public,
+                )?;
+                self.claims
+                    .push(report(&self.events[publication.0 as usize - 1])?);
+                review.published = Some(publication);
+                if let Some(companion) = self.scenario.companion.as_ref() {
+                    self.interpret(companion.resident, Perspective::NoticeReader, publication)?;
+                }
+            }
+        }
         self.review = Some(review);
         Ok(())
     }
 }
 
-/// Fold into the existing civic history pass with the holder at the time,
-/// independent of today's office, support, or social projection.
-#[derive(Default)]
-pub(crate) struct Audit {
-    review: Option<Review>,
-    first: Option<EventId>,
-    accounts: usize,
-}
-
-impl Audit {
-    pub(crate) fn observe(
-        &mut self,
-        world: &World,
-        event: &Event,
-        officer: PersonId,
-    ) -> Result<()> {
-        if let Some(review) = Review::from_outcome(&world.scenario, event)
-            && self.review.replace(review).is_some()
-        {
-            return Err("duplicate incident outcome".into());
-        }
-        let EventKind::TestimonyReceived { encounter } = event.kind else {
-            return Ok(());
-        };
-        let review = self.review.as_mut().ok_or("testimony without outcome")?;
-        let outcome = &world.events[review.outcome.0 as usize - 1];
-        let [_, marshal, worker] = outcome.participants[..] else {
-            return Err("invalid outcome participants".into());
-        };
-        let source = if self.first.is_none() {
-            worker
-        } else {
-            marshal
-        };
-        let office = &world.institutions[&world
-            .scenario
-            .civic
-            .as_ref()
-            .ok_or("missing office")?
-            .office];
-        if review.received.is_some()
-            || encounter
-                != world
-                    .scenario
-                    .consequences()
-                    .ok_or("missing rules")?
-                    .encounter
-            || event.tick <= outcome.tick
-            || outcome.participants.contains(&officer)
-            || event.participants != [source, officer]
-            || event.location != office.location
-            || event.institutions != [office.id]
-            || event.organizations != [office.operator]
-            || event.causes != [outcome.id]
-            || event.audience != Audience::Restricted([source, officer].into())
-            || !outcome.audience.allows(source)
-            || world
-                .claims
-                .iter()
-                .filter(|c| c.subject == TESTIMONY)
-                .nth(self.accounts)
-                != Some(&testimony(outcome, event)?)
-        {
-            return Err("invalid civic testimony".into());
-        }
-        self.accounts += 1;
-        if let Some(first) = self.first.take() {
-            if first.0 + 1 != event.id.0 || world.events[first.0 as usize - 1].tick != event.tick {
-                return Err("split testimony receipt".into());
-            }
-            review.received = Some([first, event.id]);
-        } else {
-            self.first = Some(event.id);
-        }
-        Ok(())
-    }
-
-    pub(crate) fn finish(self, world: &World) -> Result<()> {
-        if self.review != world.review
-            || self.first.is_some()
-            || self.accounts
-                != world
-                    .claims
-                    .iter()
-                    .filter(|c| c.subject == TESTIMONY)
-                    .count()
-        {
-            return Err("civic file disagrees with incident history".into());
-        }
-        Ok(())
-    }
-}
+mod audit;
+pub(crate) use audit::Audit;

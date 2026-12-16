@@ -621,3 +621,64 @@ fn resident_clinic_handover() {
     }
     assert_eq!(world.replay().unwrap(), world);
 }
+
+#[path = "../../../crates/sim-core/tests/support/shift.rs"]
+mod shift;
+
+#[test]
+fn district_reviews_continue_through_sqlite_and_cli_without_a_local_scene() {
+    use sim_core::{EventKind, Finding, campaign};
+    let root = std::env::temp_dir().join(format!("after-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    for (name, end) in [
+        ("escape", Some(true)),
+        ("overrun", Some(false)),
+        ("ignored", None),
+    ] {
+        let mut expected = campaign::velin_v7(42).unwrap();
+        if let Some(escape) = end {
+            shift::resolve(&mut expected, escape).unwrap();
+        }
+        let mut path = root.join(format!("{name}-0.db"));
+        sim_store::save(&path, &expected).unwrap();
+        for day in [1, 2, 3, 7] {
+            let out = root.join(format!("{name}-{day}.db"));
+            let days = day - expected.tick();
+            good(&[
+                "resume",
+                "--save",
+                path.to_str().unwrap(),
+                "--out",
+                out.to_str().unwrap(),
+                "--days",
+                &days.to_string(),
+            ]);
+            expected.advance(days).unwrap();
+            assert_eq!(sim_store::load(&out).unwrap(), expected);
+            good(&["replay", "--save", out.to_str().unwrap()]);
+            path = out;
+        }
+        let cases: Vec<_> = expected
+            .events()
+            .iter()
+            .filter_map(|e| match e.kind {
+                EventKind::FindingPublished { finding } => Some(finding),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            cases,
+            end.map(|escaped| if escaped {
+                Finding::ExitConfirmed
+            } else {
+                Finding::AccessUnresolved
+            })
+            .as_slice()
+        );
+        let ordinary = good(&["inspect", "--save", path.to_str().unwrap(), "--actor", "4"]);
+        let text = String::from_utf8(ordinary.stdout).unwrap();
+        assert_eq!(text.contains("Civic Hall finding"), end.is_some());
+        assert!(!text.contains("private testimony") && !text.contains("developer_about"));
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}

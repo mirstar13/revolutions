@@ -259,6 +259,10 @@ impl World {
             return Err("resident is away from that spot".into());
         }
         let text = match self.latest_peer_memory(speaker, listener) {
+            Some(MemoryKind::HelpedToSafety) => "You helped me reach the slip.",
+            Some(MemoryKind::AttemptedHelp) => "I remember you trying to get me out.",
+            Some(MemoryKind::ForcedToRetreat) => "I had to give up my post when you came through.",
+            Some(MemoryKind::HeldCurfew) => "I was on curfew duty when I stopped you.",
             Some(MemoryKind::ResolvedIncident) => "Thanks for seeing that job through with me.",
             Some(MemoryKind::AbandonedIncident) => "You left before we could finish that job.",
             Some(MemoryKind::LeftIncident) => "I left before we could finish that job.",

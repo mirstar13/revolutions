@@ -69,15 +69,20 @@ impl PublicSentiment {
     }
 
     fn response(&self, scenario: &Scenario, event: &Event) -> Option<SupportResponse> {
-        let (institution, points) = self.outcome(scenario, &event.kind, &event.institutions)?;
-        let organization = if self.version == 2 {
-            *event.organizations.first()?
+        let (organization, points) = if let EventKind::FindingPublished { finding } = event.kind {
+            finding.response(scenario, event)?
         } else {
-            scenario
-                .institutions
-                .iter()
-                .find(|entry| entry.id == institution)?
-                .operator
+            let (institution, points) = self.outcome(scenario, &event.kind, &event.institutions)?;
+            let organization = if self.version == 2 {
+                *event.organizations.first()?
+            } else {
+                scenario
+                    .institutions
+                    .iter()
+                    .find(|entry| entry.id == institution)?
+                    .operator
+            };
+            (organization, points)
         };
         Some(SupportResponse {
             cause: event.id,

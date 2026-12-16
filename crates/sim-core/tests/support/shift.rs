@@ -1,10 +1,5 @@
 use sim_core::*;
 
-pub const MIRA: PersonId = PersonId(1);
-pub const MARA: PersonId = PersonId(103);
-pub const ORRA: PersonId = PersonId(102);
-pub const VERA: PersonId = PersonId(33);
-pub const NERI: PersonId = PersonId(7);
 pub const SLIP: YardPoint = YardPoint { x: 0, z: 750 };
 pub const FLOOR: YardPoint = YardPoint { x: 0, z: 120 };
 pub const SEAL: YardPoint = YardPoint { x: 0, z: -540 };
