@@ -1,0 +1,45 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.2.stable.official, safeguards strict)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+t=0.00  court.2  Workers’ Court    /    Oren Hale
+ERROR: Arrival court.1 at (-28.24759, 40.0, 38.06011)
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://workshop_smoke.gd:11)
+       [1] cross (res://architecture_smoke.gd:27)
+       [2] key (res://workshop_smoke.gd:22)
+       [3] frames (res://workshop_smoke.gd:15)
+t=19.87  court.1  Morning shift    /    downstairs
+t=26.99  clinic.street  Crossing the quarter    /    Velin Works
+ERROR: Neri joins Mira
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://workshop_smoke.gd:11)
+       [1] _run (/workspace/scratch/inspection/early-input.gd:88)
+       [2] key (res://workshop_smoke.gd:22)
+       [3] frames (res://workshop_smoke.gd:15)
+t=41.37  clinic.street  Canal Clinic    /    Mira and Neri
+t=44.99  clinic.intake  Reception    /    Sela Thorn and Ada Kest
+ERROR: Arrival clinic.street at (0.0, 40.0, 27.72333)
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://workshop_smoke.gd:11)
+       [1] cross (res://architecture_smoke.gd:27)
+       [2] key (res://workshop_smoke.gd:22)
+       [3] frames (res://workshop_smoke.gd:15)
+t=50.99  clinic.street  Velin Works    /    approach
+t=66.12  clinic.street  Velin Works    /    upstairs to packing
+t=72.12  workshop.office  Packing    /    Oren Hale
+t=99.12  workshop.office  Rest break    /    batch on hold
+t=114.12  workshop.office  Back at the bench    /    finishing the same batch
+t=138.12  workshop.office  Shift finished    /    returning home
+t=198.12  clinic.street  Workers’ Court    /    homeward
+ERROR: Arrival court.1 at (-26.37625, 0.0, 45.67352)
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://workshop_smoke.gd:11)
+       [1] cross (res://architecture_smoke.gd:27)
+       [2] key (res://workshop_smoke.gd:22)
+       [3] frames (res://workshop_smoke.gd:15)
+t=219.12  court.2  Home    /    rest after work
+Oren walked 157.103303192183 m, descent 3.26402282714844 m, observed { "Breakfast": true, "Packing": true, "Break": true, "Bed": true }

@@ -58,6 +58,11 @@ jobs:
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_INVENTORY_SMOKE_SAVE"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_LENDING_SMOKE_SAVE"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_COOPERATIVE_SMOKE_SAVE"
+          # Several physics ticks can precede one delivery of buffered input.
+          export REVOLUTION_INHABITANTS_SMOKE_SAVE="$RUNNER_TEMP/slow-input.db"
+          godot --headless --path frontends/godot --fixed-fps 8 --quit-after 3200 --script inhabitants_benchmark.gd 2>&1 | tee "$RUNNER_TEMP/slow-input.log"
+          python3 docs/inhabitants/benchmarks/report-day.py "$RUNNER_TEMP/slow-input.log"
+          cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_INHABITANTS_SMOKE_SAVE"
 
       - name: Prepare and playtest a clean Windows checkout
         if: runner.os == 'Windows'
@@ -119,3 +124,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows cooperative replay failed' }
           cargo test --locked -p sim-cli --test cli current_v5_velin_1000_day_digest
           if ($LASTEXITCODE -ne 0) { throw 'Windows Velin v5 comparison failed' }
+          $env:REVOLUTION_INHABITANTS_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP slow-input.db
+          $log = Join-Path $env:RUNNER_TEMP slow-input.log
+          godot --headless --path frontends/godot --fixed-fps 8 --quit-after 3200 --script inhabitants_benchmark.gd 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { throw 'Windows low frame rate route failed' }
+          python docs/inhabitants/benchmarks/report-day.py $log
+          if ($LASTEXITCODE -ne 0) { throw 'Incomplete Windows day' }
+          cargo run --locked -p sim-cli -- replay --save "$env:REVOLUTION_INHABITANTS_SMOKE_SAVE"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows low frame rate replay failed' }

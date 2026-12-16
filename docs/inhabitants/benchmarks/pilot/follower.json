@@ -1,0 +1,131 @@
+[
+  {
+    "tick": 0,
+    "kind": {
+      "CompanionOrderChanged": {
+        "action": "Invite",
+        "at": {
+          "x": -590,
+          "z": 2220
+        }
+      }
+    },
+    "participants": [
+      1,
+      7
+    ],
+    "location": 2,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 9,
+    "developer_causes": []
+  },
+  {
+    "tick": 0,
+    "kind": {
+      "SpaceEntered": {
+        "connection": "clinic.entry",
+        "destination": "clinic.intake"
+      }
+    },
+    "participants": [
+      1,
+      7
+    ],
+    "location": 2,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 10,
+    "developer_causes": []
+  },
+  {
+    "tick": 0,
+    "kind": {
+      "SpaceEntered": {
+        "connection": "clinic.entry",
+        "destination": "clinic.street"
+      }
+    },
+    "participants": [
+      1,
+      7
+    ],
+    "location": 2,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 11,
+    "developer_causes": []
+  },
+  {
+    "tick": 0,
+    "kind": {
+      "SpaceEntered": {
+        "connection": "workshop.stairs",
+        "destination": "workshop.office"
+      }
+    },
+    "participants": [
+      1,
+      7
+    ],
+    "location": 2,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 12,
+    "developer_causes": []
+  },
+  {
+    "tick": 0,
+    "kind": {
+      "SpaceEntered": {
+        "connection": "workshop.stairs",
+        "destination": "clinic.street"
+      }
+    },
+    "participants": [
+      1,
+      7
+    ],
+    "location": 2,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 21,
+    "developer_causes": []
+  },
+  {
+    "tick": 0,
+    "kind": {
+      "SpaceEntered": {
+        "connection": "court.entry",
+        "destination": "court.1"
+      }
+    },
+    "participants": [
+      1,
+      7
+    ],
+    "location": 2,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 23,
+    "developer_causes": []
+  },
+  {
+    "tick": 0,
+    "kind": {
+      "SpaceEntered": {
+        "connection": "court.stairs",
+        "destination": "court.2"
+      }
+    },
+    "participants": [
+      1,
+      7
+    ],
+    "location": 2,
+    "institutions": [],
+    "organizations": [],
+    "developer_id": 25,
+    "developer_causes": []
+  }
+]

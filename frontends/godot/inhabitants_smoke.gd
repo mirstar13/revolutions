@@ -14,6 +14,18 @@ var overlay: CanvasLayer
 var stills := OS.get_environment("RESIDENT_SHOTS")
 var captured := {}
 
+func key(code: Key) -> void:
+    # A slow draw can group more than three physics ticks before buffered
+    # input is delivered. Give the one keypress a bounded chance to arrive.
+    # The caller still checks the exact order or destination.
+    var origin: String = game.state.space
+    await super.key(code)
+    for i in Engine.max_physics_steps_per_frame + 1:
+        var crossing: bool = code == KEY_X and game.state.space == origin
+        var joining: bool = code == KEY_E and game.state.companion.order != "Following"
+        if not crossing and not joining: return
+        await physics_frame
+
 func until(seconds: float) -> void:
     for frame in 9000:
         if game.district_elapsed >= seconds or game.population.halted: break
