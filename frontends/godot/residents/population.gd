@@ -12,6 +12,7 @@ var transaction_us := 0
 var execution_us := 0
 var projection_us := 0
 var halted := false
+var retrying := false
 var last_error := ""
 
 func neighbours(game: Node3D, actor: Body) -> PackedVector3Array:
@@ -22,16 +23,18 @@ func neighbours(game: Node3D, actor: Body) -> PackedVector3Array:
         if other != actor and other.visible: positions.append(other.position)
     return positions
 
+func discard_bodies() -> void:
+    for actor in bodies.values():
+        actor.free()
+    bodies.clear()
+    pending = true
+
 func project(game: Node3D, restored: bool) -> void:
     var started := Time.get_ticks_usec()
     var current: String = game.state.get("space", "")
     if restored or current != space:
         space = current
-        for actor in bodies.values():
-            actor.free()
-        bodies.clear()
-        pending = true
-        halted = false
+        discard_bodies()
     var observed := {}
     for row in game.state.get("routines",{}).get("local",[]):
         var id := int(row.id)
@@ -67,6 +70,30 @@ func execute(game: Node3D, delta: float) -> void:
         actor.execute(game.spaces.room, delta)
     execution_us += Time.get_ticks_usec() - start
 
+# Only a demonstrably stale projection earns one automatic rebuild. A
+# rejection against a current projection needs an explicit journal action.
+func refresh(game: Node3D, manual := false) -> bool:
+    if not manual and retrying: return false
+    var encoded: String = game.bridge.snapshot()
+    var snapshot: Dictionary = JSON.parse_string(encoded)
+    if not snapshot.ok or not snapshot.value.has("routines"): return false
+    var fresh: Dictionary = snapshot.value
+    if fresh.actor != game.state.actor: return false
+    if not manual and fresh.space == space and fresh.tick == game.state.tick and fresh.routines == game.state.routines:
+        var stale: bool = fresh.routines.local.size() != bodies.size()
+        for row in fresh.routines.local:
+            var body = bodies.get(int(row.id))
+            if not body or body.row != row: stale = true
+        if not stale: return false
+    discard_bodies()
+    if not game._receive(encoded): return false
+    # Give the new bodies a full interval. Never resend old contacts or
+    # carry elapsed time into the strategic skip path.
+    game.district_elapsed = fresh.routines.interval * fresh.routines.seconds
+    retrying = true
+    halted = false
+    return true
+
 func step(game: Node3D) -> void:
     if pending or halted: return
     var contacts := {}
@@ -80,10 +107,12 @@ func step(game: Node3D) -> void:
     if not result.ok:
         last_error = result.error
         rejected += 1
-        # A stale or inconsistent projection must never be resubmitted every frame.
-        halted = true
-        push_error("Resident clock rejected: %s %s" % [last_error,frame])
+        if not refresh(game):
+            halted = true
+            game.pause_resident_clock()
         return
+    retrying = false
+    last_error = ""
     accepted += 1
     for sample in contacts.values():
         if sample.status is Dictionary and sample.status.has("Cross"):

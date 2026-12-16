@@ -24,6 +24,11 @@ const DISTRICT_DAY_SECONDS := 240.0
 var district_elapsed := 0.0
 var yard: Yard
 var journal: PanelContainer
+var time_controls := HBoxContainer.new()
+var clock_recovery := VBoxContainer.new()
+var retry_clock: Button
+var close_journal: Button
+var journal_help := Label.new()
 var legacy_join: Button
 var observe := false
 var observe_elapsed := 0.0
@@ -93,17 +98,23 @@ func _build_terminal() -> void:
     title.text = "Velin civic journal"
     title.add_theme_font_size_override("font_size", 22)
     column.add_child(title)
-    var buttons := HBoxContainer.new()
-    column.add_child(buttons)
-    _button(buttons, "Wait a day" if district_enabled else "Step day", func(): _receive(bridge.advance_days(1)))
-    _button(buttons, "30 days", func(): _receive(bridge.advance_days(30)))
-    _button(buttons, "Observe / pause", func(): observe = not observe)
+    column.add_child(time_controls)
+    _button(time_controls, "Wait a day" if district_enabled else "Step day", func(): _receive(bridge.advance_days(1)))
+    _button(time_controls, "30 days", func(): _receive(bridge.advance_days(30)))
+    _button(time_controls, "Observe / pause", func(): observe = not observe)
+    column.add_child(clock_recovery)
+    clock_recovery.hide()
+    var warning := Label.new()
+    warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    warning.text = "District time paused. Resident movement could not be verified. Retry from the last confirmed step or load a save."
+    clock_recovery.add_child(warning)
+    retry_clock = _button(clock_recovery, "Retry resident movement", _retry_residents)
     legacy_join = _button(column, "Apply / join Lantern Assembly", func(): _receive(bridge.join_organization(2)))
     var saves := HBoxContainer.new()
     column.add_child(saves)
     _button(saves, "Save", _save)
     _button(saves, "Load", _load)
-    _button(saves, "Close", func(): _set_journal(false))
+    close_journal = _button(saves, "Close", func(): _set_journal(false))
     status = Label.new()
     status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(status)
@@ -112,9 +123,8 @@ func _build_terminal() -> void:
     terminal.size_flags_vertical = Control.SIZE_EXPAND_FILL
     terminal.add_theme_font_size_override("normal_font_size", 17)
     column.add_child(terminal)
-    var help := Label.new()
-    help.text = "Tab Close journal  ·  + / − Text size"
-    column.add_child(help)
+    journal_help.text = "Tab Close journal  ·  + / − Text size"
+    column.add_child(journal_help)
 
 func _button(parent: Node, title: String, action: Callable) -> Button:
     var button := Button.new()
@@ -135,6 +145,11 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     var skipped: bool = state.has("routines") and (response.value.tick > previous_day+1 or (
         response.value.tick != previous_day and state.routines.interval < state.routines.intervals))
     state = response.value
+    if restored:
+        population.halted = false
+        population.retrying = false
+        population.last_error = ""
+        _clock_controls()
     if resident_inspector and not state.has("routines"):
         resident_inspector.hide()
     if restored or previous_day != state.tick:
@@ -318,7 +333,29 @@ func _refresh_presentation() -> void:
     support_marker.scale.x = maxf(0.03, basis_points / 10000.0)
     support_caption.text = "SUPPORT   %s   %d%%" % [FactionAppearance.caption(strongest, "Unaffiliated"), roundi(basis_points / 100.0)]
 
+func _clock_controls() -> void:
+    clock_recovery.visible = population.halted
+    time_controls.visible = not population.halted
+    close_journal.visible = not population.halted
+    journal_help.visible = not population.halted
+
+func pause_resident_clock() -> void:
+    observe = false
+    observe_elapsed = 0.0
+    _clock_controls()
+    if resident_inspector: status.text = population.last_error
+    _set_journal(true)
+
+func _retry_residents() -> void:
+    if not population.halted: return
+    if not population.refresh(self, true):
+        status.text = "Cannot restore the resident clock. Load a campaign save."
+        return
+    _clock_controls()
+    _set_journal(false)
+
 func _set_journal(open: bool) -> void:
+    if not open and population.halted: return
     journal.visible = open
     if open and resident_inspector:
         resident_inspector.hide()
@@ -444,8 +481,8 @@ func _process(delta: float) -> void:
         return
     if resident_inspector and state.has("routines"):
         resident_inspector.update(self,delta)
+    if population.halted: return
     if district_enabled and not journal.visible and state.tick < 10_000:
-        if population.halted: return
         district_elapsed += delta
         if state.has("routines"):
             var beat: Dictionary = state.routines
@@ -459,7 +496,7 @@ func _process(delta: float) -> void:
                 _receive(bridge.advance_days(1))
             elif district_elapsed >= beat.seconds * (beat.interval+1):
                 population.step(self)
-                if state.routines.interval == beat.intervals:
+                if not population.halted and state.routines.interval == beat.intervals:
                     _receive(bridge.advance_days(1))
         elif district_elapsed >= 60.0:
             _receive(bridge.advance_days(1))
