@@ -16,6 +16,8 @@ const cooperative = snapshot.cooperative;
 const associations = new Map((snapshot.associations ?? []).map(entry => [entry.organization, entry]));
 const showLifecycle = (cooperative && cooperative.phase !== "Proposed") || associations.size > 0;
 const figures = {
+  institution: new Map(snapshot.institutions.map((item) => [item.id, item])),
+  location: new Map(snapshot.locations.map((item) => [item.id, item])),
   person: new Map(snapshot.people.map((person) => [person.id, person])),
   organization: new Map(snapshot.organizations.map((faction) => [faction.id, faction])),
 };
@@ -24,7 +26,20 @@ const historyColumns = ["Day", "Event", "Location", "People", "Institutions"];
 const routineEvents = new Set(["Produced", "Service", "QuayWaterDay", "WorkshopClaimed", "WorkshopPacked", "PlayerControlBound"]);
 const eventFields = ({ kind }) => typeof kind === "string" ? [kind, {}] : Object.entries(kind)[0];
 const legendLink = (type, subject) => ({ title: subject.name, href: `#legends/${type}/${subject.id}` });
-const legendEvents = (type, id) => (type === "person" ? legends.people[id] : legends.organizations[id]) ?? [];
+const indexes = { person: legends.people, organization: legends.organizations, location: legends.locations, institution: legends.institutions };
+const legendEvents = (type, id) => indexes[type][id] ?? [];
+const claims = new Map();
+for (const claim of snapshot.reports) {
+  if (!claims.has(claim.developer_about)) claims.set(claim.developer_about, []);
+  claims.get(claim.developer_about).push(claim);
+}
+const effects = new Map();
+for (const event of events) {
+  for (const id of event.causes) {
+    if (!effects.has(id)) effects.set(id, []);
+    effects.get(id).push(event.id);
+  }
+}
 const memberCount = (id) => snapshot.people.filter((person) => person.memberships.includes(id)).length;
 
 function showPositions(positions) {
@@ -87,6 +102,12 @@ function activityFacts({ activity: a, goal, offstage_cm, case: item }) {
 
 function eventTitle(event) {
   const [kind, fields] = eventFields(event);
+  if (kind === "EncounterChanged" && typeof fields.action === "string") return `Encounter · ${label(fields.action)}`;
+  if (kind === "TestimonyReceived") return `Private testimony · ${personNames.get(event.participants[0])}`;
+  if (kind === "IncidentInterpreted") return `Private interpretation · ${label(fields.perspective)}`;
+  if (kind === "ReviewOpened") return "Salt House · Review assigned";
+  if (kind === "ReviewDecided") return `Private decision · ${label(fields.finding)}`;
+  if (kind === "FindingPublished") return `Public finding · ${label(fields.finding)}`;
   if (kind === "Routine") return `${label(fields.place)} · ${routineOutcome(fields.outcome)}`;
   if (kind === "AssociationChanged") {
     const action = fields.action;
@@ -133,7 +154,9 @@ function historyRow(event) {
   const [, fields] = eventFields(event);
   return [
     event.tick,
-    { title: eventTitle(event), detail: { id: event.id, ...fields, audience: event.audience }, causes: event.causes },
+    { title: eventTitle(event), detail: { id: event.id, ...fields, audience: event.audience,
+      organizations: event.organizations.length ? affiliations(event.organizations, factionNames) : undefined,
+      reports: claims.get(event.id) }, causes: event.causes, effects: effects.get(event.id) },
     locationNames.get(event.location),
     affiliations(event.participants, personNames),
     affiliations(event.institutions, institutionNames),
@@ -148,7 +171,7 @@ function legendDirectory() {
     for (const subject of records.values()) {
       const refs = legendEvents(type, subject.id);
       const last = eventsById.get(refs.at(-1));
-      rows.push([legendLink(type, subject), type === "person" ? "Character" : "Organization", refs.length, last ? `Day ${last.tick}` : "—"]);
+      rows.push([legendLink(type, subject), type === "person" ? "Character" : type[0].toUpperCase() + type.slice(1), refs.length, last ? `Day ${last.tick}` : "—"]);
     }
   }
   return rows.sort((a, b) => a[0].title.localeCompare(b[0].title));
@@ -160,6 +183,14 @@ function legendProfile(type, subject) {
     [residents[subject.id] ? "Strategic location" : "Location", locationNames.get(subject.location)],
     ["Employment", institutionNames.get(subject.employment) ?? "—"],
     ["Memberships", affiliations(subject.memberships, factionNames)],
+  ] : type === "institution" ? [
+    ["Officeholder", personNames.get(subject.officer)],
+    ["Owner", factionNames.get(subject.owner)],
+    ["Operator", factionNames.get(subject.operator)],
+    ["Location", locationNames.get(subject.location)],
+  ] : type === "location" ? [
+    ["Control", factionNames.get(subject.controller)],
+    ["Support", supportShares(subject.support)],
   ] : [
     ["Current members", memberCount(subject.id)],
     ["Public platform", showPositions(platforms.get(subject.id))],
@@ -190,6 +221,11 @@ function legendProfile(type, subject) {
   }
   if (type === "person" && subject.initial_beliefs) {
     facts.push(["Initial beliefs", showPositions(subject.initial_beliefs)], ["Current beliefs", showPositions(subject.profile.beliefs)]);
+    for (const memory of legends.memories[subject.id] ?? []) {
+      facts.push([`Memory · ${personNames.get(memory.peer)}`, {
+        title: `Day ${eventsById.get(memory.cause).tick} · ${label(memory.kind)}`, href: `#history/${memory.cause}`,
+      }]);
+    }
     for (const tie of subject.relationships ?? []) {
       const peer = figures.person.get(tie.peer);
       facts.push([peer?.name ?? String(tie.peer), `Familiarity ${tie.familiarity} · Trust ${tie.trust} · Respect ${tie.respect} · Affection ${tie.affection} · Resentment ${tie.resentment}`]);
@@ -223,7 +259,7 @@ const views = {
     title: "Locations",
     columns: ["Location", "Controller", "Welfare", "Condition", "Public support"],
     rows: snapshot.locations.map((place) => [
-      place.name, factionNames.get(place.controller), `${place.welfare}/100`, `${place.condition}/100`, supportShares(place.support),
+      legendLink("location", place), factionNames.get(place.controller), `${place.welfare}/100`, `${place.condition}/100`, supportShares(place.support),
     ]),
   },
   characters: {
@@ -255,7 +291,7 @@ const views = {
     title: "Institutions",
     columns: ["Institution", "Type", "Location", "Operator", "Officer", "Stock"],
     rows: snapshot.institutions.map((institution) => [
-      institution.name, label(institution.kind), locationNames.get(institution.location),
+      legendLink("institution", institution), label(institution.kind), locationNames.get(institution.location),
       factionNames.get(institution.operator), personNames.get(institution.officer), institution.stock,
     ]),
   },
@@ -354,14 +390,15 @@ function cellValue(cell, value) {
   content.className = "detail";
   content.textContent = typeof value.detail === "string" ? value.detail : JSON.stringify(value.detail, null, 2);
   details.append(summary);
-  if (value.causes?.length) {
+  for (const [title, ids] of [["Recorded causes", value.causes], ["Recorded consequences", value.effects]]) {
+    if (!ids?.length) continue;
     const heading = document.createElement("p");
     heading.className = "evidence-label";
-    heading.textContent = "Recorded causes";
+    heading.textContent = title;
     const evidence = document.createElement("ul");
     evidence.className = "evidence";
-    evidence.setAttribute("aria-label", "Causes");
-    for (const id of value.causes) {
+    evidence.setAttribute("aria-label", title);
+    for (const id of ids) {
       const event = eventsById.get(id);
       const cause = document.createElement("li");
       const link = document.createElement("a");
@@ -458,7 +495,7 @@ function selectView() {
     cell.textContent = title;
     row.append(cell);
   }
-  byId("search-label").textContent = activeView === views.legends ? "Find a person or organization" : "Filter records";
+  byId("search-label").textContent = activeView === views.legends ? "Find a person, place, institution or organization" : "Filter records";
   byId("timeline-options").hidden = !activeView.keyRows;
   timeline.value = activeView.keyRows?.length ? "key" : "all";
   search.value = "";

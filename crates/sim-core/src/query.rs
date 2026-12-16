@@ -34,7 +34,17 @@ pub struct HistoryView {
     pub developer_causes: Option<Vec<EventId>>,
 }
 #[derive(Debug, Serialize)]
+pub struct DeveloperMemory {
+    pub peer: PersonId,
+    pub kind: MemoryKind,
+    pub cause: EventId,
+}
+
+#[derive(Debug, Serialize)]
 pub struct DeveloperLegends<'a> {
+    pub institutions: &'a BTreeMap<InstitutionId, Vec<EventId>>,
+    pub locations: &'a BTreeMap<LocationId, Vec<EventId>>,
+    pub memories: BTreeMap<PersonId, Vec<DeveloperMemory>>,
     pub people: &'a BTreeMap<PersonId, Vec<EventId>>,
     pub organizations: &'a BTreeMap<OrgId, Vec<EventId>>,
 }
@@ -136,6 +146,16 @@ impl World {
     /// Full-history event references for the trusted, spoiler-enabled developer export.
     pub fn developer_legends(&self) -> DeveloperLegends<'_> {
         DeveloperLegends {
+            institutions: &self.history.institutions,
+            locations: &self.history.locations,
+            memories: self
+                .social_experience
+                .iter()
+                .filter_map(|(&person, record)| {
+                    let memories: Vec<_> = record.evidence().collect();
+                    (!memories.is_empty()).then_some((person, memories))
+                })
+                .collect(),
             people: &self.history.people,
             organizations: &self.history.organizations,
         }

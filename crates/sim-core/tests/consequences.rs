@@ -651,3 +651,76 @@ fn normal_affiliation_review_can_reach_a_different_choice_after_testimony() {
     assert_eq!(w.people()[&MIRA], control.people()[&MIRA]);
     restore(&w);
 }
+
+#[test]
+fn the_board_and_local_companion_relay_only_the_released_account() {
+    let post = YardPoint { x: -590, z: 2220 };
+    for escape in [true, false] {
+        let mut w = campaign::velin(42).unwrap();
+        resolve(&mut w, escape).unwrap();
+        assert!(w.companion_dialogue(MIRA, post, post).is_err());
+        submit(&mut w, cross("clinic.street", SLIP)).unwrap();
+        w.advance(1).unwrap();
+        assert!(view(&w, MIRA).civic.unwrap().notice.is_none());
+        w.advance(1).unwrap();
+        let notice = view(&w, MIRA).civic.unwrap().notice.unwrap();
+        assert_eq!(notice.assigned_to, "Vera Branik");
+        assert_eq!(notice.opened_day, 2);
+        assert!(notice.publication.is_none());
+        assert!(
+            !w.companion_dialogue(MIRA, post, post)
+                .unwrap()
+                .text
+                .contains("Hall notice")
+        );
+        w.advance(1).unwrap();
+        let before = w.canonical_bytes().unwrap();
+        for _ in 0..2 {
+            let spoken = w.companion_dialogue(MIRA, post, post).unwrap().text;
+            assert!(spoken.contains("Hall notice"));
+            assert_eq!(spoken.contains("got out"), escape);
+            let public = view(&w, NERI)
+                .civic
+                .unwrap()
+                .notice
+                .unwrap()
+                .publication
+                .unwrap();
+            assert_eq!(public.day, 3);
+            assert_eq!(
+                public.current_bp,
+                w.locations()[&PLAZA].support.factions[&DIRECTORATE]
+            );
+            assert_eq!(public.change_bp, if escape { -12 } else { -24 });
+            assert!(
+                w.claims()
+                    .iter()
+                    .any(|c| c.assertion == public.text && c.audience == Audience::Public)
+            );
+        }
+        assert_eq!(before, w.canonical_bytes().unwrap());
+        let index = w.developer_legends();
+        let memory = &index.memories[&MARA][0];
+        assert_eq!(memory.peer, MIRA);
+        assert!(index.locations[&LocationId(101)].contains(&memory.cause));
+        let mut bad = serde_json::to_value(&w).unwrap();
+        bad["review"]["response"] = json!(1);
+        assert!(World::from_snapshot(&serde_json::to_vec(&bad).unwrap()).is_err());
+        w.advance(7).unwrap();
+        assert!(
+            !w.companion_dialogue(MIRA, post, post)
+                .unwrap()
+                .text
+                .contains("Hall notice")
+        );
+        assert!(
+            view(&w, MIRA)
+                .civic
+                .unwrap()
+                .notice
+                .unwrap()
+                .publication
+                .is_some()
+        );
+    }
+}

@@ -286,6 +286,18 @@ impl World {
             .is_some_and(|district| district.delegated_holder() == Some(resident))
         {
             "I've got the parcel. Let's bring it to the clinic intake."
+        } else if let Some(publication) = self.civic_notice().and_then(|n| n.publication)
+            && self.tick.saturating_sub(publication.day) < 7
+        {
+            // A week of local conversation. The Hall retains the finding indefinitely.
+            match publication.finding {
+                Finding::ExitConfirmed => {
+                    "I read the Hall notice. The worker got out. I wish the curfew had left a clear way home."
+                }
+                Finding::AccessUnresolved => {
+                    "The Hall notice says access is still in dispute. Who will check on the worker?"
+                }
+            }
         } else if peer.near(yard_layout.console, 300) {
             let yard = self.yard.as_ref().ok_or("yard unavailable")?;
             if yard.view(yard_layout, Some(resident)).route.is_some() {

@@ -287,6 +287,14 @@ pub(crate) struct SocialExperience {
 }
 
 impl SocialExperience {
+    pub(crate) fn evidence(&self) -> impl Iterator<Item = DeveloperMemory> + '_ {
+        self.peers.iter().flat_map(|(&peer, link)| {
+            link.experiences
+                .iter()
+                .map(move |(&kind, &cause)| DeveloperMemory { peer, kind, cause })
+        })
+    }
+
     pub(crate) fn apply_beliefs(&self, profile: &mut ResidentProfile) {
         let interval = 3 + i16::from(profile.temperament.map_or(0, |t| t.caution / 25));
         let shift = |position: i8, evidence: i16| {

@@ -1,7 +1,7 @@
 //! Single-writer, engine-independent strategic simulation. One tick is one day.
 //! All persisted ordering is explicit. No I/O, wall clock, engine or database lives here.
 mod aftermath;
-pub use aftermath::{Account, Finding, Perspective};
+pub use aftermath::{Account, CivicNotice, Finding, Perspective, PublicFinding};
 pub mod appearance;
 pub mod campaign;
 mod charter;

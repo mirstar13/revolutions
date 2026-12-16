@@ -205,6 +205,15 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         for item in state.inventory.get("issued",[]):
             lines.append("Issued · " + item.name)
         lines.append("")
+    if state.get("civic", {}).has("notice"):
+        var notice: Dictionary = state.civic.notice
+        lines.append("CIVIC HALL   /   SALT HOUSE")
+        if notice.has("publication"):
+            lines.append("Day %d · Finding signed by %s" % [notice.publication.day, notice.assigned_to])
+            lines.append(notice.publication.text)
+        else:
+            lines.append("Day %d · Assigned to %s · Decision pending" % [notice.opened_day, notice.assigned_to])
+        lines.append("Read the board at Civic Hall with F.\n")
     if not local_condition.is_empty():
         lines.append("Energy %d/100 · stress %d · strain %d\nRest briefly to catch your breath. B at clinic intake requests first aid." % [100 - local_condition.fatigue, local_condition.stress, local_condition.strain])
     if state.has("inventory") and state.inventory.carried != null:
@@ -292,6 +301,10 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         lines.append("SHARED MEMORIES")
         for memory in state.memories:
             var detail: String = {
+                "HelpedToSafety": "They helped you reach the slip",
+                "AttemptedHelp": "They tried to get you out",
+                "ForcedToRetreat": "You fell back from your post",
+                "HeldCurfew": "You stopped their intervention",
                 "WorkshopCrew": "Worked on the same workshop crew",
                 "DeliveredClinicSupplies": "Delivered clinic supplies together",
                 "AppointedDeputy": "Asked them to help run lending",

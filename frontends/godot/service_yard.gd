@@ -386,6 +386,8 @@ func close_console() -> void:
 func _terminal_for(action: String) -> YardTerminal:
     if action == "RestoreRelay" and not rack.visible:
         return null
+    if action == "CivicNotice" and block != null and block.plaza != null:
+        return block.plaza.reader
     if terminals.has(action):
         return terminals[action]
     if block != null and block.quarter != null:

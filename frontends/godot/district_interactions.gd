@@ -127,6 +127,10 @@ func step(yard: Node3D, delta: float) -> void:
         var show_dialogue: bool = yard.notice_time > 0.0 and yard.notice_is_dialogue
         if show_dialogue != (yard.prompt.anchor_top == 1.0):
             yard._position_prompt(show_dialogue, -94.0)
+    if at_plaza and yard.block.plaza.reader and (yard.pending_action == "talk" or yard.focused_action == "CivicNotice") and yard.block.plaza.at_terminal(yard):
+        action = "CivicNotice"
+        if yard.pending_action == "talk":
+            yard.pending_action = "interact"
     if yard.terminal_session.step(yard, action):
         yard.pending_action = ""
         return

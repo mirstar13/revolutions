@@ -157,7 +157,7 @@ impl World {
                 .get_mut(&response.location)
                 .ok_or("missing location for public sentiment")?;
             if let Some(change) = response.apply(&mut place.support)? {
-                self.emit(
+                let id = self.emit(
                     change.kind(),
                     vec![],
                     change.location,
@@ -166,6 +166,9 @@ impl World {
                     vec![change.cause],
                     Audience::Public,
                 )?;
+                if let Some(review) = &mut self.review {
+                    review.record_response(change.cause, id);
+                }
             }
         }
         Ok(())

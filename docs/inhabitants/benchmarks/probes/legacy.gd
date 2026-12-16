@@ -9,7 +9,7 @@ func _run() -> void:
     var game = preload("res://main.tscn").instantiate()
     root.add_child(game)
     await frames(30)
-    check(game.state.campaign.version == 6 and not game.population.bodies.is_empty() and game.spaces.approach != null, "V6 live bodies and quay notice")
+    check(game.state.campaign.version == 7 and not game.population.bodies.is_empty() and game.spaces.approach != null, "V7 live bodies and quay notice")
     var previous := OS.get_environment("VELIN_V5_START_SAVE")
     if previous:
         check(game._receive(game.bridge.load_campaign(previous),false,true), "Load actual v5")

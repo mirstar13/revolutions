@@ -62,6 +62,7 @@ pub(crate) struct Review {
     received: Option<[EventId; 2]>,
     opened: Option<EventId>,
     published: Option<EventId>,
+    response: Option<EventId>,
 }
 
 impl Review {
@@ -77,6 +78,7 @@ impl Review {
                 received: None,
                 opened: None,
                 published: None,
+                response: None,
             })
         } else {
             None
@@ -430,6 +432,68 @@ impl World {
         }
         self.review = Some(review);
         Ok(())
+    }
+}
+
+/// Derived exclusively from public docket, publication and support records.
+/// Neither the case cursor nor its private receipts cross the actor boundary.
+#[derive(Debug, Clone, Serialize)]
+pub struct CivicNotice {
+    pub opened_day: u64,
+    pub assigned_to: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub publication: Option<PublicFinding>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PublicFinding {
+    pub day: u64,
+    pub finding: Finding,
+    pub text: &'static str,
+    pub authority: String,
+    pub change_bp: i16,
+    pub current_bp: u16,
+}
+
+impl World {
+    pub(crate) fn civic_notice(&self) -> Option<CivicNotice> {
+        let review = self.review?;
+        let assignment = &self.events[review.opened?.0 as usize - 1];
+        let publication = review.published.and_then(|id| {
+            let event = &self.events[id.0 as usize - 1];
+            let EventKind::FindingPublished { finding } = event.kind else {
+                return None;
+            };
+            let (authority, _) = finding.response(&self.scenario, event)?;
+            let change_bp = review
+                .response
+                .and_then(|id| match self.events[id.0 as usize - 1].kind {
+                    EventKind::SupportShifted { points, .. } => Some(points),
+                    _ => None,
+                })
+                .unwrap_or(0);
+            Some(PublicFinding {
+                day: event.tick,
+                finding,
+                text: finding.notice(),
+                authority: self.organizations[&authority].name.clone(),
+                change_bp,
+                current_bp: self.locations[&event.location].support.factions[&authority],
+            })
+        });
+        Some(CivicNotice {
+            opened_day: assignment.tick,
+            assigned_to: self.people[&assignment.participants[0]].name.clone(),
+            publication,
+        })
+    }
+}
+
+impl Review {
+    pub(crate) fn record_response(&mut self, cause: EventId, shift: EventId) {
+        if self.published == Some(cause) {
+            self.response = Some(shift);
+        }
     }
 }
 

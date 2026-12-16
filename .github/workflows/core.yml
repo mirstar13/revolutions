@@ -37,7 +37,7 @@ jobs:
       - name: Run Godot smoke suites and replay native saves
         if: runner.os == 'Linux'
         run: |
-          export VELIN_MILLENNIUM_SAVE="$RUNNER_TEMP/velin-v6.db"
+          export VELIN_MILLENNIUM_SAVE="$RUNNER_TEMP/velin-v7.db"
           export REVOLUTION_RESIDENT_CASE_SAVE="$RUNNER_TEMP/borrowed.db"
           export REVOLUTION_RESIDENT_OFFICE_SAVE="$RUNNER_TEMP/office.db"
           cargo test --locked -p sim-cli --test cli resident_
@@ -49,11 +49,17 @@ jobs:
           export REVOLUTION_LENDING_SMOKE_SAVE="$RUNNER_TEMP/lending.db"
           export REVOLUTION_COOPERATIVE_SMOKE_SAVE="$RUNNER_TEMP/cooperative.db"
           export VELIN_INCIDENT_DIR="$RUNNER_TEMP"
+          export VELIN_AFTERMATH_DIR="$RUNNER_TEMP/aftermath"
+          mkdir -p "$VELIN_AFTERMATH_DIR"
+          export VELIN_V6_START_SAVE="$RUNNER_TEMP/v6-start.db"
+          export VELIN_V6_MILLENNIUM_SAVE="$RUNNER_TEMP/v6-native.db"
+          cargo run --locked -p sim-cli -- run --campaign velin-v6 --days 0 --save "$VELIN_V6_START_SAVE" > "$RUNNER_TEMP/v6.json"
           export VELIN_V5_START_SAVE="$RUNNER_TEMP/v5-start.db"
           export VELIN_V5_MILLENNIUM_SAVE="$RUNNER_TEMP/v5-native.db"
           cargo run --locked -p sim-cli -- run --campaign velin-v5 --days 0 --save "$VELIN_V5_START_SAVE" > "$RUNNER_TEMP/v5.json"
-          bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke inhabitants_smoke continuity_smoke recovery_smoke incident_smoke incident_continuity_smoke
+          bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke inhabitants_smoke continuity_smoke recovery_smoke incident_smoke incident_continuity_smoke consequences_smoke
           python3 tools/verify-incident.py "$VELIN_INCIDENT_DIR"
+          python3 tools/verify-aftermath.py "$VELIN_AFTERMATH_DIR"
           cargo test --locked -p sim-cli --test cli velin_1000_day_digest
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_INHABITANTS_SMOKE_SAVE"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_RESIDENT_CASE_SAVE.after.db"
@@ -98,7 +104,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$env:RUNNER_TEMP/godot-launch.log" -Pattern '^\s*(SCRIPT )?ERROR:')) {
             throw 'Windows Godot launch failed'
           }
-          $env:VELIN_MILLENNIUM_SAVE = Join-Path $env:RUNNER_TEMP velin-v6.db
+          $env:VELIN_MILLENNIUM_SAVE = Join-Path $env:RUNNER_TEMP velin-v7.db
           $env:REVOLUTION_RESIDENT_CASE_SAVE = Join-Path $env:RUNNER_TEMP borrowed.db
           $env:REVOLUTION_RESIDENT_OFFICE_SAVE = Join-Path $env:RUNNER_TEMP office.db
           cargo test --locked -p sim-cli --test cli resident_
@@ -111,11 +117,17 @@ jobs:
           $env:REVOLUTION_LENDING_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP lending.db
           $env:REVOLUTION_COOPERATIVE_SMOKE_SAVE = Join-Path $env:RUNNER_TEMP cooperative.db
           $env:VELIN_INCIDENT_DIR = $env:RUNNER_TEMP
+          $env:VELIN_AFTERMATH_DIR = Join-Path $env:RUNNER_TEMP aftermath
+          New-Item -ItemType Directory -Force -Path $env:VELIN_AFTERMATH_DIR | Out-Null
+          $env:VELIN_V6_START_SAVE = Join-Path $env:RUNNER_TEMP v6-start.db
+          $env:VELIN_V6_MILLENNIUM_SAVE = Join-Path $env:RUNNER_TEMP v6-native.db
+          cargo run --locked -p sim-cli -- run --campaign velin-v6 --days 0 --save $env:VELIN_V6_START_SAVE > "$env:RUNNER_TEMP/v6.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows V6 fixture failed' }
           $env:VELIN_V5_START_SAVE = Join-Path $env:RUNNER_TEMP v5-start.db
           $env:VELIN_V5_MILLENNIUM_SAVE = Join-Path $env:RUNNER_TEMP v5-native.db
           cargo run --locked -p sim-cli -- run --campaign velin-v5 --days 0 --save $env:VELIN_V5_START_SAVE > "$env:RUNNER_TEMP/v5.json"
           if ($LASTEXITCODE -ne 0) { throw 'Windows previous campaign failed' }
-          foreach ($suite in @('smoke', 'yard_smoke', 'district_smoke', 'workshop_smoke', 'companion_smoke', 'civic_smoke', 'quay_smoke', 'quarter_smoke', 'inventory_smoke', 'lending_smoke', 'cooperative_smoke', 'fixture_smoke', 'foundry_smoke', 'motion_smoke', 'echo_smoke', 'salt_house_smoke', 'living_smoke', 'population_smoke', 'architecture_smoke', 'inhabitants_smoke', 'continuity_smoke', 'recovery_smoke', 'incident_smoke', 'incident_continuity_smoke')) {
+          foreach ($suite in @('smoke', 'yard_smoke', 'district_smoke', 'workshop_smoke', 'companion_smoke', 'civic_smoke', 'quay_smoke', 'quarter_smoke', 'inventory_smoke', 'lending_smoke', 'cooperative_smoke', 'fixture_smoke', 'foundry_smoke', 'motion_smoke', 'echo_smoke', 'salt_house_smoke', 'living_smoke', 'population_smoke', 'architecture_smoke', 'inhabitants_smoke', 'continuity_smoke', 'recovery_smoke', 'incident_smoke', 'incident_continuity_smoke', 'consequences_smoke')) {
             $log = Join-Path $env:RUNNER_TEMP "$suite.log"
             godot --headless --fixed-fps 60 --path frontends/godot --script "$suite.gd" 2>&1 | Tee-Object -FilePath $log
             if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path $log -Pattern '^\s*(SCRIPT )?ERROR:')) {
@@ -124,6 +136,8 @@ jobs:
           }
           python tools/verify-incident.py $env:VELIN_INCIDENT_DIR
           if ($LASTEXITCODE -ne 0) { throw 'Windows incident replays failed' }
+          python tools/verify-aftermath.py $env:VELIN_AFTERMATH_DIR
+          if ($LASTEXITCODE -ne 0) { throw 'Windows aftermath replays failed' }
           cargo run --locked -p sim-cli -- replay --save "$env:REVOLUTION_INHABITANTS_SMOKE_SAVE"
           if ($LASTEXITCODE -ne 0) { throw 'Windows physical activity replay failed' }
           cargo run --locked -p sim-cli -- replay --save "$($env:REVOLUTION_RESIDENT_CASE_SAVE).after.db"

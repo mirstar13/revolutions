@@ -25,6 +25,13 @@ impl Audit {
     pub(crate) fn observe(&mut self, world: &World, e: &Event, officer: PersonId) -> Result<()> {
         use EventKind::*;
         match e.kind {
+            SupportShifted { .. } => {
+                if let Some(review) = &mut self.review
+                    && let [cause] = e.causes[..]
+                {
+                    review.record_response(cause, e.id);
+                }
+            }
             PlayerControlBound => self.player = e.participants.last().copied(),
             EncounterChanged { .. } => {
                 if let Some(review) = Review::from_outcome(&world.scenario, e) {

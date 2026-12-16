@@ -20,6 +20,8 @@ var memberships: Array
 var desks: Array[Dictionary]
 var terminal: Vector3
 var screen: Label3D
+const YardTerminal = preload("res://yard_terminal.gd")
+var reader: YardTerminal
 var control_sign: Label3D
 var support_strip: MeshInstance3D
 var organizations: Array
@@ -110,6 +112,13 @@ func update_model(snapshot: Dictionary, member_ids: Array, orgs: Array) -> void:
     organizations = orgs
     memberships = member_ids
     screen.text = "STEWARD  %s\nRESERVE  %d UNITS\n%s" % [model.steward_name, model.treasury_stock, STATUS[model.status]]
+    if model.has("notice"):
+        _show_notice(model.notice)
+    elif reader:
+        reader.queue_free()
+        reader = null
+        screen.autowrap_mode = TextServer.AUTOWRAP_OFF
+        screen.modulate = Color.WHITE
     var controller := FactionAppearance.find(organizations, int(model.get("controller", 0)))
     control_sign.text = "CANAL CIVIC PLAZA\nControl: %s · Civic support: %d%%" % [FactionAppearance.caption(controller, model.controller_name), roundi(float(model.support_basis_points) / 100)]
     var circle := FactionAppearance.find(organizations, int(model.circle))
@@ -120,6 +129,32 @@ func update_model(snapshot: Dictionary, member_ids: Array, orgs: Array) -> void:
         var organization := FactionAppearance.find(organizations, desk.id)
         desk.trim.material_override.albedo_color = FactionAppearance.tint(organization)
         desk.sign.text = "%s\n%s" % [FactionAppearance.caption(organization, "Public registry"), "MEMBER" if joined else "PUBLIC REGISTRY"]
+
+# One read-only application on the existing board. E and T keep their office actions.
+func _show_notice(notice: Dictionary) -> void:
+    if reader == null:
+        reader = YardTerminal.new()
+        reader.screen = screen
+        reader.position = screen.position + Vector3(0, 0, -3.7)
+        reader.rotation.y = PI
+        reader.fov = 42
+        add_child(reader)
+        screen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        screen.width = 550
+        screen.modulate = Color("#c7ffdc")
+    var heading := "SALT HOUSE   /   REVIEW PENDING"
+    var pages: Array[Dictionary] = []
+    var entry := "CIVIC HALL   /   SALT HOUSE\n\nOpened on day %d\nAssigned to %s" % [notice.opened_day, notice.assigned_to]
+    if notice.has("publication"):
+        heading = "SALT HOUSE   /   FINDING POSTED"
+        var record: Dictionary = notice.publication
+        pages.append({"text": "SALT HOUSE   /   DAY %d\n%s   ·   Finding\n\n%s" % [record.day, notice.assigned_to, record.text]})
+        pages.append({"text": "CANAL PLAZA   /   SUPPORT\n\n%s\nChange on publication   %+d basis points\nCurrent share   %.2f%%" % [record.authority, record.change_bp, record.current_bp * 0.01]})
+        entry += "\nClosed on day %d" % record.day
+    else:
+        entry += "\nDecision pending"
+    pages.append({"text": entry})
+    reader.configure_pages(heading + "\n" + screen.text, pages)
 
 func action(yard: Node3D) -> Variant:
     for desk in desks:
@@ -142,6 +177,8 @@ func at_terminal(yard: Node3D) -> bool:
 func hint(yard: Node3D) -> String:
     if at_terminal(yard):
         var prompt: String = STATUS[model.status]
+        if model.has("notice"):
+            prompt = "F  Read Salt House notice\n" + prompt
         if model.can_return:
             prompt += "\nT  Return stewardship"
         return prompt

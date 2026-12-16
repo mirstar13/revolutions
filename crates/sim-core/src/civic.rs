@@ -167,6 +167,8 @@ pub enum CivicStatus {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CivicView {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notice: Option<CivicNotice>,
     pub layout: CivicLayout,
     pub status: CivicStatus,
     pub circle: OrgId,
@@ -247,6 +249,7 @@ impl World {
             |id| self.stewardship_status(layout, &self.people[&id]),
         );
         Some(CivicView {
+            notice: self.civic_notice(),
             layout: layout.clone(),
             status,
             circle: office.operator,

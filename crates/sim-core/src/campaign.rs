@@ -159,7 +159,7 @@ fn v6() -> Result<&'static Edition> {
 }
 
 pub fn velin(seed: u64) -> Result<World> {
-    velin_v6(seed)
+    velin_v7(seed)
 }
 
 pub fn velin_v7(seed: u64) -> Result<World> {

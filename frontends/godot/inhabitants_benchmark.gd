@@ -58,7 +58,7 @@ func sample() -> void:
         record(space+".light",tiers.y)
         record(space+".abstract",tiers.z)
         record("execution_us",p.execution_us-last_execution)
-        var expected := 101 if game.state.campaign.version==6 else 99
+        var expected := 101 if game.state.campaign.version>=6 else 99
         check(tiers.x <= 8 and tiers.x+tiers.y+tiers.z == expected,"Resident budget")
     if nav.path_us != last_path: record("path_us_per_active_frame",nav.path_us-last_path)
     if nav.build_us != last_build: record("grid_build_us",nav.build_us-last_build)
