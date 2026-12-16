@@ -354,12 +354,19 @@ impl World {
         let mut winded = std::collections::BTreeSet::new();
         for event in &self.events {
             match event.kind {
-                EventKind::Routine { fatigue, .. } => {
+                EventKind::Routine {
+                    fatigue,
+                    ref position,
+                    ..
+                } => {
                     let [id] = event.participants.as_slice() else {
                         return Err("invalid outcome participants".into());
                     };
                     if self.routines.is_none()
                         || fatigue > 100
+                        || self
+                            .spatial_layout()
+                            .is_none_or(|m| !m.contains(&position.space, position.at))
                         || !matches!(&event.audience, Audience::Restricted(ids) if ids.len() == 1 && ids.contains(id))
                     {
                         return Err("invalid private routine outcome".into());

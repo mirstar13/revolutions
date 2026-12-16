@@ -36,6 +36,9 @@ impl Place {
             Desk => 22,
             Reception | Treatment => 32,
             Breakfast | Locker => 2,
+            // A short visit before the next day's conversational courtyard
+            // shift. Leave the rest of the night free once it is complete.
+            Courtyard => 3,
             Break => 4,
             Waiting => INTERVALS,
             Bed => 8,
@@ -75,6 +78,8 @@ impl Resident {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Plan {
     places: BTreeMap<Place, Site>,
+    buildings: BTreeMap<String, LocationId>,
+    public_areas: BTreeMap<Place, LocationId>,
     residents: Vec<Resident>,
 }
 
@@ -89,9 +94,46 @@ pub(crate) fn plan() -> Result<&'static Plan> {
         .map_err(Clone::clone)
 }
 impl Plan {
+    // The target may be in a different building when an activity fails or
+    // is interrupted. Index the last committed position, never the employer.
+    fn location(&self, map: &SpatialLayout, position: &Site) -> Result<LocationId> {
+        let room = map
+            .rooms
+            .iter()
+            .find(|r| r.id == position.space)
+            .ok_or("unknown resident space")?;
+        if !room.building.is_empty() {
+            return self
+                .buildings
+                .get(&room.building)
+                .copied()
+                .ok_or("unknown resident building".into());
+        }
+        for (place, location) in &self.public_areas {
+            if position.at.near(self.places[place].at, 45) {
+                return Ok(*location);
+            }
+        }
+        Ok(map.district)
+    }
+
     pub(crate) fn validate(&self, s: &Scenario) -> Result<()> {
         let map = s.spatial.as_ref().ok_or("missing routine district")?;
         if self != plan()?
+            || map
+                .rooms
+                .iter()
+                .any(|r| !r.building.is_empty() && !self.buildings.contains_key(&r.building))
+            || self
+                .buildings
+                .values()
+                .chain(self.public_areas.values())
+                .any(|&id| !s.locations.iter().any(|l| l.id == id))
+            || self.public_areas.keys().any(|p| {
+                self.places
+                    .get(p)
+                    .is_none_or(|site| Some(&site.space) != map.exterior.as_ref())
+            })
             || self
                 .places
                 .values()
@@ -448,6 +490,8 @@ impl World {
         outcome: Outcome,
         fatigue: u8,
     ) -> Result<()> {
+        let location =
+            plan()?.location(self.spatial_layout().ok_or("missing map")?, &a.position)?;
         let mut condition = self
             .character_condition(id)
             .ok_or("no resident condition")?;
@@ -463,11 +507,12 @@ impl World {
         self.emit(
             EventKind::Routine {
                 place,
+                position: a.position.clone(),
                 outcome,
                 fatigue,
             },
             vec![id],
-            self.people[&id].location,
+            location,
             vec![],
             vec![],
             vec![],

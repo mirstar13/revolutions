@@ -372,6 +372,7 @@ pub enum Entity {
 pub enum EventKind {
     Routine {
         place: crate::routines::Place,
+        position: crate::spatial::Site,
         outcome: crate::routines::Outcome,
         fatigue: u8,
     },

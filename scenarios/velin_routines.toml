@@ -16,6 +16,18 @@ Canal = { space="clinic.street", at={ x=765, z=1910 } }
 Plaza = { space="clinic.street", at={ x=225, z=3670 } }
 Arcade = { space="clinic.street", at={ x=-340, z=3460 } }
 
+# Strategic locations for private history. Resolve the actual building first.
+# On the street only a reached public site overrides the exterior district.
+[buildings]
+"workers.court" = 6
+workshop = 3
+"canal.clinic" = 2
+
+[public_areas]
+Courtyard = 6
+Plaza = 4
+Arcade = 4
+
 [[residents]]
 person = 2
 start = "Bed"

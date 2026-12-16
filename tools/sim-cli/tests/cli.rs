@@ -438,7 +438,7 @@ fn current_v5_velin_1000_day_digest() {
         .stdout,
     )
     .unwrap();
-    let digest = "94c8c7faebcfb424de2ba1f96c4ad1834d703febe49d1de7490e38834510ab7f";
+    let digest = "d6797d9a6d4b4727897e069970384d31373578150ee4b107b6e493124505c7b3";
     assert_eq!(output["digest"], digest);
     let restored = sim_store::load(&save).unwrap();
     let mut expected = sim_core::campaign::velin(42).unwrap();

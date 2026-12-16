@@ -151,6 +151,58 @@ fn shift_survives_mounts_suspension_restore_and_one_ledger_settlement() {
 }
 
 #[test]
+fn history_uses_the_activity_location_even_when_the_employer_is_elsewhere() {
+    let mut w = campaign::velin(42).unwrap();
+    cross(&mut w, "clinic.entry");
+    for _ in 0..INTERVALS {
+        w.step_routines(observations(&w)).unwrap();
+    }
+    assert_eq!(
+        w.routine(OREN).unwrap().last,
+        Some((Place::Courtyard, Outcome::Completed))
+    );
+    w.advance(1).unwrap();
+    assert!(w.routine(OREN).unwrap().courtyard_day);
+    let location = |actor, station| {
+        w.events()
+            .iter()
+            .find(|e| {
+                e.participants == [actor]
+                    && matches!(e.kind, EventKind::Routine {
+                        place,
+                        outcome: Outcome::Completed,
+                        ..
+                    } if place == station)
+            })
+            .unwrap_or_else(|| panic!("missing completion for {actor:?} at {station:?}"))
+            .location
+    };
+    assert_eq!(w.people()[&OREN].location, LocationId(3));
+    assert_eq!(location(OREN, Place::Breakfast), LocationId(6));
+    assert_eq!(location(OREN, Place::Break), LocationId(3));
+    assert_eq!(location(OREN, Place::Packing), LocationId(3));
+    assert_eq!(location(OREN, Place::Bed), LocationId(6));
+    assert_eq!(location(OREN, Place::Courtyard), LocationId(6));
+    assert_eq!(location(SELA, Place::Reception), LocationId(2));
+    assert_eq!(location(SELA, Place::Arcade), LocationId(4));
+    assert_eq!(location(PersonId(6), Place::Canal), LocationId(2));
+    assert_eq!(restore(&w).replay().unwrap(), w);
+    // Both flats have the same X/Z footprint. Editing the recorded floor
+    // leaves a valid coordinate and strategic location but must fail replay.
+    let mut raw = serde_json::to_value(&w).unwrap();
+    let breakfast = raw["events"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|e| e["kind"]["Routine"]["place"] == "Breakfast")
+        .unwrap();
+    let space = &mut breakfast["kind"]["Routine"]["position"]["space"];
+    assert_eq!(space, "court.2");
+    *space = "court.1".into();
+    assert!(World::from_snapshot(&serde_json::to_vec(&raw).unwrap()).is_err());
+}
+
+#[test]
 fn overnight_rest_keeps_its_progress_and_reservation_across_settlement() {
     let mut w = campaign::velin(42).unwrap();
     // Stay on the upper floor and let the offstage shift run normally.
