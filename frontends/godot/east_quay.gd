@@ -27,6 +27,7 @@ var spare_mesh: MeshInstance3D
 var pump_hum := LocalAmbience.new()
 var pump_light := OmniLight3D.new()
 var pump_tube: StandardMaterial3D
+var service_bars: Array[StandardMaterial3D] = []
 
 func build(yard: Node3D, snapshot: Dictionary) -> void:
     for key in ["controls", "spares", "signal_a", "signal_b", "market"]:
@@ -59,6 +60,7 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     _station(yard, stations.signal_a, "#7b695d")
     _station(yard, stations.signal_b, "#7b695d")
     _build_pump_service(yard)
+    LocalAmbience.place(self, Vector3(30, 0, 41.1), preload("assets/district/water.wav"), -14, 6, 21)
     yard._box(self, stations.market + Vector3(0, 1.2, 0.28), Vector3(2.6, 2.4, 0.75), "#637c72", true)
     yard._box(self, stations.market + Vector3(0, 2.75, -0.03), Vector3(4.0, 0.18, 2.1), "#556f66")
     spare_mesh = yard._box(self, stations.spares + Vector3(0, 1.07, 0.3), Vector3(0.68, 0.4, 0.48), "#d8b27b")
@@ -100,6 +102,11 @@ func _build_pump_service(yard: Node3D) -> void:
     pump_hum.position = stations.controls + Vector3(0.8, 0.86, 0.9)
     pump_hum.configure(PumpLoop, 3.2, 15.0)
     add_child(pump_hum)
+    # Three pilot windows below the controls read even against the backlight.
+    for i in 3:
+        var at: Vector3 = stations.controls + Vector3((i - 1) * .32, .61, .013)
+        var window: MeshInstance3D = yard._box(self, at, Vector3(.26, .12, .05), "#313a39")
+        service_bars.append(window.material_override)
 
 func contains(at: Vector3) -> bool:
     return (at.x >= 17.2 and at.x <= 42.2 and at.z >= 41.1 and at.z <= 57.3) or (freight != null and freight.contains(at))
@@ -122,6 +129,15 @@ func update_model(snapshot: Dictionary) -> void:
     signal_b_sign.text = "STANDBY SIGNAL B\n" + ("READY" if model.signal_b else "OFF")
     spare_mesh.visible = model.spare_available
     var power: float = {"Offline": 0.0, "Standby": 0.42, "CrewStandby": 0.42, "Full": 1.0}[model.mode]
+    var tint := Color("#89efd1") if model.mode == "Full" else Color("#ffb564")
+    var lit := 3 if model.mode == "Full" else (1 if power > 0 else 0)
+    for i in service_bars.size():
+        var bar := service_bars[i]
+        bar.emission_enabled = i < lit
+        bar.albedo_color = tint if i < lit else Color("#313a39")
+        bar.emission = tint
+    pump_light.light_color = tint
+    pump_tube.emission = tint
     pump_light.visible = power > 0.0
     pump_light.light_energy = power * 1.2
     pump_tube.emission_enabled = pump_light.visible

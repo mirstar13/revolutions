@@ -69,11 +69,16 @@ func furnish(host: Node3D, room: Dictionary, state: Dictionary) -> void:
         window(Vector3(center.x+side*(w*.5-1.42),1.96,lo.z+.2),1,true)
         pipe(Vector3(x-side*.27,.1,lo.z+.33),Vector3(x-side*.27,h,lo.z+.33))
         lamp(center+Vector3(0,h-.23,side*depth*.24))
-    var hum := preload("../local_ambience.gd").new()
-    hum.configure(preload("../assets/industrial/relay_hum.wav"),2,12)
-    hum.position = center+Vector3.UP*2
-    add_child(hum)
-    hum.set_level(-20 if plan.builder=="works" else -33,.71 if plan.builder=="works" else 1.19)
+    const Ambience = preload("../local_ambience.gd")
+    Ambience.place(self, center + Vector3.UP * 2, preload("../assets/district/air.wav"), -31, 5, 14)
+    match plan.builder:
+        "works":
+            Ambience.place(self, Vector3(4.75, 1, 17.4), preload("../assets/district/rollers.wav"), -17, 3.2, 14)
+        "clinic":
+            model("fan", Vector3(3.55, 2.64, 23.17)).scale = Vector3.ONE * .63
+            Ambience.place(self, Vector3(3.55, 2.64, 23.17), preload("../assets/district/fan.wav"), -21, 3, 11)
+        "home":
+            Ambience.place(self, Vector3(-19.9, 1.4, 44), preload("../assets/district/kitchen.wav"), -12, 4, 14)
     call(plan.builder,state,room)
     bake()
 

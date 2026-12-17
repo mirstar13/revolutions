@@ -121,6 +121,11 @@ func build(host: Node3D) -> void:
     box(Vector3(0,2.1,32.13),Vector3(9.25,4.2,.16),"lime")
     for x in [-3.34,-1.1,1.1,3.34]:
         window(Vector3(x,2.16,32.24),1,x<0)
+    const Ambience = preload("../local_ambience.gd")
+    Ambience.place(self, Vector3(7.6, 2.1, 8.6), preload("../assets/district/rollers.wav"), -25, 3, 11)
+    Ambience.place(self, Vector3(3.21, 2.02, 25.9), preload("../assets/district/fan.wav"), -24, 4, 13)
+    Ambience.place(self, Vector3(-27.2, 3, 45), preload("../assets/district/kitchen.wav"), -19, 3.2, 11)
+    Ambience.place(self, Vector3(0, 5, 43), preload("../assets/district/air.wav"), -24, 12, 29)
     paving()
     service_route()
     quay_front()

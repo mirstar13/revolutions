@@ -87,4 +87,4 @@ func set_service(restored: bool) -> void:
     for lamp in relay_lights:
         lamp.light_color = tone
         lamp.light_energy = 0.95 if restored else 0.55
-    ambience.set_level(-20.0 if restored else -33.0, 1.0 if restored else 0.72)
+    ambience.set_level(-20.0 if restored else LocalAmbience.SILENCE)

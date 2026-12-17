@@ -151,7 +151,7 @@ func _show_notice(notice: Dictionary) -> void:
     if reader == null:
         reader = YardTerminal.new()
         reader.screen = screen
-        reader.position = screen.position + Vector3(0, 0, -3.7)
+        reader.position = screen.position + Vector3(0, 0, -2.76)
         reader.rotation.y = PI
         reader.fov = 42
         add_child(reader)
@@ -160,19 +160,26 @@ func _show_notice(notice: Dictionary) -> void:
         screen.modulate = Color("#c7ffdc")
     var heading := "SALT HOUSE\nReview pending"
     var pages: Array[Dictionary] = []
-    var entry := "CIVIC HALL   /   SALT HOUSE\n\nOpened on day %d\nAssigned to %s" % [notice.opened_day, notice.assigned_to]
+    var entry := "Opened on day %d\nAssigned to %s" % [notice.opened_day, notice.assigned_to]
     if notice.has("publication"):
         heading = "SALT HOUSE\nFinding posted"
         var record: Dictionary = notice.publication
-        pages.append({"text": "SALT HOUSE   /   DAY %d\n%s   ·   Finding\n\n%s" % [record.day, notice.assigned_to, record.text]})
-        pages.append({"text": "CANAL PLAZA   /   SUPPORT\n\n%s\nChange on publication   %+d basis points\nCurrent share   %.2f%%" % [record.authority, record.change_bp, record.current_bp * 0.01]})
+        pages.append({
+            "tab": "Salt House   /   Public finding",
+            "text": "Day %d   ·   Signed by %s\n\n%s" % [record.day, notice.assigned_to, record.text],
+        })
+        pages.append({
+            "tab": "Canal Plaza   /   Public support",
+            "text": "%s\nChange on publication   %+d basis points\nCurrent share   %.2f%%" % [record.authority, record.change_bp, record.current_bp * 0.01],
+        })
         entry += "\nClosed on day %d" % record.day
     else:
         entry += "\nDecision pending"
-    pages.append({"text": entry})
+    pages.append({"tab": "Civic Hall   /   Salt House", "text": entry})
     if model.has("account_offer"):
         pages.append({
-            "preview": "PRIVATE ACCOUNT   /   OPTIONAL\nTo %s\n\n%s" % [notice.assigned_to, model.account_offer],
+            "tab": "Private account   /   Optional",
+            "preview": "To %s\n\n%s" % [notice.assigned_to, model.account_offer],
             "action": "File my account", "dispatch": "GiveAccount",
         })
     reader.configure_pages(heading, pages)
@@ -199,7 +206,11 @@ func hint(yard: Node3D) -> String:
     if at_terminal(yard):
         var prompt: String = STATUS[model.status]
         if model.has("notice"):
-            prompt = "F  Read Salt House notice\n" + prompt
+            # Keep actionable office controls alongside the notice. Membership
+            # guidance belongs at the registry desks.
+            prompt = "F  Read Salt House notice"
+            if model.status in ["Request", "Release"]:
+                prompt += "\n" + STATUS[model.status]
         if model.can_return:
             prompt += "\nT  Return stewardship"
         return prompt

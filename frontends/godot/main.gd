@@ -23,12 +23,11 @@ const Yard = preload("res://service_yard.gd")
 const DISTRICT_DAY_SECONDS := 240.0
 var district_elapsed := 0.0
 var yard: Yard
-var journal: PanelContainer
+var journal := preload("res://reading_panel.gd").new()
 var time_controls := HBoxContainer.new()
 var clock_recovery := VBoxContainer.new()
 var retry_clock: Button
 var close_journal: Button
-var journal_help := Label.new()
 var legacy_join: Button
 var observe := false
 var observe_elapsed := 0.0
@@ -80,24 +79,32 @@ func _build_terminal() -> void:
     var canvas := CanvasLayer.new()
     canvas.layer = 2
     add_child(canvas)
-    var panel := PanelContainer.new()
-    panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-    panel.offset_left = 18
-    panel.offset_right = 488
-    panel.offset_top = 18
-    panel.offset_bottom = -18
-    canvas.add_child(panel)
-    journal = panel
-    var margin := MarginContainer.new()
-    for side in ["left", "right", "top", "bottom"]:
-        margin.add_theme_constant_override("margin_" + side, 14)
-    panel.add_child(margin)
-    var column := VBoxContainer.new()
-    margin.add_child(column)
-    var title := Label.new()
-    title.text = "Velin civic journal"
-    title.add_theme_font_size_override("font_size", 22)
-    column.add_child(title)
+    var notice := yard.terminal_session.notice
+    canvas.add_child(notice)
+    notice.set_anchors_preset(Control.PRESET_CENTER)
+    notice.offset_left = -406
+    notice.offset_right = 406
+    notice.offset_top = -230
+    notice.offset_bottom = 230
+    notice.add_text(24)
+    var shade := ColorRect.new()
+    shade.color = Color("081416cc")
+    shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    canvas.add_child(shade)
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shade.hide()
+    journal.visibility_changed.connect(func(): shade.visible = journal.visible)
+    canvas.add_child(journal)
+    journal.anchor_left = .5
+    journal.anchor_right = .5
+    journal.anchor_bottom = 1
+    journal.offset_left = -419
+    journal.offset_right = 419
+    journal.offset_top = 28
+    journal.offset_bottom = -28
+    journal.title.text = "Velin civic journal"
+    var column := journal.column
+    time_controls.add_theme_constant_override("separation", 12)
     column.add_child(time_controls)
     _button(time_controls, "Wait a day" if district_enabled else "Step day", func(): _receive(bridge.advance_days(1)))
     _button(time_controls, "30 days", func(): _receive(bridge.advance_days(30)))
@@ -111,6 +118,7 @@ func _build_terminal() -> void:
     retry_clock = _button(clock_recovery, "Retry resident movement", _retry_residents)
     legacy_join = _button(column, "Apply / join Lantern Assembly", func(): _receive(bridge.join_organization(2)))
     var saves := HBoxContainer.new()
+    saves.add_theme_constant_override("separation", 12)
     column.add_child(saves)
     _button(saves, "Save", _save)
     _button(saves, "Load", _load)
@@ -118,20 +126,31 @@ func _build_terminal() -> void:
     status = Label.new()
     status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(status)
-    terminal = RichTextLabel.new()
-    terminal.custom_minimum_size = Vector2(440, 0)
-    terminal.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    terminal.add_theme_font_size_override("normal_font_size", 17)
-    column.add_child(terminal)
-    journal_help.text = "Tab Close journal  ·  + / − Text size"
-    column.add_child(journal_help)
+    journal.add_text(20)
+    terminal = journal.body
+    journal.help.text = "PgUp / PgDn  Scroll    ·    + / −  Text size    ·    Tab / Esc  Close"
 
 func _button(parent: Node, title: String, action: Callable) -> Button:
     var button := Button.new()
     button.text = title
+    button.add_theme_font_size_override("font_size", 18)
+    button.custom_minimum_size = Vector2(98, 36)
     button.pressed.connect(action)
     parent.add_child(button)
     return button
+
+func _sync_local_audio(restored := false) -> void:
+    for source in get_tree().get_nodes_in_group(&"velin_loops"):
+        if is_ancestor_of(source):
+            var local := not spaces.room or spaces.room.is_ancestor_of(source)
+            if spaces.street and spaces.street.is_ancestor_of(source):
+                local = spaces.street.visible
+            source.set_active(local and not yard.paused, restored)
+    # An old impact must not follow the listener through a load or pause.
+    for voice in get_tree().get_nodes_in_group(&"velin_cues"):
+        if is_ancestor_of(voice):
+            voice.stop()
+            voice.queue_free()
 
 func _receive(encoded: String, scatter := false, restored := false) -> bool:
     var response: Dictionary = JSON.parse_string(encoded)
@@ -157,7 +176,7 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     if previous != state.get("space", "") or restored:
         spaces.mount(self,restored)
     var actor: Dictionary = active_person()
-    status.text = "Day %d · actor: %s · Observe: %s" % [state.tick, actor.name, observe]
+    status.text = "Day %d   ·   %s" % [state.tick, actor.name] + ("   ·   Observing" if observe else "")
     local_condition = actor.get("condition", {})
     yard.pawn.movement_factor = float(actor.get("mobility_percent", 100)) / 100.0
     yard.pawn.condition_allows_jump = not local_condition.get("impairment", false)
@@ -196,6 +215,8 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
             yard.block.quarter.update_lending(yard, state.get("lending_office", {}))
             yard.block.quarter.update_cooperative(yard, state.get("cooperative", {}))
     population.project(self, restored or skipped)
+    if restored or previous != state.get("space", "") or yard.paused:
+        _sync_local_audio(restored)
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
     var lines := PackedStringArray()
@@ -361,7 +382,7 @@ func _clock_controls() -> void:
     clock_recovery.visible = population.halted
     time_controls.visible = not population.halted
     close_journal.visible = not population.halted
-    journal_help.visible = not population.halted
+    journal.help.visible = not population.halted
 
 func pause_resident_clock() -> void:
     observe = false
@@ -385,6 +406,12 @@ func _set_journal(open: bool) -> void:
     if open and resident_inspector:
         resident_inspector.hide()
     yard.set_paused(open)
+    _sync_local_audio()
+    for label in [yard.hud, yard.note, yard.reticle]:
+        label.visible = not open
+    if open:
+        var first: Button = retry_clock if population.halted else time_controls.get_child(0)
+        first.grab_focus()
     if DisplayServer.get_name() != "headless":
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 
@@ -479,8 +506,13 @@ func _yard_action(action: String, at: Vector3) -> void:
                 yard.flash_notice("Delivered together · Canal Clinic resupplied")
         return
     if action in ["ClaimShift", "PackBatch", "CompleteShift", "CancelShift"]:
-        if _receive(bridge.workshop_action(action, x_cm, z_cm)) and action == "CompleteShift":
-            yard.flash_notice("Paid %d credits · balance %d" % [state.workshop.layout.wage, state.own_balance])
+        if _receive(bridge.workshop_action(action, x_cm, z_cm)):
+            if action == "PackBatch":
+                var bench: Vector3 = yard.block.workshop.bench + Vector3.UP
+                if spaces.room: bench.y += spaces.room.base
+                preload("local_ambience.gd").cue(self, bench, preload("assets/foundry/wood_contact.wav"), -9)
+            elif action == "CompleteShift":
+                yard.flash_notice("Paid %d credits · balance %d" % [state.workshop.layout.wage, state.own_balance])
         return
     if action in ["AskClinic", "TakeParcel", "DeliverParcel"]:
         _receive(bridge.district_action(action, x_cm, z_cm))
@@ -488,6 +520,8 @@ func _yard_action(action: String, at: Vector3) -> void:
     if _receive(bridge.yard_action(action, x_cm, z_cm)):
         if action == "ReturnToEntrance":
             yard.reset_position()
+        elif action == "RestoreRelay":
+            preload("local_ambience.gd").cue(yard, yard.targets.RestoreRelay + Vector3.UP, preload("assets/foundry/metal_contact.wav"), -10)
 
 func _physics_process(delta: float) -> void:
     if yard and not yard.paused:
@@ -555,11 +589,8 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         if journal.visible:
-            var size := terminal.get_theme_font_size("normal_font_size")
-            if event.keycode in [KEY_EQUAL, KEY_PLUS]:
-                terminal.add_theme_font_size_override("normal_font_size", mini(size + 1, 28))
-            elif event.keycode == KEY_MINUS:
-                terminal.add_theme_font_size_override("normal_font_size", maxi(size - 1, 13))
+            if journal.reading_key(event):
+                get_viewport().set_input_as_handled()
         elif event.physical_keycode == KEY_X:
             spaces.cross(self)
         elif spaces.room and event.physical_keycode != KEY_V:

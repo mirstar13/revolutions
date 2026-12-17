@@ -189,7 +189,11 @@ func _ready() -> void:
     add_child(hum)
     hum.position = Vector3(-5,1,-2)
     hum.configure(preload("res://assets/industrial/relay_hum.wav"),2.6,20)
-    hum.set_level(-20,0.78)
+    hum.set_level(-29 if district else -20, 0.78)
+    if district:
+        const Ambience = preload("res://local_ambience.gd")
+        Ambience.place(self, Vector3(-3.6, 1.8, -8.6), preload("res://assets/district/intake.wav"), -19, 5, 22)
+        Ambience.place(self, Vector3(1, -.2, 13), preload("res://assets/district/water.wav"), -20, 5, 18)
 
     # Paired wet wells, overhead delivery headers and wheel-operated sluices.
     for x in [-3.6,3.8]:

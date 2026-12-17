@@ -111,23 +111,24 @@ func step(yard: Node3D, delta: float) -> void:
     if near_partner and neighbor == null:
         hint += "  ·  F  Talk to Neri"
     var at_plaza: bool = yard.model.own_health > 0 and yard.block != null and yard.block.plaza != null
+    var at_board: bool = at_plaza and yard.block.plaza.reader != null and yard.block.plaza.at_terminal(yard)
     if at_plaza:
         var civic_prompt: String = yard.block.plaza.hint(yard)
         if not civic_prompt.is_empty():
             hint = civic_prompt
     if yard.model.own_health > 0 and yard.block != null and yard.block.quay != null and hint.is_empty():
         hint = yard.block.quay.hint(yard)
-    if neighbor != null:
+    if neighbor != null and not at_board:
         if not hint.is_empty():
             hint += "\n"
         hint += "F  Talk to " + neighbor.resident_name
     yard.notice_time = maxf(0.0, yard.notice_time - delta)
     yard.prompt.text = yard.notice_text if yard.notice_time > 0.0 else hint
     if not yard.console_focused:
-        var show_dialogue: bool = yard.notice_time > 0.0 and yard.notice_is_dialogue
+        var show_dialogue: bool = at_board or (yard.notice_time > 0.0 and yard.notice_is_dialogue)
         if show_dialogue != (yard.prompt.anchor_top == 1.0):
-            yard._position_prompt(show_dialogue, -94.0)
-    if at_plaza and yard.block.plaza.reader and (yard.pending_action == "talk" or yard.focused_action == "CivicNotice") and yard.block.plaza.at_terminal(yard):
+            yard._position_prompt(show_dialogue, -142.0 if at_board else -94.0)
+    if at_board and (yard.pending_action == "talk" or yard.focused_action == "CivicNotice"):
         action = "CivicNotice"
         if yard.pending_action == "talk":
             yard.pending_action = "interact"

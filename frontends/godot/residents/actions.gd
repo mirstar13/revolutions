@@ -138,6 +138,8 @@ func update(body: CharacterBody3D, delta: float, speed: float) -> void:
         hands.grip_size = Vector3(.43,.23,.27)
         var raised := Vector3(slide,1.265,-.375)
         package.global_position = BENCH.lerp(rig.to_global(raised),lift)
+        if cycle >= 2.7 and cycle - delta < 2.7:
+            preload("../local_ambience.gd").cue(package, Vector3.ZERO, preload("../assets/foundry/wood_contact.wav"), -15)
         package.rotation = Vector3(-.2*lift, PI+slide*lift,0)
         socket.global_transform = package.global_transform
     elif handling:

@@ -105,10 +105,15 @@ func _build_assembly(yard: Node3D, lamps_at: Vector3, shelves_at: Vector3) -> vo
         material.emission = Color("#eee0bc")
         var light := OmniLight3D.new()
         light.position = fixture.position + Vector3.DOWN * 0.29
-        light.light_color = Color("#f1dfb8")
-        light.light_energy = 1.05
+        light.light_color = Color("#ffd299")
+        light.light_energy = 1.65
         light.omni_range = 5.3
         lamps.add_child(light)
+        # The funded circuit also lights the fascia facing the court.
+        var enamel: MeshInstance3D = yard._box(lamps, Vector3(x, 3.17, 49.84), Vector3(1.7, .23, .24), "#3c514d")
+        var pilot: MeshInstance3D = yard._box(enamel, Vector3(0, -.046, -.128), Vector3(1.44, .092, .04), "#ffd697")
+        pilot.material_override.emission_enabled = true
+        pilot.material_override.emission = Color("#ffc276")
 
     add_child(shelves)
     for level in [0.18, 0.64, 1.10, 1.56]:

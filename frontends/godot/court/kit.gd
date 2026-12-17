@@ -185,6 +185,7 @@ func toggle(d: Dictionary, occupants: Array = []) -> void:
             if in_passage(d, actor): return
     d.moving = true
     d.open = not d.open
+    preload("../local_ambience.gd").cue(self, d.at + Vector3.UP * 1.8, preload("../assets/district/slide.wav"), -10)
     var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
     tween.tween_property(d.panel,"position",d.at+Vector3.LEFT*(1.63 if d.open else 0.0),.43)
     tween.finished.connect(func(): d.moving = false)

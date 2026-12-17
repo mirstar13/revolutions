@@ -99,6 +99,7 @@ func _run() -> void:
     check(scene.yard.pawn.position.z < -4.6, "Pawn crosses the opened gate")
     check(scene.yard.industrial.relay_status.text == "RELAY OFFLINE", "The way into the relay bay shows the offline state")
     var unpowered_color: Color = scene.yard.industrial.relay_lights[0].light_color
+    check(scene.yard.industrial.ambience.target_db == -80, "Offline relay coil stays quiet")
     await capture("bay-offline")
     await key(KEY_E)
     await key(KEY_ENTER)
@@ -117,6 +118,7 @@ func _run() -> void:
     await key(KEY_ENTER)
     check(scene.state.yard.relay_restored and scene.yard.relay_placement.items["cartridge"] == cartridge and cartridge.get_parent() == scene.yard, "Physical console route installs the cartridge once")
     check(scene.yard.industrial.relay_status.text == "RELAY IN SERVICE" and scene.yard.industrial.relay_lights[0].light_color != unpowered_color, "The relay bay takes its presentation from saved service state")
+    check(scene.yard.industrial.ambience.target_db == -20, "Restoration powers the relay coil")
     await capture("bay-operating")
 
     if not OS.get_environment("REVOLUTION_YARD_CAPTURE_PREFIX").is_empty():

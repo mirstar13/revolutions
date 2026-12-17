@@ -75,6 +75,7 @@ func _run() -> void:
     var environment: Environment = scene.yard.atmosphere.environment
     check(scene.state.waterfront.mode == "Offline", "The quay begins with a broken pump")
     check(not quay.pump_light.visible and is_equal_approx(quay.pump_hum.target_db, -80.0), "The offline pump is dark and silent")
+    check(quay.service_bars.all(func(bar): return not bar.emission_enabled), "No service windows powered")
     await go_to_quay(pawn)
     check(pawn.position.x > 20, "Walked through the civic plaza to East Quay")
     check(environment.fog_enabled and is_equal_approx(environment.fog_density, 0.018), "East Quay uses its coastal haze")
@@ -98,6 +99,7 @@ func _run() -> void:
         check(quay.pump_hum.playing, "The positional pump loop plays on an audio driver")
         print("Pump loop playing via %s" % AudioServer.get_driver_name())
     check(is_equal_approx(environment.fog_density, 0.018), "Repairing the pump preserves the coastal weather")
+    check(quay.service_bars.all(func(bar): return bar.emission_enabled), "Full service powers every window")
     await capture("full")
     pawn.rotation.y = 0.0
     scene._receive(scene.bridge.advance_days(1))
@@ -168,6 +170,7 @@ func _run() -> void:
     check(quay.pump_light.visible and quay.pump_light.light_energy < 1.2, "Standby uses a dimmer work light")
     check(quay.pump_hum.volume_db == -29.0 and quay.pump_hum.pitch_scale < 1.0, "Standby runs a quieter and slower pump")
     pawn.rotation.y = PI
+    check(quay.service_bars.filter(func(bar): return bar.emission_enabled).size() == 1, "Limited service powers one window")
     await capture("standby")
     pawn.rotation.y = 0.0
     var welfare: int = scene.state.waterfront.welfare
