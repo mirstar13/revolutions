@@ -35,8 +35,11 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     var rail := preload("res://guard_rail.tscn").instantiate() as StaticBody3D
     add_child(rail)
     rail.position = Vector3(32.4, 0, 54.9)
-    for z in [41.1, 57.3]:
-        yard._box(self, Vector3(29.7, 1.65, z), Vector3(25.1, 3.3, 0.45), "#596763", true)
+    yard._box(self, Vector3(29.7, 1.65, 57.3), Vector3(25.1, 3.3, 0.45), "#596763", true)
+    # Keep the original bounds and movement proxy along the water.
+    yard._collision_box(self, Vector3(29.7, 1.65, 41.1), Vector3(25.1, 3.3, .45))
+    yard._box(self, Vector3(23.62, .19, 41.1), Vector3(12.94, .38, .45), "#596763")
+    yard._box(self, Vector3(36.17, 1.65, 41.1), Vector3(12.16, 3.3, .45), "#596763")
     if snapshot.get("freight") != null:
         yard._box(self, Vector3(42.15, 1.65, 42.45), Vector3(0.42, 3.3, 2.7), "#586561", true)
         yard._box(self, Vector3(42.15, 1.65, 53.85), Vector3(0.42, 3.3, 6.9), "#586561", true)

@@ -5,13 +5,16 @@ const TEXTURES = {
     "brick":preload("brick.png"), "stone":preload("cement.png"),
     "road":preload("cement.png"), "wood":preload("wood.png"),
     "teal":preload("plaster.png"), "steel":preload("cement.png"),
-    "rust":preload("cement.png"), "cream":preload("plaster.png")
+    "rust":preload("cement.png"), "cream":preload("plaster.png"),
+    "salt":preload("cement.png"), "green":preload("../salt_house/sheet.png"),
+    "patch":preload("plaster.png"), "paint":preload("cement.png")
 }
 const TINT = {
     "lime":"d6ded9","cream":"ffffff","ochre":"d79660","brick":"f2ddd1",
     "wood":"fff5ea","stone":"dadad3","road":"817f77","teal":"538e85",
     "steel":"535b5c","rust":"b56138","glass":"243939","light":"ffd18b",
-    "blue":"568192","linen":"d4c7a6","red":"a33826","sage":"738969"
+    "blue":"568192","linen":"d4c7a6","red":"c63327", "green":"488769", "paint":"ffbc53",
+    "salt":"fffae5","patch":"b8aa96","tube":"daffff","enamel":"173038","sage":"738969"
 }
 const MODELS = {
     "fan":preload("extractor.glb"),
@@ -48,7 +51,10 @@ func material(key: String) -> StandardMaterial3D:
             m.uv1_scale = Vector3.ONE / 3.2
         if key == "light":
             m.emission_enabled = true
-            m.emission = Color("#d2934a")
+            m.emission = Color("#a95c27")
+        elif key == "tube":
+            m.emission_enabled = true
+            m.emission = Color("a6e5ec")
         surfaces[key] = m
     return surfaces[key]
 
@@ -64,17 +70,30 @@ func model(key: String, at: Vector3, yaw := 0.0) -> Node3D:
     n.rotation.y = yaw
     return n
 
-func signboard(at: Vector3, caption: String, width: float, side := 1) -> void:
-    box(at,Vector3(width,.51,.08),"teal")
+func signboard(at: Vector3, caption: String, width: float, side := 1, height := .51) -> void:
+    box(at,Vector3(width,height,.08),"enamel")
+    for y in [-1,1]:
+        box(at+Vector3(0,y*(height*.5-.035),.044*side),Vector3(width-.08,.018,.012),"linen")
     var label := Label3D.new()
     label.text = caption
     label.position = at + Vector3(0,0,.048*side)
     label.rotation.y = 0 if side == 1 else PI
     label.font_size = 64
     label.outline_size = 0
-    label.pixel_size = minf(.004,width/(caption.length()*45))
-    label.modulate = Color("#ffe4ac")
+    label.pixel_size = minf(height*.015,width/(caption.length()*46))
+    label.modulate = Color("#fff0c8")
+    label.double_sided = false
     add_child(label)
+
+func strip(at: Vector3, width: float, warm := true, reach := 3.2) -> void:
+    box(at,Vector3(width+.16,.12,.27),"steel")
+    box(at-Vector3.UP*.075,Vector3(width,.06,.17),"light" if warm else "tube")
+    var bulb := OmniLight3D.new()
+    bulb.position = at-Vector3.UP*.25
+    bulb.omni_range = reach
+    bulb.light_color = Color("ffbf76" if warm else "c3efff")
+    bulb.light_energy = 1.65
+    add_child(bulb)
 
 func pipe(a: Vector3, b: Vector3, radius := .055, skin := "rust") -> void:
     var n := MeshInstance3D.new()

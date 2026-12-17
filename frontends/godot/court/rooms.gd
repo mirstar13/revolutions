@@ -39,6 +39,13 @@ func furnish(host: Node3D, room: Dictionary, state: Dictionary) -> void:
     plan = PLANS[room.id]
     title = plan.title
     if plan.builder == "shift": return # The pump floor supplies its own architecture.
+    # Both cameras share the indoor fill. The exterior continues its own blend on exit.
+    var inside := Environment.new()
+    inside.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    inside.ambient_light_color = Color(plan.light)
+    inside.ambient_light_energy = .41 if plan.builder == "home" else .48
+    for camera in [yard.pawn.eyes, yard.pawn.chase]:
+        camera.environment = inside
     var lo := Vector3(room.min.x,0,room.min.z)*.01
     var hi := Vector3(room.max.x,0,room.max.z)*.01
     var center := (lo+hi)*.5
@@ -72,7 +79,7 @@ func furnish(host: Node3D, room: Dictionary, state: Dictionary) -> void:
 
 func lamp(at: Vector3) -> void:
     box(at,Vector3(1.48,.14,.4),"steel")
-    box(at-Vector3.UP*.084,Vector3(1.34,.04,.32),"light")
+    box(at-Vector3.UP*.084,Vector3(1.34,.04,.32),"tube" if plan.builder=="clinic" else "light")
     var l := OmniLight3D.new()
     l.position = at-Vector3.UP*.27
     l.omni_range = 6.4
@@ -153,6 +160,18 @@ func works(state: Dictionary, _room: Dictionary) -> void:
         task_light.light_color = Color("ffe6bf")
         task_light.light_energy = 1.25
         add_child(task_light)
+    # Worn edge, folded packing ticket, hand roller and a row of strap reels.
+    box(Vector3(8.9,.94,18.42),Vector3(1.78,.09,.04),"paint")
+    for i in 4:
+        box(Vector3(8.2+i*.42,.95,18.39),Vector3(.12,.06,.025),"steel").rotation.z=.38
+    box(Vector3(8.85,1.02,18.75),Vector3(.28,.019,.38),"linen").rotation.y=-.23
+    pipe(Vector3(8.4,1.06,18.68),Vector3(8.64,1.06,18.68),.044,"rust")
+    pipe(Vector3(8.64,1.06,18.68),Vector3(8.64,1.06,18.86),.02,"steel")
+    box(Vector3(8.6,1.29,19.94),Vector3(2,.07,.29),"wood")
+    for x in [8,8.35,8.7,9.05]:
+        pipe(Vector3(x,1.46,20),Vector3(x,1.46,19.82),.14,"linen")
+        pipe(Vector3(x,1.46,19.82),Vector3(x,1.46,19.81),.064,"steel")
+    strip(Vector3(6.6,2.95,11.1),1.5)
     # Roller feed and press frame
     box(Vector3(4.75,.48,17.4),Vector3(2,.96,2.8),"teal",true)
     for i in 12:
@@ -174,7 +193,21 @@ func clinic(_state: Dictionary, _room: Dictionary) -> void:
     furniture("bench",Vector3(0,0,24.7),Vector3(1.95,.93,.8),"intake")
     model("monitor",Vector3(.57,.94,24.7),-.3)
     box(Vector3(0,.44,25.12),Vector3(1.89,.88,.09),"teal")
-    signboard(Vector3(0,2.04,23.24),"RECEPTION",2.55)
+    strip(Vector3(0,2.96,24.4),1.9,false)
+    signboard(Vector3(0,2.33,23.3),"INTAKE",1.77)
+    for size in [Vector3(.5,.15,.025), Vector3(.15,.5,.025)]:
+        box(Vector3(0,.52,25.19),size,"linen")
+    for side in [-1,1]:
+        box(Vector3(side*.73,.012,26.61),Vector3(.065,.017,2.12),"teal")
+    box(Vector3(0,.013,25.94),Vector3(1.53,.018,.07),"teal")
+    for i in 3:
+        var tray := Vector3(-.6,.99+.083*i,24.64)
+        box(tray,Vector3(.46,.064,.31),"blue")
+        box(tray+Vector3.UP*.04,Vector3(.39,.026,.29),"linen")
+    for x in [-.29,-.15]:
+        pipe(Vector3(x,.99,24.8),Vector3(x,1.19,24.8),.05,"cream")
+        pipe(Vector3(x,1.19,24.8),Vector3(x,1.23,24.8),.04,"red")
+    signboard(Vector3(-2.87,2.31,20.36),"SUPPLIES",1.8)
     partition(2.4,23.05,-4.5,4.5)
     for i in 4:
         var at := Vector3(-3.34+i*.82,0,25.31)
@@ -204,9 +237,13 @@ func home(state: Dictionary,room: Dictionary) -> void:
         stairs(Vector3(-28.2,0,43.6))
         box(Vector3(-22.8,3.3,41.5),Vector3(7.6,.2,9),"stone",true)
         lamp(Vector3(-28.2,6,38.5))
-        signboard(Vector3(-28.2,4.83,37.22),"02   /   LANDING",2)
+        signboard(Vector3(-28.2,4.83,37.22),"02   LANDING",2)
+        strip(Vector3(-28.2,5.4,37.6),.83)
     else:
         portal(Vector3(-28.2,0,37.22),1,"STAIRS")
+    signboard(Vector3(-25.73,2.27,41.13),"01   COURT" if lower else "02   COURT",1.32)
+    for offset in [0,.28,.66]:
+        box(Vector3(-24.4+offset,1.6,41.09),Vector3(.38,.47+offset,.016),"patch")
     for z in [38.54,45.22]:
         box(Vector3(-26.6,1.6,z),Vector3(.16,3.2,3.08 if z<40 else 1.56),plan.dado,true)
     partition(-23.56,41,-26.6,-19)
@@ -227,6 +264,24 @@ func home(state: Dictionary,room: Dictionary) -> void:
         box(Vector3(-23.62+.1*i,.54,37.29),Vector3(.068,.74,.15),"cream")
     box(Vector3(-22,.012,39),Vector3(2.12,.024,2.8),"teal" if lower else "rust")
     window(Vector3(-21.9,1.83,45.78),-1,true,true)
+    # Pendant over the supper table, a shared runner, two places and a mended rug.
+    pipe(table+Vector3.UP*2.08,table+Vector3.UP*3.2,.018,"steel")
+    pipe(table+Vector3.UP*2,table+Vector3.UP*2.23,.25,"rust")
+    strip(table+Vector3.UP*1.98,.25,true,3.8)
+    box(Vector3(-24.13,1.91,45.84),Vector3(1.47,.12,.08),"wood")
+    for i in 3:
+        var hook := Vector3(-24.64+i*.49,1.92,45.74)
+        pipe(hook,hook+Vector3.UP*.09,.046,"steel")
+        if i==1: continue
+        box(hook-Vector3.UP*.47,Vector3(.39,.92,.1),"rust" if i==0 else "blue")
+        box(hook-Vector3.UP*.12,Vector3(.26,.26,.18),"linen")
+    box(table+Vector3.UP*.844,Vector3(1.57,.013,.35),"rust" if lower else "blue")
+    for x in [-.52,.47]:
+        pipe(table+Vector3(x,.86,-.1),table+Vector3(x,.9,-.1),.16,"cream")
+    var rug := table+Vector3(-1.85,.012,-.3)
+    box(rug,Vector3(1.17,.017,2.62),"blue" if lower else "rust")
+    for z in [-1.22,-1.05,.97,1.05]:
+        box(rug+Vector3(0,.01,z),Vector3(1.17,.006,.056),"linen")
     # Framed print, cupboards, crockery and drying linen.
     var wall := Vector3(-19.23,1.76,39)
     box(wall,Vector3(.1,1.12,1.62),"wood")

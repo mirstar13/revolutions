@@ -36,8 +36,20 @@ func build(host: Node3D) -> void:
     # Clinic and municipal frontage
     facade(Vector3(0,0,26.04),3,2,-1,"cream",true)
     portal(Vector3(-2.75,0,25.94),-1,"CANAL   /   02")
-    for size in [Vector3(1.42,.4,.15),Vector3(.4,1.42,.15)]:
-        box(Vector3(0,4.95,25.8),size,"red")
+    box(Vector3(0,4.96,24.77),Vector3(2.15,2.1,.22),"steel")
+    box(Vector3(0,4.96,24.63),Vector3(2,1.95,.1),"cream")
+    for size in [Vector3(1.67,.51,.15),Vector3(.51,1.67,.15)]:
+        box(Vector3(0,4.96,24.52),size,"red")
+    signboard(Vector3(0,3.54,24.49),"CANAL CLINIC",4.45,-1,.71)
+    strip(Vector3(0,2.43,24.14),2.25,false)
+    box(Vector3(0,1.97,25.34),Vector3(4.12,.42,.13),"enamel")
+    for x in [-1,1]:
+        pipe(Vector3(x*.92,3.65,24.8),Vector3(x*.92,3.65,26),.05,"steel")
+        pipe(Vector3(x*.92,5.69,24.8),Vector3(x*.92,5.69,26),.05,"steel")
+        signboard(Vector3(x*3.35,3.44,25.58),"PLAZA  →" if x<0 else "←  PLAZA",2.05,-1)
+    for i in 3:
+        box(Vector3(-.84+i*.29,.49,24.41),Vector3(.21,.62,.03),"green")
+    signboard(Vector3(0,.52,24.36),"INTAKE",1.56,-1)
     box(Vector3(0,1.4,26.01),Vector3(9.2,2.8,.12),"teal")
     model("fan",Vector3(3.21,2.02,25.9),PI)
     facade(Vector3(0,0,49.94),4,3,-1,"stone",true)
@@ -110,6 +122,25 @@ func build(host: Node3D) -> void:
     for x in [-3.34,-1.1,1.1,3.34]:
         window(Vector3(x,2.16,32.24),1,x<0)
     paving()
+    service_route()
+    quay_front()
+    # The centre bay holds the public terminal, away from the party desks.
+    signboard(Vector3(0,3.84,48.02),"VELIN   /   CIVIC HALL",6.18,-1,.77)
+    for x in [-2.57,2.57]:
+        box(Vector3(x,2.15,49.05),Vector3(.84,3.63,.18),"green")
+        box(Vector3(x,2.65,48.94),Vector3(.6,.59,.08),"paint").rotation.z=PI*.25
+        for i in 3:
+            box(Vector3(x,1.9+i*.12,48.94),Vector3(.57,.042,.04),"linen")
+    strip(Vector3(0,3.14,48.76),1.96,false)
+    for x in [-22.1,-27.2,-32.3]:
+        strip(Vector3(x,3,44.94),.77,true,4.1)
+        for i in 3:
+            box(Vector3(x+.97+i*.17,.65,44.91),Vector3(.18,.5+i*.18,.024),"patch")
+    box(Vector3(-27.2,4.76,44.92),Vector3(1.86,.13,.54),"wood")
+    for x in [-27.8,-27.23,-26.56]:
+        pipe(Vector3(x,4.8,44.9),Vector3(x,5.23,44.9),.12,"rust")
+        for i in 3:
+            box(Vector3(x-.1+i*.11,5.3,44.9),Vector3(.115,.32,.11),"sage").rotation.z=.5-i*.45
     bake()
 
 func paving() -> void:
@@ -158,3 +189,94 @@ func facade(origin: Vector3,bays: int,levels: int,side: int,skin: String,shop :=
     if levels>2:
         model("fan",origin+Vector3(-1,h+.78,0)-deep,0 if side>0 else PI)
         box(origin+Vector3(-1,h+.39,0)-deep*1.21,Vector3(2,.78,1.21),"steel")
+
+
+# Each branch follows the existing pedestrian lanes. All trim is non-colliding.
+func service_route() -> void:
+    for side in [-1,1]:
+        for y in [2.4,2.69]:
+            pipe(Vector3(2.02*side,y,3.9),Vector3(2.02*side,y,8.48),.094)
+            for z in [4.1,6.6,8.4]:
+                pipe(Vector3(2.02*side,y,z),Vector3(2.02*side,y,z+.12),.13,"steel")
+        box(Vector3(2.04*side,2.1,8.38),Vector3(.17,4.2,.26),"steel")
+        box(Vector3(1.33*side,.06,8.9),Vector3(.1,.022,6.2),"paint")
+        for z in [7,9,11]:
+            box(Vector3(.23*side,.066,z),Vector3(.57,.018,.1),"paint").rotation.y=.57*side
+    box(Vector3(0,4.1,8.38),Vector3(4.11,.22,.33),"steel")
+    signboard(Vector3(0,3.65,8.14),"CLINIC   /   PLAZA   ↑",3.9,-1,.72)
+    signboard(Vector3(0,3.65,8.6),"SERVICE YARD",3.9,1,.72)
+    strip(Vector3(0,3.24,8.33),1.48)
+    for x in [-3.6,2.6]:
+        box(Vector3(x,.049,17.4),Vector3(2.55,.014,1.46),"steel").rotation.y=.11
+        for i in 3:
+            box(Vector3(x+.54*i,.06,17.6),Vector3(.4,.014,.19),"road")
+    # Green corrugated delivery doors, common numbering and a patched lintel.
+    for x in [3.81,4.59]:
+        box(Vector3(x,1.12,8.815),Vector3(.74,2.19,.042),"green")
+        box(Vector3(x,1.66,8.85),Vector3(.56,.5,.04),"glass")
+        box(Vector3(x,.28,8.85),Vector3(.7,.19,.04),"steel")
+        box(Vector3(4.2+signf(x-4.2)*.11,1.03,8.89),Vector3(.035,.36,.065),"linen")
+    signboard(Vector3(6.6,3.12,12.41),"04   VELIN WORKS",4.15,1,.68)
+    strip(Vector3(6.6,2.59,11.44),1.68)
+    for x in [5.18,7.99]:
+        pipe(Vector3(x,2.77,12.41),Vector3(x,2.77,11.67),.038,"steel")
+    for i in 13:
+        box(Vector3(5.78,.082,11.9+i*.53),Vector3(.44,.012,.17),"paint").rotation.y=.57
+    for z in [11.82,18.55]:
+        box(Vector3(7.5,.075,z),Vector3(3.88,.016,.096),"paint")
+    for z in [28,30.75]:
+        for x in [-4.94,4.94]:
+            box(Vector3(x,2.8,z),Vector3(.59,.16,.29),"steel")
+            box(Vector3(x,2.68,z),Vector3(.49,.12,.19),"tube")
+
+func quay_front() -> void:
+    # Canal beyond the parapet. The far bank and pilings carry a tide stain.
+    box(Vector3(25,-.54,35.9),Vector3(15,.15,10.5),"blue")
+    box(Vector3(25,1.1,30.71),Vector3(15,3.6,.4),"brick")
+    box(Vector3(25,.05,30.96),Vector3(15,1.06,.12),"teal")
+    box(Vector3(25,.62,30.97),Vector3(15,.1,.13),"salt")
+    for i in 22:
+        var x := 18.2+fmod(i*2.83,11.7)
+        var z := 31.32+fmod(i*1.27,9.3)
+        box(Vector3(x,-.45,z),Vector3(.33+(i%4)*.26,.017,.09),"lime" if i%3==0 else "teal")
+    for x in [18.1,21.1,24.1,27.1,30.1]:
+        pipe(Vector3(x,-.7,40.86),Vector3(x,1.22,40.86),.114)
+        pipe(Vector3(x,.77,40.86),Vector3(x,.89,40.86),.14,"salt")
+    for y in [.65,1.14]:
+        pipe(Vector3(17.25,y,40.86),Vector3(30.1,y,40.86),.055,"steel")
+    for x in [20,27]:
+        box(Vector3(x,4.1,29.3),Vector3(5.8,8.2,2.5),"brick")
+        for y in [2,5.3]:
+            for dx in [-1.4,1.4]:
+                window(Vector3(x+dx,y,30.61),1,y<3 and dx<0)
+    # Loading route from the market to the slip.
+    for i in 21:
+        box(Vector3(18+i*.75,.065,46.13),Vector3(.27,.025,.71),"paint").rotation.y=.46
+    for x in [31.63,34.37]:
+        box(Vector3(x,.06,44.16),Vector3(.11,.02,4.68),"paint")
+    for x in [30.52,35.48]:
+        pipe(Vector3(x,.07,41.76),Vector3(x,5.36,41.76),.16)
+        for y in [.56,2.43,4.4]:
+            pipe(Vector3(x,y,41.76),Vector3(x,y+.14,41.76),.21,"steel")
+    box(Vector3(33,5.04,41.59),Vector3(5,.25,.23),"rust")
+    signboard(Vector3(33,4.41,41.83),"SALT HOUSE",4.62,1,.98)
+    strip(Vector3(33,2.76,42.01),2.22)
+    for i in 11:
+        box(Vector3(36.03+i*.56,.42,41.37),Vector3(.59,.61+.13*(i%3),.06),"salt")
+    for y in [1.73,2.17]:
+        pipe(Vector3(35.59,y,41.58),Vector3(41.8,y,41.58),.146)
+    # Return line and marker on the pump wall facing the market.
+    box(Vector3(36.28,1.97,51.25),Vector3(.17,4.01,3.37),"brick")
+    for y in [.67,1.16]:
+        pipe(Vector3(36.05,y,49.57),Vector3(36.05,y,52.88),.17)
+    for z in [50.3,52.1]:
+        pipe(Vector3(36.05,.21,z),Vector3(36.05,4.68,z),.14,"steel")
+        pipe(Vector3(36.05,2.07,z),Vector3(36.05,2.48,z),.16,"paint")
+    # Hood and awning in the ration queue, below the stock readout.
+    for i in 9:
+        box(Vector3(26.29+i*.45,2.6,44.55),Vector3(.45,.3,.085),"linen" if i%2 else "rust")
+    signboard(Vector3(28.1,2.14,43.32),"WATER   /   RATIONS",2.51)
+    for i in 3:
+        var at := Vector3(27.29+i*.52,.06,43.11)
+        pipe(at,at+Vector3.UP*.66,.23,"blue")
+        pipe(at+Vector3.UP*.66,at+Vector3.UP*.71,.24,"steel")

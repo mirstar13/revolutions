@@ -125,7 +125,7 @@ func _ready() -> void:
         box(Vector3(x,1,1),Vector3(0.4,2,24),wall,true)
         box(Vector3(x,3,-4.5),Vector3(0.4,4,12.6),wall,true)
     box(Vector3(0,2.4,-10.7),Vector3(15,4.8,0.4),wall,true)
-    box(Vector3(0,1.1,13),Vector3(15,2.2,0.4),wall,true)
+    var seawall := box(Vector3(0,1.1,13),Vector3(15,2.2,0.4),wall,true)
     # Divided loading doors, clerestory glazing and exposed tied rafters.
     for x in [-5.0,5.0]:
         box(Vector3(x,2.15,1.8),Vector3(4.5,4.3,0.32),wall,true)
@@ -247,4 +247,66 @@ func _ready() -> void:
     for foot in [Vector3(-7,0,3.7),Vector3(8,0,4.7)]:
         pipe(foot,foot+Vector3.UP*7.7,0.11,iron)
         pipe(foot+Vector3.UP*7.35,foot+Vector3.UP*7.56,0.19,tank)
+    if district:
+        loading_slip(seawall, iron, rust)
     preload("res://static_mesh_batches.gd").build(self)
+
+func loading_slip(seawall: MeshInstance3D, iron: Material, rust: Material) -> void:
+    var salt := paint("#e0daba",Concrete,1.4)
+    var enamel := paint("#487167",Concrete,1.6)
+    # Detach the static body in place before lowering the masonry under the railing.
+    seawall.get_child(0).reparent(self)
+    (seawall.mesh as BoxMesh).size.y = .32
+    seawall.position.y = .16
+    for i in range(-3,4):
+        var foot := Vector3(i*2.35,.32,13)
+        pipe(foot,foot+Vector3.UP*1.88,.055,rust)
+        pipe(foot,foot+Vector3.UP*.18,.12,salt)
+    for y in [.34,.96,2.15]:
+        box(Vector3(0,y,13),Vector3(14.4,.08,.42 if y<.5 else .09),salt if y<.5 else iron)
+
+    # Distant wharf. The current leaves a high tide band on the opposite wall.
+    box(Vector3(0,-.52,18),Vector3(40,.2,10),paint("#366568",Concrete,.32))
+    box(Vector3(0,.02,23),Vector3(40,1.4,.72),iron)
+    box(Vector3(0,-.1,22.62),Vector3(40,.16,.07),salt)
+    for i in range(-4,5):
+        var x := i*3.1
+        pipe(Vector3(x,-.45,22.2),Vector3(x,1.12,22.2),.23,rust)
+        box(Vector3(x,-.41,19.5+sin(i)*2),Vector3(1.3+cos(i),.01,.07),paint("#8ea59c"))
+
+    # Flanged delivery main and a lit lintel above the hanging East Quay sign.
+    for side in [-1,1]:
+        for dx in [0,.16]:
+            var collar := Vector3(side*(4.15+dx),4.55,8.8)
+            pipe(collar,collar+Vector3.RIGHT*.08,.43,iron)
+        box(Vector3(side*5.8,1.05,8.8),Vector3(.23,2.1,.22),enamel)
+        box(Vector3(side*5.8,.22,8.8),Vector3(.29,.44,.28),salt)
+        box(Vector3(side*2.86,1.54,2.04),Vector3(.21,3.08,.15),rust)
+        for i in 4:
+            box(Vector3(side*2.86,.42+.45*i,2.13),Vector3(.18,.16,.02),salt)
+        # Thin worn stripes stay clear of Orra's moving amber warning.
+        for i in 6:
+            box(Vector3(side*1.58,.005,2.45+.84*i),Vector3(.115,.008,.76),salt)
+        for i in 5:
+            box(Vector3(side*(1.67+i*.34),.006,7.5),Vector3(.16,.008,.62),salt).rotation.y = side*.46
+    box(Vector3(0,3.12,8.8),Vector3(3.44,.11,.44),enamel)
+    var tube := paint("#d4f1df")
+    tube.emission_enabled = true
+    tube.emission = Color("#98c4af")
+    box(Vector3(0,3.04,8.64),Vector3(2.62,.06,.085),tube)
+
+    # Cool intake task light separates the rail and worker from the brick.
+    box(Vector3(0,1.46,-10.46),Vector3(4.85,2.92,.06),salt)
+    for x in [-.82,.82]:
+        pipe(Vector3(x,3.03,-5.7),Vector3(x,4.6,-6),.028,iron)
+        box(Vector3(x*1.8,.81,-5.2),Vector3(.26,1.6,.07),enamel)
+        for i in 3:
+            box(Vector3(x*1.8,.3+.44*i,-5.15),Vector3(.24,.15,.035),salt)
+    box(Vector3(0,3.03,-5.7),Vector3(2.1,.13,.32),iron)
+    box(Vector3(0,2.95,-5.7),Vector3(1.96,.07,.24),tube)
+    var intake := OmniLight3D.new()
+    intake.position = Vector3(0,2.71,-5.7)
+    intake.light_color = Color("#cbedea")
+    intake.light_energy = 2.1
+    intake.omni_range = 5.8
+    add_child(intake)

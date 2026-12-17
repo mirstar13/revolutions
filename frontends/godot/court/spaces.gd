@@ -19,6 +19,8 @@ func mount(game: Node3D, restored: bool) -> void:
     var state: Dictionary = game.state
     shift = null
     if room:
+        for camera in [yard.pawn.eyes,yard.pawn.chase]:
+            camera.environment = null
         game.remove_child(room)
         room.queue_free()
         room = null

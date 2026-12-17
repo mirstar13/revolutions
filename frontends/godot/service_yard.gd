@@ -169,7 +169,9 @@ func _ready() -> void:
         for x in [-1.08, 1.08]:
             _box(self, Vector3(x, 0.007, z), Vector3(0.10, 0.014, 0.40), "#b0a078")
     if not player_look.is_empty():
-        atmosphere.baseline.ambient_energy = 0.88
+        atmosphere.baseline.ambient_energy = 0.76
+        atmosphere.baseline.daylight = Color("ffe6be")
+        atmosphere.baseline.background = Color("6c858c")
         atmosphere.sunlight.shadow_enabled = true
         atmosphere.sunlight.directional_shadow_max_distance = 23.0
     add_child(atmosphere)

@@ -38,7 +38,7 @@ func build(host: Node3D, shift: Dictionary, landing: Vector3) -> void:
         box(door+Vector3(side*.8,-1.14,.17),Vector3(1.54,.34,.06),"steel")
         pipe(door+Vector3(side*2.56,-1.36,.1),door+Vector3(side*2.56,2.26,.1),.105)
     box(door+Vector3(0,1.51,.25),Vector3(4.22,.16,1.2),"rust")
-    signboard(door+Vector3(0,1.05,.2),"SALT HOUSE   /   LOADING SLIP",3.9)
+    signboard(door+Vector3(0,1.05,.2),"LOADING SLIP",3.18)
     box(landing,Vector3(2.6,.04,.16),"ochre")
     bake()
 

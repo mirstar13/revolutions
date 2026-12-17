@@ -41,11 +41,14 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     yard._box(self, intake + Vector3(0, 2.6, 0.6), Vector3(5.8, 0.22, 3.0), "#718b7f")
     yard._box(self, intake + Vector3(0, 0.45, 0.25), Vector3(2.2, 0.9, 0.5), "#51625d", true)
     status_light = yard._box(self, intake + Vector3(0, 1.65, 0.35), Vector3(1.05, 0.33, 0.19), "#dfac68")
-    yard._sign("CANAL CLINIC", intake + Vector3(0, 3.28, 0.3))
-    status_sign = yard._sign("", intake + Vector3(0, 2.25, 0.27))
-    yard._sign("MARKET WALK", Vector3(-6.4, 2.2, 15.0))
-    yard._sign("CANAL WALK", Vector3(7.4, 2.2, 17.1))
-    yard._sign("SERVICE YARD", Vector3(0, 3.0, 8.24))
+
+    status_sign = yard._sign("", intake + Vector3(0,1.97,.51))
+    status_sign.reparent(self)
+    status_sign.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+    status_sign.rotation.y = PI
+    status_sign.pixel_size = .0054
+    status_sign.outline_size = 2
+
     yard._sign("WORKSHOP LOADING BAY", loading_bay + Vector3.UP * 1.85)
     yard._box(self, loading_bay + Vector3.UP * 0.17, Vector3(1.35, 0.34, 1.04), "#666056")
     crate_model = CrateModel.instantiate() as Node3D

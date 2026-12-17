@@ -71,11 +71,8 @@ func build(yard: Node3D, snapshot: Dictionary, orgs: Array, member_ids: Array) -
     yard._box(self, terminal + Vector3(0, 3.43, -0.22), Vector3(10.0, 0.32, 2.4), "#555f56")
     yard._box(self, terminal + Vector3(0, 0.57, 0.45), Vector3(1.7, 1.14, 0.62), "#486a60", true)
     yard._box(self, terminal + Vector3(0, 1.27, 0.31), Vector3(1.62, 0.48, 0.20), "#243f39")
-    _sign("VELIN CIVIC HALL", terminal + Vector3.UP * 3.84, 37)
-    screen = _sign("", terminal + Vector3(0, 2.35, -0.13), 28)
+    _build_board(yard)
     control_sign = _sign("", Vector3(0, 3.16, 36.6), 28)
-    for approach in [-7.8, 7.8]:
-        _sign("CIVIC PLAZA  ↑", Vector3(approach, 2.92, 24.9), 28)
     support_strip = yard._box(self, Vector3(0, 2.56, 36.6), Vector3(3.2, 0.13, 0.08), "#8fcbac")
 
     for x in [-11.4, 11.4]:
@@ -94,6 +91,25 @@ func build(yard: Node3D, snapshot: Dictionary, orgs: Array, member_ids: Array) -
         desks.push_back({"id": id, "at": at, "sign": sign, "trim": trim})
     update_model(snapshot, member_ids, orgs)
 
+func _build_board(yard: Node3D) -> void:
+    var center := terminal + Vector3(0,1.96,.21)
+    yard._box(self, center, Vector3(2.46,1.37,.29), "#294b49")
+    yard._box(self, center + Vector3(0,0,-.165), Vector3(2.23,.99,.06), "#0e2426")
+    yard._box(self, center + Vector3(0,.69,-.08), Vector3(2.61,.10,.46), "#ab713b")
+    for x in [-1.17,1.17]:
+        yard._box(self, center + Vector3(x,0,-.16), Vector3(.068,1.27,.1), "#bec2a3")
+    for x in [-.57,-.44,-.31]:
+        yard._box(self, center + Vector3(x,-.57,-.16),Vector3(.09,.043,.05),"#ecb96e")
+    var nameplate := _sign("PUBLIC   NOTICES", center + Vector3(0,.558,-.184), 42)
+    nameplate.pixel_size = .0026
+    nameplate.modulate = Color("ffe6ad")
+    screen = _sign("", center + Vector3(0,0,-.21), 48)
+    screen.pixel_size = .00355
+    for label in [nameplate,screen]:
+        label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+        label.rotation.y = PI
+        label.outline_size = 0
+
 func _point(point: Dictionary) -> Vector3:
     return Vector3(point.x * 0.01, 0, point.z * 0.01)
 
@@ -111,7 +127,7 @@ func update_model(snapshot: Dictionary, member_ids: Array, orgs: Array) -> void:
     model = snapshot
     organizations = orgs
     memberships = member_ids
-    screen.text = "STEWARD  %s\nRESERVE  %d UNITS\n%s" % [model.steward_name, model.treasury_stock, STATUS[model.status]]
+    screen.text = "Steward   %s\nReserve   %d units" % [model.steward_name, model.treasury_stock]
     if model.has("notice"):
         _show_notice(model.notice)
     elif reader:
@@ -140,13 +156,13 @@ func _show_notice(notice: Dictionary) -> void:
         reader.fov = 42
         add_child(reader)
         screen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        screen.width = 550
+        screen.width = 596
         screen.modulate = Color("#c7ffdc")
-    var heading := "SALT HOUSE   /   REVIEW PENDING"
+    var heading := "SALT HOUSE\nReview pending"
     var pages: Array[Dictionary] = []
     var entry := "CIVIC HALL   /   SALT HOUSE\n\nOpened on day %d\nAssigned to %s" % [notice.opened_day, notice.assigned_to]
     if notice.has("publication"):
-        heading = "SALT HOUSE   /   FINDING POSTED"
+        heading = "SALT HOUSE\nFinding posted"
         var record: Dictionary = notice.publication
         pages.append({"text": "SALT HOUSE   /   DAY %d\n%s   ·   Finding\n\n%s" % [record.day, notice.assigned_to, record.text]})
         pages.append({"text": "CANAL PLAZA   /   SUPPORT\n\n%s\nChange on publication   %+d basis points\nCurrent share   %.2f%%" % [record.authority, record.change_bp, record.current_bp * 0.01]})
@@ -159,7 +175,7 @@ func _show_notice(notice: Dictionary) -> void:
             "preview": "PRIVATE ACCOUNT   /   OPTIONAL\nTo %s\n\n%s" % [notice.assigned_to, model.account_offer],
             "action": "File my account", "dispatch": "GiveAccount",
         })
-    reader.configure_pages(heading + "\n" + screen.text, pages)
+    reader.configure_pages(heading, pages)
 
 func action(yard: Node3D) -> Variant:
     for desk in desks:
