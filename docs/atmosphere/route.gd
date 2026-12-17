@@ -30,6 +30,10 @@ func _run() -> void:
     session = game.bridge
     print("Capture ",root.size," ",RenderingServer.get_video_adapter_name()," ",AudioServer.get_driver_name())
     check(DirAccess.make_dir_recursive_absolute(directory)==OK, "Set SHOTS to an absolute directory")
+    if OS.get_cmdline_user_args().has("--hall"):
+        await hall()
+        await finish()
+        return
     if OS.get_cmdline_user_args().has("--services"):
         await services()
         await finish()
@@ -64,28 +68,50 @@ func _run() -> void:
     await photo("slip-chase")
     await key(KEY_V)
     await view("out",Vector3(1,40,0),Vector3(0,41.8,9))
-    for stage in ["pending","corroborated"]:
-        check(game._receive(session.load_campaign(source.path_join("incident-"+stage+".db")),false,true),"Load "+stage)
-        await frames(45)
-        await view(stage+"-approach",Vector3(.1,0,44.5),Vector3(0,2.2,49))
-        await view(stage+"-hall",Vector3(0,0,47.96),Vector3(0,1.78,49))
-        await key(KEY_F)
-        await photo(stage+"-reader")
-        await key(KEY_ESCAPE)
-        await key(KEY_TAB)
-        await photo(stage+"-journal")
-        await key(KEY_TAB)
+    await hall()
     await finish()
+
+func hall() -> void:
+    var detailed := OS.get_cmdline_user_args().has("--hall")
+    for stage in ["pending","corroborated"]:
+        check(game._receive(session.load_campaign(source.path_join("incident-"+stage+".db")),false,true), "Load "+stage)
+        await frames(45)
+        for third in ([false, true] if detailed else [false]):
+            var label: String = stage + ("-third" if third else "")
+            if pawn.third_person != third: await key(KEY_V)
+            await view(label+"-approach",Vector3(.1,0,44.5),Vector3(0,2.2,49))
+            await view(label+"-hall",Vector3(0,0,47.96),Vector3(0,1.78,49))
+            await key(KEY_F)
+            check(game.yard.console_focused,"Focus "+label)
+            await photo(label+"-reader")
+            if detailed:
+                await key(KEY_DOWN)
+                await photo(label+("-account" if stage=="pending" else "-support"))
+                await key(KEY_UP)
+            if third:
+                for i in 4: await key(KEY_EQUAL)
+                await photo(label+"-reader-large")
+                for i in 4: await key(KEY_MINUS)
+            await key(KEY_ESCAPE)
+            await key(KEY_TAB)
+            await photo(label+"-journal")
+            if third:
+                for i in 8: await key(KEY_EQUAL)
+                await photo(label+"-journal-large")
+                for i in 8: await key(KEY_MINUS)
+            await key(KEY_TAB)
+            check(pawn.third_person==third and pawn.movement_enabled,"Restored "+label)
 
 func use(x: float, z: float) -> void:
     pawn.reset_at(Vector3(x,0,z))
     await frames(6)
     await key(KEY_E)
+    await frames(6)
 
 func pump(mode: String) -> void:
     check(game.state.waterfront.mode == mode, "Pump "+mode)
     pawn.reset_at(Vector3(37.3,0,45.55))
-    await frames(44)
+    await frames(48 if mode != "Standby" else 190)
     await aim(Vector3(37.3,1.36,48.5))
     await photo(mode.to_lower())
 
@@ -99,7 +125,9 @@ func services() -> void:
     await pump("Standby")
     await restore("initial")
     await use(22.9,44.9)
+    check(game.state.waterfront.carrying_spare, "Collected spare")
     await use(37.3,46.7)
+    check(game.state.waterfront.mode=="Full","Installed spare")
     checkpoint("running")
     await restore("running")
     await pump("Full")
@@ -109,8 +137,8 @@ func services() -> void:
     await use(-23,51.05)
     await key(KEY_ENTER)
     check(game.state.quarter.own_vote=="WorkshopLamps","Lamp ballot")
-    pawn.reset_at(Vector3(-26.6,0,47.78))
-    await frames(44)
+    pawn.reset_at(Vector3(-26.6,0,47.25))
+    await frames(190)
     await aim(Vector3(-26.6,1.97,52))
     await photo("unfunded")
     check(game._receive(session.advance_days(int(game.state.quarter.closes_day-game.state.tick))),"Settle assembly")

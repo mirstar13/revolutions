@@ -72,7 +72,9 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
         yard._box(market_freight, cargo_pos + Vector3.UP * 0.31, Vector3(1.05, 0.62, 0.74), "#927d5f")
         yard._box(market_freight, cargo_pos + Vector3(0.13, 0.87, 0.03), Vector3(0.69, 0.5, 0.58), "#ae9872")
     pump_sign = yard._sign("", stations.controls + Vector3(0.0, 1.99, 0.63))
-    pump_sign.pixel_size = 0.0036
+    pump_sign.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+    pump_sign.rotation.y = PI
+    pump_sign.pixel_size = .0035
     market_sign = yard._sign("", stations.market + Vector3.UP * 3.32)
     spares_sign = yard._sign("", stations.spares + Vector3.UP * 1.77)
     signal_a_sign = yard._sign("", stations.signal_a + Vector3.UP * 1.78)

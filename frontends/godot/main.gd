@@ -165,6 +165,9 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         response.value.tick != previous_day and state.routines.interval < state.routines.intervals))
     state = response.value
     if restored:
+        yard.notice_time = 0.0
+        yard.notice_text = ""
+        yard.prompt.text = ""
         population.halted = false
         population.retrying = false
         population.last_error = ""

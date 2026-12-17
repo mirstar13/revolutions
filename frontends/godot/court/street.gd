@@ -270,6 +270,16 @@ func quay_front() -> void:
         box(Vector3(36.03+i*.56,.42,41.37),Vector3(.59,.61+.13*(i%3),.06),"salt")
     for y in [1.73,2.17]:
         pipe(Vector3(35.59,y,41.58),Vector3(41.8,y,41.58),.146)
+    # A recessed meter backplate ties the service lamps to the rising main.
+    box(Vector3(39.1,2.4,49.51),Vector3(5.5,4.78,.09),"brick")
+    box(Vector3(37.3,1.52,49.41),Vector3(1.76,3.04,.15),"green")
+    box(Vector3(37.3,1.96,49.29),Vector3(1.65,.73,.11),"enamel")
+    for x in [36.5,38.1]:
+        pipe(Vector3(x,.1,49.23),Vector3(x,4.75,49.23),.064)
+        for y in [.34,1.24,2.65,4.34]:
+            pipe(Vector3(x,y,49.23),Vector3(x,y+.13,49.23),.097,"steel")
+    for x in [39.34,40.93]:
+        model("fan",Vector3(x,2.1,49.39),PI).scale=Vector3.ONE*.74
     # Return line and marker on the pump wall facing the market.
     box(Vector3(36.28,1.97,51.25),Vector3(.17,4.01,3.37),"brick")
     for y in [.67,1.16]:
