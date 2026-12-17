@@ -319,10 +319,15 @@ From the repository root with the pinned tools, Python 3 and Pillow installed, r
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
-cargo build --locked -p godot-extension
+cargo build --locked -p sim-cli -p godot-extension
 python3 asset_sources/characters/population/audit.py
-export VELIN_MILLENNIUM_SAVE=/tmp/velin-v6.db
 export VELIN_INCIDENT_DIR="$(mktemp -d)"
+export VELIN_MILLENNIUM_SAVE="$VELIN_INCIDENT_DIR/velin-v7.db"
+export VELIN_AFTERMATH_DIR="$VELIN_INCIDENT_DIR/aftermath"
+mkdir -p "$VELIN_AFTERMATH_DIR"
+export VELIN_V6_START_SAVE="$VELIN_INCIDENT_DIR/v6-start.db"
+export VELIN_V6_MILLENNIUM_SAVE="$VELIN_INCIDENT_DIR/v6-native.db"
+target/debug/sim-cli run --campaign velin-v6 --days 0 --save "$VELIN_V6_START_SAVE" > "$VELIN_INCIDENT_DIR/v6.json"
 export VELIN_V5_START_SAVE="$VELIN_INCIDENT_DIR/v5-start.db"
 export VELIN_V5_MILLENNIUM_SAVE="$VELIN_INCIDENT_DIR/v5-native.db"
 cargo run --locked -p sim-cli -- run --campaign velin-v5 --days 0 --save "$VELIN_V5_START_SAVE" > "$VELIN_INCIDENT_DIR/v5.json"
@@ -330,8 +335,9 @@ export REVOLUTION_INHABITANTS_SMOKE_SAVE=/tmp/velin-morning.db
 export REVOLUTION_RESIDENT_CASE_SAVE=/tmp/velin-borrowed.db
 export REVOLUTION_RESIDENT_OFFICE_SAVE=/tmp/velin-handover.db
 cargo test --locked -p sim-cli --test cli resident_
-bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke inhabitants_smoke continuity_smoke recovery_smoke incident_smoke incident_continuity_smoke
+bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke inhabitants_smoke continuity_smoke recovery_smoke incident_smoke incident_continuity_smoke consequences_smoke
 python3 tools/verify-incident.py "$VELIN_INCIDENT_DIR"
+python3 tools/verify-aftermath.py "$VELIN_AFTERMATH_DIR" --godot godot
 cargo test --locked -p sim-cli --test cli velin_1000_day_digest
 cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_INHABITANTS_SMOKE_SAVE"
 cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_RESIDENT_CASE_SAVE.after.db"
@@ -396,7 +402,7 @@ cargo run --locked -p sim-cli -- replay --save "$out/rest.db"
 * `companion_smoke.gd` checks the existing outdoor orders and joint crossings. Close the sliding door behind Mira and check that Neri reopens it. An occupied threshold must prevent the panel from closing on either person.
 * `inhabitants_benchmark.gd` continues the observed journey through day settlement. Verify the remaining rest progress or exactly one completed rest. It reports frame intervals and the slowest frame per space only with a rendering display. Headless measurements cover simulation and navigation. See the [extension privacy check](inhabitants/benchmarks#extension-privacy) for an ordinary day with the release build.
 * Both native jobs also run the route with an eight Hz presentation step. This groups seven or eight physics ticks between draws. Each invitation or crossing uses one gameplay keypress, then checks the acknowledged order or destination. The slow-input check ends after settlement. Its timeout guard and missing-sample checks catch stalled routes. Keep this regression separate from the 20 Hz rendered measurements.
-* The [v4 restore probe](inhabitants/benchmarks#optional-diagnostics) checks the v6 roster and quay, loads the optional V5 street fixture in CI, opens the developer inspector, checks that the journal remains accessible, then loads a real reservation from main. The old campaign must clear the overlay and physical roster, retain the workshop claim and settle one 60-second day. Both native CI jobs replay the resulting save.
+* The [v4 restore probe](inhabitants/benchmarks#optional-diagnostics) checks the v7 roster and quay, loads the optional V5 street fixture in CI, opens the developer inspector, checks that the journal remains accessible, then loads a real reservation from main. The old campaign must clear the overlay and physical roster, retain the workshop claim and settle one 60-second day. Both native CI jobs replay the resulting save.
 * `inhabitants_observe.gd` places Mira on a chosen floor and leaves her there. It checks each day’s batch count, failed activities and rejected batches. Reproduce the seven-day checks independently on each floor.
 * Open `rest.html` in a browser. Select **Activities** and filter for **Fatigue**. Oren should be resting in the Works with packing suspended at 8 completed intervals. Open his timeline to see the last outcome and the reserved seat. Original campaigns without a resident clock keep their earlier inspector tabs.
 
@@ -414,6 +420,16 @@ Seed 42, bound Mira, 100 people, no external movement, 1,000 days in v5 produce 
 
 See [M2.7E](M2.7E.md) for the route, benchmark method and exact commands. Both native CI jobs run the full Population review workflow, the 8 Hz working day and the archived v4 probe. The new tests use the same main scene as ordinary play.
 
-* `incident_smoke.gd` reads the notice, walks to the slip, accepts the issue, uses both cameras, handles a loose case, breaks the seal, calls Mara through and returns to a paid job. Native checkpoints include a full scene replacement. With the optional V5 paths above, the test also replaces the active V6 shift with a V5 save, checks that the cast and incident presentation unload, advances 1,000 days in V5 and loads V6 again.
+* `incident_smoke.gd` reads the notice, walks to the slip, accepts the issue, uses both cameras, handles a loose case, breaks the seal, calls Mara through and returns to a paid job. Native checkpoints include a full scene replacement. With the optional V5 paths above, the test also replaces the active shift with a V5 save, checks that the cast and incident presentation unload, advances 1,000 days in V5 and restores the current campaign.
 * `incident_continuity_smoke.gd` tests Neri’s orders, the amber warning, dodge, journal pause, active reload, a day away, reentry, overrun and departure. `tools/verify-incident.py` requires all nine SQLite exports, runs the CLI replayer on each and checks Mira’s history, Mara’s participation, Ivo’s restricted view, fixture visibility and equipment custody.
 * `cargo test --locked -p sim-core --test velin_incident` covers the authority boundary, including edited content, out-of-space interaction, repeated or invalid actions, byte-identical rejection, both endings, treatment and economic continuity. The ignored-incident control uses the same initial conditions with no shift inputs.
+
+## Civic consequences
+
+[Linux and Windows commands](aftermath/VERIFY.md) · [Outcomes and costs](M2.7F.md)
+
+* `cargo test --locked -p sim-core --test consequences` compares the same seven days with an ignored, unfinished, successful or failed shift. It checks actor equality before public disclosure, office interruption and return, asymmetric memories, political evidence, rejected edits, interrupted execution and replay. Seed 64 also exercises a changed autonomous decision.
+* `cargo test --locked -p sim-cli --test cli district_reviews` advances the strategic cases from SQLite and verifies independent continuations.
+* `consequences_smoke.gd` extends the ordinary rescue route. It returns to work, waits on the campaign clock, walks back to the Hall, reads the board with F, submits the optional statement and repeats the pending-to-published transition silently after reload. It then talks to Neri. With the optional V6 fixture it also restores the previous game and clears the reader. Keep `VELIN_AFTERMATH_DIR` separate from `VELIN_INCIDENT_DIR` so exports never overlap.
+* `tools/verify-aftermath.py` replays each new checkpoint, checks a bystander’s projection and follows the exact causal chain and memory links in the developer report. It also checks that a temporary copy with altered testimony and a fresh checksum cannot be replayed or overwritten. With `--godot`, the [live rollback probe](aftermath/rollback.gd) keeps the original actor projection after a failed load and advances the pending case to exactly one publication.
+* The native millennium paths above compare V5, V6 and V7 with their respective Rust and CLI fixtures. The reviewed V6 digest remains `e1b42efef45dc4cd778b71e624b4845631da9ed9216a5a874e45552fc80ea3cf`. Bound Mira, seed 42, 1,000 days without a shift, V7 produces `7fb75fa488b9c32b6338d7dcb24ecb0c6bfb58f2eb5dff2224b580b78d3eab1b`.

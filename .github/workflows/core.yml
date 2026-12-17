@@ -59,7 +59,7 @@ jobs:
           cargo run --locked -p sim-cli -- run --campaign velin-v5 --days 0 --save "$VELIN_V5_START_SAVE" > "$RUNNER_TEMP/v5.json"
           bash tools/test-godot.sh smoke yard_smoke district_smoke workshop_smoke companion_smoke civic_smoke quay_smoke quarter_smoke inventory_smoke lending_smoke cooperative_smoke fixture_smoke foundry_smoke motion_smoke echo_smoke salt_house_smoke living_smoke population_smoke architecture_smoke inhabitants_smoke continuity_smoke recovery_smoke incident_smoke incident_continuity_smoke consequences_smoke
           python3 tools/verify-incident.py "$VELIN_INCIDENT_DIR"
-          python3 tools/verify-aftermath.py "$VELIN_AFTERMATH_DIR"
+          python3 tools/verify-aftermath.py "$VELIN_AFTERMATH_DIR" --godot godot
           cargo test --locked -p sim-cli --test cli velin_1000_day_digest
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_INHABITANTS_SMOKE_SAVE"
           cargo run --locked -p sim-cli -- replay --save "$REVOLUTION_RESIDENT_CASE_SAVE.after.db"
@@ -136,7 +136,7 @@ jobs:
           }
           python tools/verify-incident.py $env:VELIN_INCIDENT_DIR
           if ($LASTEXITCODE -ne 0) { throw 'Windows incident replays failed' }
-          python tools/verify-aftermath.py $env:VELIN_AFTERMATH_DIR
+          python tools/verify-aftermath.py $env:VELIN_AFTERMATH_DIR --godot (Join-Path $engine Godot_v4.7.2-stable_win64_console.exe)
           if ($LASTEXITCODE -ne 0) { throw 'Windows aftermath replays failed' }
           cargo run --locked -p sim-cli -- replay --save "$env:REVOLUTION_INHABITANTS_SMOKE_SAVE"
           if ($LASTEXITCODE -ne 0) { throw 'Windows physical activity replay failed' }

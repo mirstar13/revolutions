@@ -14,7 +14,7 @@ Four existing residents use the court, workshop and clinic on the same Rust cloc
 
 [Connected buildings, comparison views and costs](docs/BUILDINGS.md) · [Continuous campaign walk](docs/architecture/route.mp4) · [Windows launch](#windows-launch)
 
-Use **S** to back out of the Service Yard, turn with the mouse and use **WASD** to walk. **V** switches perspectives. **X** at a threshold uses the signed connection. **Tab** opens the journal for saves and loads. New campaigns use Velin v6. Loading an earlier campaign preserves its edition.
+Use **S** to back out of the Service Yard, turn with the mouse and use **WASD** to walk. **V** switches perspectives. **X** at a threshold uses the signed connection. **Tab** opens the journal for saves and loads. New campaigns use Velin v7. Loading an earlier campaign preserves its edition.
 
 * **Salt House** is on East Quay beyond the market. Read the **Quay Notice** on the clinic approach with **E**, or go straight to the loading slip. [Walkthrough, rendered route, benchmarks and owner checks](docs/M2.7E.md)
 * **Velin Works** has a brick front beside the outdoor shift desk. Press **X** at the green doors. Use **E** at the desk, turn around and pack at the far bench with **E**, then return to the desk for wages. **G** cancels a reservation there. The striped landing returns to the street.
@@ -31,7 +31,24 @@ Leave the Service Yard as Mira. The notice stands next to the outdoor packing ar
 
 With free hands, press **E** on the slip to accept the Kestrel. Orra marks the floor before a discharge. Move clear or interrupt the patrol. Left-click twice on target, allowing time to recover between pulses. Break the intake seal and approach the open rail. Press **E** to call Mara through. **V** switches cameras and **F** handles a loose tool case. An overrun leaves Mara inside and Mira can seek treatment at Canal Clinic. Leave through the same slip with **X**, then ask Neri to follow again with **C**. Use **Tab** to read the outcome, save or load. You can return to work in either ending.
 
-The [Linux and PowerShell commands](docs/M2.7E.md#owner-verification) run the two input routes, export nine campaign saves, replay each independently and compare actor history. To start the previous edition offline, use `cargo run --locked -p sim-cli -- run --campaign velin-v5 --days 0`.
+## Back at Civic Hall
+
+Go back to work or use **Tab → Wait a day**. Mara and Orra send their own accounts without Mira’s help. With the usual steward on duty, the journal shows a pending case after two settlements. Walk up to **Civic Hall** in Canal Civic Plaza and press **F** at the board. While the case is pending, **↓** previews Mira’s private account. **Enter** files it with the steward. You can also leave without filing. On the third settlement use **F** and **↑/↓** to compare the finding, local support and assignment. **Esc** returns to the street. Neri can discuss the notice for a week. If Mira is steward she must return the office with **T** before an independent review can continue.
+
+An escape and an overrun produce different findings. Leaving a shift unfinished keeps it available on return. The public notice omits private statements, condition and equipment. [Outcomes, screenshots and history](docs/M2.7F.md) · [Linux and Windows verification](docs/aftermath/VERIFY.md)
+
+`cargo run --locked -p sim-cli -- run --campaign velin-v6 --days 0` starts the reviewed previous edition. `velin-v5` starts the earlier inhabitants edition. The current CLI accepts both `velin` and `velin-v7`.
+
+For a focused Linux check from the repository root with Rust 1.100.1, Python 3 and Godot 4.7.2 on PATH, run
+
+```bash
+cargo test --locked -p sim-core --test consequences
+cargo test --locked -p sim-cli --test cli district_reviews
+cargo build --locked -p sim-cli -p godot-extension
+export VELIN_AFTERMATH_DIR="$(mktemp -d)"
+bash tools/test-godot.sh consequences_smoke
+python3 tools/verify-aftermath.py "$VELIN_AFTERMATH_DIR" --godot godot
+```
 
 ## Independent Salt House reference · Character Foundation V2
 
@@ -44,7 +61,7 @@ Ren uses the extended humanoid rig. Mara and Orra retain their original fittings
 The normal launch starts in Velin as Mira. Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. Run the following in a new PowerShell window.
 
 ```powershell
-git clone --branch living-velin-narrative-action --single-branch https://github.com/mirstar13/revolutions.git
+git clone --branch living-velin-social-consequences --single-branch https://github.com/mirstar13/revolutions.git
 Set-Location revolutions
 rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
 cargo +1.100.1-x86_64-pc-windows-msvc build --locked -p godot-extension
@@ -95,7 +112,7 @@ godot --path frontends/godot --script inhabitants_smoke.gd -- --play-morning --i
 
 For the guided sequence use `godot --path frontends/godot --fixed-fps 20 --script inhabitants_smoke.gd`. This advances one twentieth of a game second per draw. Playback speed depends on the renderer. The [recording](docs/inhabitants/morning.mp4) plays at the intended speed.
 
-The [saved-game inspector](docs/TESTING.md#living-physical-inhabitants) has an **Activities** tab for v5 and v6. Follow the name link to the character's timeline for the last checkpoint, reservation, interrupted work and employment. The in-game inspector adds the current representation and navigation state.
+The [saved-game inspector](docs/TESTING.md#living-physical-inhabitants) has an **Activities** tab for v5 through v7. Follow the name link to the character's timeline for the last checkpoint, reservation, interrupted work and employment. The in-game inspector adds the current representation and navigation state.
 
 ## Run and inspect
 
@@ -197,13 +214,14 @@ godot --path frontends/godot
 | C near Neri | Ask her to wait or follow |
 | H near Neri | Hand over the clinic parcel or take it back |
 | R near Neri | Part ways after taking back any parcel |
+| F at Civic Hall | Read a posted Salt House case. Use the arrows for pages and Enter to file a previewed account |
 | T at Civic Hall | Return stewardship to the convenor |
 | Tab or Escape | Open or close the civic journal |
 | + / − | Adjust journal text size |
 
 Start at the yard entrance as Mira Venn. Turn around, follow the open street to **Canal Clinic**, and press E at its intake to ask about the shortage. Return to the Service Yard and clear the automaton with three close-range pulses. The amber ring marks the warning. Jump as the wave reaches you, step past the ring, or land a pulse during the warning to interrupt the charge. For the noncombat route, take the left lane to the shutdown console. Press E to focus it, then Enter to release the interlock. Escape backs out. Open the gate. In a fresh campaign, pick up the **relay cartridge** from the rack on the left with E. Use E at the relay controls, then Enter to install it and restore service. The rack also accepts the cartridge back with E. Once service is restored, collect the parcel from the marked workshop loading bay. Carry it back to the clinic. The intake sign changes from limited service to open as soon as the clinic has supplies. The next simulation day uses that stock to serve patients.
 
-In v5 and v6 one district day takes four minutes of unpaused game time. Earlier campaigns keep their 60-second days. **Wait a day** in the journal advances that same clock. A district courier is scheduled to dispatch on day 3 and reaches the clinic on day 4 in the default layout. A courier delivery can resolve the shortage while you explore or carry a parcel. You can still deliver a parcel already in your care, and the original resolution stays in the ledger.
+In v5 through v7 one district day takes four minutes of unpaused game time. Earlier campaigns keep their 60-second days. **Wait a day** in the journal advances that same clock. A district courier is scheduled to dispatch on day 3 and reaches the clinic on day 4 in the default layout. A courier delivery can resolve the shortage while you explore or carry a parcel. You can still deliver a parcel already in your care, and the original resolution stays in the ledger.
 
 The street can show up to 16 lightweight walkers alongside the autonomous residents, civic steward and companion. Nearby walkers show their name and public activity. Clinic and workshop shifts rotate by day and drive who appears in service and production records. Market and canal walkers use short local paths. The civic journal shows activity totals across the whole roster.
 
@@ -290,6 +308,6 @@ Tests cover [T01–T17](docs/TESTING.md): actual transitions, same-seed state an
 
 One tick is one day. The versioned SplitMix64 state, command/event allocators, pending shipments, world and history are persisted. Collections and tie-breaks are ordered. Canonical schema-v1 compact JSON plus SHA-256 defines the state digest, independently of SQLite file layout. Replay reconstructs the initial fixture and seed, regenerates autonomous actions and applies recorded external commands in order, then compares the entire state and event stream. Linux and Windows CI check a shared 1,000-day strategic digest. [Decisions](docs/DECISIONS.md) · [Verification](docs/TESTING.md#journal-staging)
 
-The district uses permissive multiple faction membership, officer eligibility, delegation, separate supply and water inventories, person-owned accounts and daily schedules. Velin v6 has 102 persistent people, three organizations, five institutions and seven locations. Original low-poly props include the relay cartridge, work lights, workbench, crate and rowhouse doorframe. The map remains smaller than the provisional M2 area target. Interactive Windows playtesting, desktop exports and cross-platform physics still need verification.
+The district uses permissive multiple faction membership, officer eligibility, delegation, separate supply and water inventories, person-owned accounts and daily schedules. Velin v7 has 102 persistent people, three organizations, five institutions and seven locations. Original low-poly props include the relay cartridge, work lights, workbench, crate and rowhouse doorframe. The map remains smaller than the provisional M2 area target. Interactive Windows playtesting, desktop exports and cross-platform physics still need verification.
 
 The original specifications and [CODEX_MASTER_PROMPT.md](CODEX_MASTER_PROMPT.md) remain the design/assignment references. Changes to implementation details do not erase long-term design commitments.

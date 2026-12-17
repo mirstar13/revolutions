@@ -204,3 +204,11 @@ Keep V1–V5 reproducible. V6 appends one assigned site to the V4 building layou
 Use the normal actor-bound command stream for the notice, slip crossing, issue, patrol result, fixture damage and release. A Begin receipt moves custody and starts the shift atomically. Restrict reading to the reader and local incident observations to the participants, including the seal record. Loading a prior edition clears the new presentation. Political reactions remain separate work.
 
 The pump floor is a streamed interior. While it is unloaded there is no tactical advancement. The district still schedules and settles work. An unresolved patrol resumes from its authored post and an accepted escape resumes with Mara safe. [Restoration details](LIVING_VELIN.md#restoration-contract)
+
+## M2.7F · Written accounts and civic review
+
+[Velin v7](M2.7F.md) reuses the V6 roster, spaces, inventory and shift. Only a terminal intervention can start a review. The restricted event records the curfew mandate in force. The two assigned people remember their own involvement with Mira. Their accounts differ, and each writer shares only their own statement with the staffed Hall.
+
+Use the existing steward and office history. Neither testimony nor control of Mira gives her jurisdiction over her own case. A change of steward grants no access to the prior holder’s private correspondence. Wait for an eligible recipient to return. The intervenor may volunteer a corroborating statement during review at the actual Hall terminal. It is private and cannot displace either assigned return. The material outcome is a recorded assignment and formal case closure. An unresolved access finding leaves the worker inside. Neither finding orders repairs, changes custody, pays a reward or consumes reserve stock.
+
+Keep local opinion separate from control and office ownership. A single limited publication can move the mandate holder’s support to neutral at the plaza. Rereading the notice has no side effects. An individual's private assessment contributes to the same bounded political evidence and scheduled affiliation review used elsewhere. Keep the public decision, private evidence and objective incident separately inspectable.

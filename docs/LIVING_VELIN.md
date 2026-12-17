@@ -1,5 +1,5 @@
 # Living Velin · M2.7A
-> Historical M2.7A design. See [Connected buildings](BUILDINGS.md) for v4 presentation and [Living physical inhabitants](INHABITANTS.md) for v5 controls and execution. [Integrated Salt House](M2.7E.md) covers the current v6 campaign.
+> Historical M2.7A design. See [Connected buildings](BUILDINGS.md) for v4 presentation and [Living physical inhabitants](INHABITANTS.md) for v5 controls and execution. [Integrated Salt House](M2.7E.md) covers the v6 encounter. [Civic consequences](M2.7F.md) covers the current v7 campaign.
 
 
 [Playable route and Windows setup](../README.md#living-velin) · [Verification](TESTING.md#living-velin)
