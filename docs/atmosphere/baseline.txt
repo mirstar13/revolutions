@@ -1,0 +1,18 @@
+Velin v7   Godot 4.7.2.stable.official.ed1daf0bf   debug extension   VSync off requested
+llvmpipe (LLVM 19.1.7, 256 bits)   gl_compatibility   Dummy audio
+Window (640, 400)   configured 3D scale 0.75
+Incident temporary saves skipped (4)
+Incident (60 Hz) ordinary frames (n=3666)   median 40.453 ms   P95 71.629 ms
+District day (20 Hz) ordinary frames (n=4792)   median 31.843 ms   P95 91.424 ms
+First draw intervals
+Incident   clinic.street   75.831 ms
+Incident   opening_to_street   481.209 ms
+Incident   salt.house   555.284 ms
+Day   court.2 -> court.1   56.720 ms
+Day   court.1 -> clinic.street   149.100 ms
+Day   clinic.street -> clinic.intake   461.163 ms
+Day   clinic.intake -> clinic.street   147.004 ms
+Day   clinic.street -> workshop.office   422.745 ms
+Day   workshop.office -> clinic.street   169.330 ms
+Day   clinic.street -> court.1   85.432 ms
+Day   court.1 -> court.2   103.384 ms

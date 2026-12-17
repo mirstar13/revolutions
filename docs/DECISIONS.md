@@ -212,3 +212,9 @@ The pump floor is a streamed interior. While it is unloaded there is no tactical
 Use the existing steward and office history. Neither testimony nor control of Mira gives her jurisdiction over her own case. A change of steward grants no access to the prior holder’s private correspondence. Wait for an eligible recipient to return. The intervenor may volunteer a corroborating statement during review at the actual Hall terminal. It is private and cannot displace either assigned return. The material outcome is a recorded assignment and formal case closure. An unresolved access finding leaves the worker inside. Neither finding orders repairs, changes custody, pays a reward or consumes reserve stock.
 
 Keep local opinion separate from control and office ownership. A single limited publication can move the mandate holder’s support to neutral at the plaza. Rereading the notice has no side effects. An individual's private assessment contributes to the same bounded political evidence and scheduled affiliation review used elsewhere. Keep the public decision, private evidence and objective incident separately inspectable.
+
+## M2.7G · Public signals and local sound
+
+In [the v7 presentation](M2.7G.md) the street headline, service windows and assembly lights use the existing actor projection. A close reader renders the permitted page at viewport resolution. Leaving the reader clears the private preview. Only Mira’s own journal can retain her filed receipt. A successful load replaces transient guidance along with the projected state.
+
+Scene ownership also governs sound. Rooms own their loops, the street releases playback while hidden, and the listener can change cameras without creating another set. Interaction cues follow an accepted change. Restoring a snapshot sets the service level directly without replaying the action. None of these presentation choices creates an event in the Rust campaign.

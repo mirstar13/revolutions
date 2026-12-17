@@ -311,6 +311,14 @@ Before is commit `6be68b4`. Other columns use `b17f6ba`. Stage moves journal buf
 
 For short event lists of up to eight IDs, checking earlier entries avoids allocating ordered sets while still rejecting every duplicate. Longer lists retain the ordered-set check. The largest sample remains history-bound. Next measure index reconstruction separately and test preallocating its vectors from known lengths while comparing every ID and retaining independent reconstruction. The current evidence does not justify replacing transactions or relaxing validation.
 
+## Velin v7 atmosphere
+
+Run the integrated block under [Population review](#population-review) below. It includes the saved incident, indoor audio ownership, relay and pump levels, the court ballot, Hall focus, both attempts from the same pending save and rollback after a rejected load. Headless audio tests check state and source lifetime. The separate Movie Maker walk exercises the active mixer and the busy door guard.
+
+[Still and sound capture, inspection sizes and Windows review](M2.7G.md#reproduction) · [Timing definitions and results](M2.7G.md#timing)
+
+On Linux with a display, run `python3 tools/review-atmosphere.py` from the repository root. The script builds the locked debug extension, imports with Godot 4.7.2 and creates a new temporary directory. Only the rendered incident supports `-- --timing-no-saves`. Omitting the flag keeps the four temporary saves enabled. The script exits on engine errors or inconsistent settings. Keep all recording separate.
+
 ## Population review
 
 From the repository root with the pinned tools, Python 3 and Pillow installed, run

@@ -14,6 +14,7 @@ var slowest := {}
 var samples := {}
 var rendered := false
 var measured_frames := 0
+var transitions := []
 
 func _run() -> void:
     rendered = DisplayServer.get_name() != "headless"
@@ -41,7 +42,12 @@ func sample() -> void:
             record(space+".draws",draws)
             # Keep one peak per floor, including the first draws after a
             # crossing. Timing every frame must not entail logging every frame.
-            if space != last_space: mount_frame = measured_frames
+            if space != last_space:
+                mount_frame = measured_frames
+                transitions.append({"from":last_space,"to":space,"first_frame_ms":elapsed,
+                    "mount_us":game.spaces.last_mount_us})
+            else:
+                record("ordinary_frame_ms",elapsed)
             if not slowest.has(space) or slowest[space].ms < elapsed:
                 slowest[space] = {"ms":elapsed,"frame":measured_frames,
                     "stage":stage,"space":space,"draws":draws,
@@ -93,6 +99,12 @@ func finish_review() -> void:
         # Measure complete frames, including drawing the settlement update.
         if last_batch != game.population.transaction_us: await RenderingServer.frame_post_draw
         RenderingServer.frame_post_draw.disconnect(sample)
+        check(transitions.any(func(t): return t.to=="clinic.intake"),"Rendered clinic reception")
+        check(samples.ordinary_frame_ms.size()+transitions.size()==measured_frames,
+            "Every draw interval classified once")
+        print("RESIDENT_ROUTE ",JSON.stringify({"renderer":RenderingServer.get_video_adapter_name(),
+            "method":RenderingServer.get_current_rendering_method(),"scale":root.scaling_3d_scale,
+            "audio":AudioServer.get_driver_name(),"resolution":str(root.size),"transitions":transitions}))
     else:
         # Headless process_frame can precede the final clock update.
         if last_batch != game.population.transaction_us: sample()

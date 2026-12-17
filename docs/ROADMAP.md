@@ -159,7 +159,7 @@ Velin is the principal integrated campaign. Foundry 01 remains the independent d
 | M2.7D | Living physical inhabitants and autonomous activities | [Technically complete and ready for owner acceptance. Human playtesting and RTX 4050 measurements open](INHABITANTS.md#technical-acceptance) |
 | M2.7E | Narrative and action events within the ordinary campaign | [Integrated in Velin v6. Technical checks, measurements and open owner review](M2.7E.md) |
 | M2.7F | Institutional, social and historical consequences | [Integrated in Velin v7. Technical verification and open human and hardware review](M2.7F.md) |
-| M2.7G | Environmental presentation, atmosphere and sound | Planned |
+| M2.7G | Environmental presentation, atmosphere and sound | [Integrated in Velin v7. Route, recording, verification and open device checks](M2.7G.md) |
 | M2.7H | Integrated acceptance, performance and playtesting | Planned |
 
 [Ren V2](CHARACTER_FOUNDATION_V2.md) is provisionally approved for anatomy and skeleton. Keep the editable sources, rig, camera modes and documented limitations. Keep the fitted population keyed by persistent identity across representation and space changes. Preserve Beta Decay as the primary artistic reference. Real-world firearm appearance is a visual reference only for nonfunctional game assets.

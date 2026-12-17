@@ -37,6 +37,10 @@ Use the project's usual Godot import and launch commands after rebuilding a mode
 
 The geometry and materials are original project assets authored in Sculta. The exporter is distributed independently under GPL-3.0-or-later. The project includes the authored source and exported mesh. [Sculta 0.4.6](https://github.com/wrong-nebula/sculta/releases/tag/v0.4.6) · [Sculta license](https://github.com/wrong-nebula/sculta/blob/v0.4.6/LICENSE)
 
+## Velin district fixtures
+
+The new signs, pipe runs, light housings, painted lines, canal and domestic objects use original metre-scale geometry authored in [the court kit](../frontends/godot/court/kit.gd), its street and room builders, [Civic Hall](../frontends/godot/civic_plaza.gd) and [Salt House](../frontends/godot/salt_house/pump_house.gd). Godot builds them at load time with the existing court, industrial and Salt House surfaces and models. The same kit batches fixed details independently of interactive items. No external reference artwork ships in these materials.
+
 ## Velin street and interior sound
 
 Run `python3 asset_sources/court/district_audio.py` from the repository root to reproduce the seven original 22.05 kHz mono WAVs in `frontends/godot/assets/district`. The [generator](court/district_audio.py) uses seeded filtered noise, periodic tones, pressure envelopes and damped impacts. The six looping clips overlap their ends. The sliding door has a 430 ms travel followed by a ringing latch. Cartons and the relay switch reuse the original Foundry wood and steel contacts.

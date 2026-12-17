@@ -6,6 +6,12 @@ M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 inst
 
 ## Living Velin
 
+[Velin by sight and sound](docs/M2.7G.md) · [Watch the 49-second walk with audio](docs/atmosphere/walk.mp4) · [Compare the approaches](docs/M2.7G.md#matched-views)
+
+Follow the pipes and painted lane to the clinic cross. Listen for rollers by the green Works doors, the fan at reception and kitchen sounds at Workers’ Court. Beyond the market, loading stripes follow the water to Salt House. At the quay pump, zero, one or three lit windows show offline, standby or full service. Return to the Workers’ Assembly after the lamp vote to see what the district funded.
+
+At the Hall use **F** to focus the notice. In the reader and **Tab** journal use **+ / −** to resize, **PgUp / PgDn** or **Home / End** to scroll and **Esc** to return to play. The reader keeps **↑ / ↓** for pages.
+
 [Living physical inhabitants](docs/INHABITANTS.md) · [Watch Oren’s working day](docs/inhabitants/morning.mp4) · [Reproduce the measurements](docs/INHABITANTS.md#windows-measurements)
 
 Four existing residents use the court, workshop and clinic on the same Rust clock that runs the rest of the district. Walk with Oren, see how Ada responds to a shortage, or leave and return during a shift. Mira remains the player. Neri can follow her through doors and up the stairs.
@@ -58,17 +64,17 @@ Ren uses the extended humanoid rig. Mara and Orra retain their original fittings
 
 ## Windows launch
 
-The normal launch starts in Velin as Mira. Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. Run the following in a new PowerShell window.
+The normal launch starts in Velin as Mira. Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. From the root of your local `living-velin-atmosphere` checkout, run the following in a new PowerShell window.
 
 ```powershell
-git clone --branch living-velin-social-consequences --single-branch https://github.com/mirstar13/revolutions.git
-Set-Location revolutions
 rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
 cargo +1.100.1-x86_64-pc-windows-msvc build --locked -p godot-extension
 $godot = (Get-Command Godot_v4.7.2-stable_win64_console.exe).Source
 py -3 tools/prepare-godot.py --godot $godot
 & $godot --path frontends/godot
 ```
+
+For a [short timing review](docs/M2.7G.md#windows-review), close the game and competing GPU workloads and run `py -3 tools/review-atmosphere.py`. The two routes run with silent audio. Use the normal launch above for listening.
 
 For the guided morning, close the game and run the first command below. The second gives you control upstairs. The optional inspector needs the debug build and opens with **F1**. **F2** cycles residents.
 
