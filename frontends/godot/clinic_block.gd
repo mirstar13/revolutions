@@ -208,7 +208,7 @@ func objective(yard_model: Dictionary, companion_model: Dictionary = {}) -> Stri
     if model.relief == "Courier":
         return "The district courier resupplied Canal Clinic."
     if not model.briefed:
-        return "Leave the yard and speak to Canal Clinic."
+        return "Speak to Canal Clinic intake under the red cross."
     if model.parcel_available:
         return "Collect the parcel at the workshop loading bay."
     if yard_model.route == null:

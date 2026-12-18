@@ -47,6 +47,8 @@ func player_route(scene: Node3D, route: String) -> void:
     check(not scene.state.district.service_ready, "Clinic starts short of supplies")
     check(scene.yard.block.status_sign.text.begins_with("LIMITED"), "Street sign reflects the shortage")
     await move_axis(pawn, 2, 23.2)
+    for text in [scene.yard.hud.text, scene.terminal.text]:
+        check(text.contains("red cross") and not text.contains("Leave the yard"), "Clinic guidance still applies at intake")
     await key(KEY_E)
     check(scene.state.district.briefed, "Clinic intake briefs a character who walked out of the yard")
     await move_axis(pawn, 2, 5.2)
