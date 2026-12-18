@@ -29,6 +29,10 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     yard._box(self, Vector3(-26.6, 0.012, 47.0), Vector3(17.6, 0.024, 4.7), "#4e5551")
     yard._box(self, Vector3(-35.06, 1.55, 47.5), Vector3(0.35, 3.1, 17.0), "#62625a", true)
     for edge in [39.1, 55.9]:
+        if edge<40 and yard.connected:
+            for x in [-32.5,-18.14]:
+                yard._box(self,Vector3(x,1.55,edge),Vector3(5 if x<-30 else 1.8,3.1,.38),"#62625a",true)
+            continue
         yard._box(self, Vector3(-26.2, 1.55, edge), Vector3(17.8, 3.1, 0.38), "#62625a", true)
     yard._box(self, Vector3(-17.2, 1.55, 41.45), Vector3(0.38, 3.1, 4.7), "#63685d", true)
     yard._box(self, Vector3(-17.2, 1.55, 53.1), Vector3(0.38, 3.1, 5.8), "#63685d", true)
@@ -40,8 +44,14 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
 
     for home in snapshot.homes:
         var at := _point(home.at)
-        _build_home(yard, at)
-        home_signs.push_back(_sign(yard, self, "", at + Vector3(0, 2.78, 2.97)))
+        if yard.connected and home_signs.size() < 2:
+            var label := _sign(yard,self,"",Vector3(-24.6,2.4+3.2*home_signs.size(),44.87))
+            label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+            label.pixel_size = .004
+            home_signs.push_back(label)
+        else:
+            _build_home(yard, at)
+            home_signs.push_back(_sign(yard, self, "", at + Vector3(0, 2.78, 2.97)))
     _build_assembly(yard, _point(snapshot.lamps_station), _point(snapshot.shelves_station))
     _sign(yard, self, "CIVIC PLAZA  →", Vector3(-18.75, 2.83, 47.0))
     update_model(snapshot)

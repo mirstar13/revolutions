@@ -24,9 +24,24 @@ func build(host: Node3D) -> void:
         facade(Vector3(side*6.45,0,8.52),3,3,1,"brick" if side>0 else "stone",true,2.66)
     for x in [-6.45,6.45]:
         yard._collision_box(self,Vector3(x,5.4,8.24),Vector3(7.98,7.2,.56))
-    yard._collision_box(self,Vector3(4.2,2.91,9.2),Vector3(3.1,.12,1.36))
+    if not yard.connected:
+        yard._collision_box(self,Vector3(4.2,2.91,9.2),Vector3(3.1,.12,1.36))
     yard._collision_box(self,Vector3(-2.75,3.08 if yard.connected else 2.91,25.38),Vector3(3.1,.12,1.36))
-    portal(Vector3(4.2,0,8.64),1,"04   /   VELIN WORKS")
+    if yard.connected:
+        signboard(Vector3(5.5,2.28,8.68),"04   /   STAIRS  ↑",2.32)
+        for z in [11.2,14.2,17.2,20.18]:
+            box(Vector3(3.08,4.93,z),Vector3(.26,3.67,.24),"steel")
+        for z in [12.69,15.69,18.69]:
+            box(Vector3(3.01,5.55,z),Vector3(.12,1.57,2.45),"glass")
+            for dx in [-.82,0,.82]:
+                box(Vector3(2.94,5.55,z+dx),Vector3(.09,1.6,.074),"steel")
+        for x in [4.71,7.88]:
+            window(Vector3(x,5.41,20.48),1,true)
+        signboard(Vector3(6.6,4.11,20.53),"VELIN WORKS   /   04",4.2)
+        box(Vector3(6.6,3.12,20.31),Vector3(7.23,.33,.32),"teal")
+        strip(Vector3(6.64,2.91,18.8),2.16)
+    else:
+        portal(Vector3(4.2,0,8.64),1,"04   /   VELIN WORKS")
     for x in [7.6,8.9]:
         model("fan",Vector3(x,2.1,8.6)).scale=Vector3.ONE*.74
     for x in [3.3,9.5]:
@@ -71,12 +86,21 @@ func build(host: Node3D) -> void:
     # Continuous row above the open ground-floor addresses.
     for i in 3:
         var x: float = -22.1-5.1*i
+        if i < 2 and yard.connected:
+            facade(Vector3(x,6.52,44.54),2,1,1,["ochre","lime"][i],false,2.55)
+            for y in [1.71,4.91]:
+                if i==0: window(Vector3(-21.9,y,44.81),1,true,true)
+                box(Vector3(-24.6,y+.69,44.79),Vector3(1.86,.42,.13),"teal")
+            if i==1:
+                window(Vector3(-28.2,4.88,44.81),1,false)
+                box(Vector3(-28.2,3.19,44.92),Vector3(3.24,.15,.86),"teal")
+            continue
         facade(Vector3(x,3.29,44.54),2,2,1,["ochre","lime","brick"][i],false,2.55)
         for dx in [-1.52,1.52]:
             box(Vector3(x+dx,1.48,44.65),Vector3(1.31,2.96,.07),"lime")
             window(Vector3(x+dx,1.61,44.7),1,i==0,false)
         box(Vector3(x,3.14,44.7),Vector3(5.1,.24,.63),"teal")
-    signboard(Vector3(-27.2,3.14,45.09),"COURT   /   1 – 2",2.5)
+    if not yard.connected: signboard(Vector3(-27.2,3.14,45.09),"COURT   /   1 – 2",2.5)
     var a := Vector3(-32.8,7,45.9)
     var b := Vector3(-20,6.6,46)
     cable(a,b)
@@ -154,7 +178,7 @@ func build(host: Node3D) -> void:
             box(Vector3(x,1.9+i*.12,48.94),Vector3(.57,.042,.04),"linen")
     strip(Vector3(0,3.14,48.76),1.96,false)
     for x in [-22.1,-27.2,-32.3]:
-        strip(Vector3(x,3,44.94),.77,true,4.1)
+        strip(Vector3(-28.2 if yard.connected and x==-27.2 else x,3.05,44.94),.77,true,4.1)
         for i in 3:
             box(Vector3(x+.97+i*.17,.65,44.91),Vector3(.18,.5+i*.18,.024),"patch")
     box(Vector3(-27.2,4.76,44.92),Vector3(1.86,.13,.54),"wood")

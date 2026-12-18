@@ -125,6 +125,11 @@ struct Edition {
 impl Edition {
     fn matches(&self, s: &Scenario) -> bool {
         s.spatial.as_ref() == Some(&self.layout)
+            && self.layout.geometry.as_ref().is_none_or(|g| {
+                s.neighborhood
+                    .as_ref()
+                    .is_some_and(|n| g.lanes.iter().all(|l| n.paths.contains(l)))
+            })
             && self.quay.room.location == Some(self.quay.location.id)
             && s.locations.contains(&self.quay.location)
             && s.encounters.as_slice() == std::slice::from_ref(&self.quay.encounter)
@@ -257,6 +262,21 @@ fn build(seed: u64, manifest: Manifest) -> Result<World> {
                 "../../../scenarios/velin_public_sentiment_v2.toml"
             ))?)?
     };
+
+    if let Some(geometry) = &manifest.spatial.geometry {
+        let paths = &mut scenario
+            .neighborhood
+            .as_mut()
+            .ok_or("missing neighborhood")?
+            .paths;
+        for lane in &geometry.lanes {
+            let path = paths
+                .iter_mut()
+                .find(|p| p.activity == lane.activity)
+                .ok_or("missing street lane")?;
+            *path = lane.clone();
+        }
+    }
 
     if manifest.campaign.version >= 4 {
         let condition = scenario

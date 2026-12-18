@@ -6,6 +6,9 @@ var links := {}
 var last := [{}, {}]
 var accepted := 0
 var rejected := 0
+var last_feet := Vector3.INF
+var last_look := Vector2.ZERO
+var probe := PhysicsShapeQueryParameters3D.new()
 
 static func metres(cm: Array) -> Vector3:
     return Vector3(cm[0], cm[1], cm[2]) * .01
@@ -17,7 +20,7 @@ func build(game: Node3D) -> void:
         if not geometry.openings.has(link.id): continue
         var opening: Dictionary = geometry.openings[link.id]
         links[link.id] = {"a":link.ends[0].space, "b":link.ends[1].space,
-            "at":metres(opening.center), "sign":int(opening.normal_z), "half":opening.width*.005}
+            "at":metres(opening.center), "sign":int(opening.normal_z), "half":opening.width*.005, "run":opening.run*.01}
     for definition in layout.rooms:
         if not geometry.rooms.has(definition.id): continue
         var placement: Dictionary = geometry.rooms[definition.id]
@@ -48,12 +51,43 @@ func follow(pawn: CharacterBody3D, delta: float) -> void:
         var here: Vector3 = floor.to_local(pawn.global_position)
         for door in floor.doors:
             clearance = minf(clearance,here.distance_to(door.at))
+    for link in links.values():
+        if link.run == 0: continue
+        var bottom: Vector3 = link.at + Vector3(0,-link.at.y,link.run)
+        var point := Geometry3D.get_closest_point_to_segment(pawn.global_position,bottom,link.at)
+        clearance = minf(clearance,point.distance_to(pawn.global_position))
     var open := smoothstep(1.65,4.7,clearance)
     var boom: SpringArm3D = pawn.chase_arm
     boom.rotation.x = lerpf(-.065,-.22,open)
     boom.position.y = lerpf(.18,.30,open)
     var desired := lerpf(1.48,3.2,open)
     boom.spring_length = minf(desired, boom.get_hit_length() + delta*4.5)
+    var look := Vector2(pawn.rotation.y,pawn.head.rotation.x)
+    if pawn.third_person and last_feet.is_finite():
+        # Predict corners during a turn. Begin retracting before the camera
+        # reaches a wall. The actual SpringArm cast still has final say.
+        var motion := pawn.global_position - last_feet
+        var turn := Vector2(angle_difference(last_look.x,look.x), look.y-last_look.y)
+        if motion.length_squared()+turn.length_squared() > .000001:
+            probe.collision_mask = boom.collision_mask
+            probe.exclude = [pawn.get_rid()]
+            probe.shape = boom.shape
+            var space := pawn.get_world_3d().direct_space_state
+            var length := boom.get_hit_length()
+            for ahead in [1,3,6,9,12,16]:
+                var aim: Vector2 = look+turn*ahead
+                var yaw := Basis(Vector3.UP,aim.x)
+                var head := yaw * Basis(Vector3.RIGHT,aim.y)
+                var origin: Vector3 = pawn.global_position + motion*ahead + yaw*pawn.head.position
+                probe.transform = Transform3D(Basis.IDENTITY,origin+head*boom.position)
+                probe.motion = head*boom.basis.z*desired
+                var hit := space.cast_motion(probe)
+                if hit.size() != 2 or hit[0] == 1: continue
+                var limit := maxf(0,desired*hit[0]-boom.margin)
+                if limit < length:
+                    boom.spring_length = minf(boom.spring_length,lerpf(length,limit,1.0/ahead))
+    last_feet = pawn.global_position
+    last_look = look
 
 func door_at(at: Vector3) -> Dictionary:
     for floor in rooms.values():

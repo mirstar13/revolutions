@@ -27,12 +27,15 @@ pub struct Opening {
     pub center: [i32; 3],
     pub normal_z: i32,
     pub width: i32,
+    #[serde(default)]
+    pub run: i32,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Geometry {
     pub rooms: BTreeMap<String, Placement>,
+    pub lanes: Vec<neighborhood::StreetPath>,
     pub openings: BTreeMap<String, Opening>,
 }
 
@@ -54,7 +57,10 @@ impl Geometry {
                 .iter_mut()
                 .find(|c| &c.id == name)
                 .ok_or("missing passage")?;
-            if !matches!(opening.normal_z, -1 | 1) || !(120..=500).contains(&opening.width) {
+            if !matches!(opening.normal_z, -1 | 1)
+                || !(120..=500).contains(&opening.width)
+                || !(0..=1200).contains(&opening.run)
+            {
                 return Err("invalid aperture".into());
             }
             for end in &mut link.ends {
@@ -127,6 +133,14 @@ impl SpatialLayout {
         let [bx, by, bz] = after.map(i64::from);
         let entry = (z - az) * sign;
         let exit = (bz - z) * sign;
+        let floor = |sample_z: i64| {
+            let run = i64::from(aperture.run);
+            if run == 0 {
+                return y;
+            }
+            let down = ((z - sample_z) * i64::from(aperture.normal_z)).clamp(0, run);
+            y - down * y / run
+        };
         // A 3 cm band absorbs rounding and edge jitter. Limit the sweep
         // before interpolating, including for untrusted i32 endpoints.
         if entry < 3
@@ -134,8 +148,8 @@ impl SpatialLayout {
             || entry + exit > 90
             || (ax - bx).abs() > 90
             || (ay - by).abs() > 90
-            || !(y - 20..=y + 100).contains(&ay)
-            || !(y - 20..=y + 100).contains(&by)
+            || !(floor(az) - 20..=floor(az) + 100).contains(&ay)
+            || !(floor(bz) - 20..=floor(bz) + 100).contains(&by)
             || ((ax - x) * exit + (bx - x) * entry).abs() * 2
                 > (i64::from(aperture.width) - 50) * (entry + exit)
         {

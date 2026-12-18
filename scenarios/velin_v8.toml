@@ -9,3 +9,34 @@ half_turn = true
 center = [-275, 0, 2600]
 normal_z = 1
 width = 210
+
+[rooms."court.1"]
+origin = [0, 0, -140]
+[rooms."court.2"]
+origin = [0, 320, -140]
+[rooms."workshop.office"]
+origin = [0, 320, 0]
+
+[openings."court.entry"]
+center = [-2820, 0, 4460]
+normal_z = -1
+width = 210
+
+# Stair planes are at the crest. Each flight descends towards +Z.
+[openings."court.stairs"]
+center = [-2820, 320, 3740]
+normal_z = -1
+width = 200
+run = 480
+[openings."workshop.stairs"]
+center = [425, 320, 1100]
+normal_z = -1
+width = 200
+run = 480
+
+# Keep the workshop forecourt lane clear of the new flight.
+[[lanes]]
+activity = "WorkshopShift"
+start = { x = 672, z = 1030 }
+end = { x = 672, z = 1430 }
+slots = 4

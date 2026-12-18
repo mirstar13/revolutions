@@ -14,6 +14,18 @@ var batch: Node3D
 func build(yard: Node3D, snapshot: Dictionary) -> void:
     desk = _point(snapshot.layout.desk)
     bench = _point(snapshot.layout.bench)
+    if yard.walk:
+        # The upper benches already own their collisions. Show packed stock there.
+        desk_status = _sign("", Vector3.ZERO)
+        bench_status = _sign("", Vector3.ZERO)
+        desk_status.hide()
+        bench_status.hide()
+        batch = CrateModel.instantiate() as Node3D
+        batch.position = yard.walk.district("workshop.office", bench+Vector3(-.69,.99,0))
+        batch.scale = Vector3.ONE*.45
+        add_child(batch)
+        update_model(snapshot)
+        return
     yard._collision_box(self, desk + Vector3(0, 0.53, 0.32), Vector3(1.7, 1.06, 0.6))
     var shift_desk := WorkbenchModel.instantiate() as Node3D
     shift_desk.position = desk + Vector3(0, 0, 0.32)
@@ -58,6 +70,7 @@ func update_model(snapshot: Dictionary) -> void:
     batch.visible = model.status in ["PackBatch", "ReturnToDesk"]
 
 func contact(yard: Node3D) -> String:
+    if yard.walk and not yard.interior: return ""
     if model.status == "PackBatch" and yard._near(bench, model.use_cm * 0.01) and yard._visible_target(bench + Vector3.UP*yard.pawn.position.y):
         return "PackBatch"
     if at_desk(yard):
@@ -71,4 +84,5 @@ func can_cancel(yard: Node3D) -> bool:
     return model.status in ["PackBatch", "ReturnToDesk"] and at_desk(yard)
 
 func at_desk(yard: Node3D) -> bool:
+    if yard.walk and not yard.interior: return false
     return yard._near(desk, model.use_cm * 0.01) and yard._visible_target(desk + Vector3.UP*yard.pawn.position.y)

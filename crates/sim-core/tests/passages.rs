@@ -78,3 +78,71 @@ fn directional_sweep_validates_floor_span_source_and_replay() {
     bad["scenario"]["spatial"]["geometry"]["openings"]["clinic.entry"]["center"][1] = 100.into();
     assert!(World::from_snapshot(&serde_json::to_vec(&bad).unwrap()).is_err());
 }
+
+fn walk(link: &str, before: [i32; 3], after: [i32; 3]) -> Command {
+    Command::Passage(Passage {
+        connection: link.into(),
+        before,
+        after,
+        follower: false,
+    })
+}
+
+#[test]
+fn the_pavement_below_a_flight_is_not_its_landing_or_desk() {
+    let mut w = campaign::velin(42).unwrap();
+    let claim = Command::Workshop {
+        action: WorkshopAction::ClaimShift,
+        at: YardPoint { x: 660, z: 1130 },
+    };
+    reject(&mut w, claim.clone());
+    reject(
+        &mut w,
+        walk("workshop.stairs", [425, 0, 1106], [425, 0, 1094]),
+    );
+    reject(
+        &mut w,
+        walk("court.stairs", [-2820, 316, 3746], [-2820, 320, 3734]),
+    );
+    send(
+        &mut w,
+        walk("workshop.stairs", [425, 316, 1106], [425, 320, 1094]),
+    )
+    .unwrap();
+    send(&mut w, claim).unwrap();
+    send(
+        &mut w,
+        walk("workshop.stairs", [425, 320, 1094], [425, 316, 1106]),
+    )
+    .unwrap();
+    send(
+        &mut w,
+        walk("court.entry", [-2820, 0, 4466], [-2820, 0, 4454]),
+    )
+    .unwrap();
+    reject(
+        &mut w,
+        walk("court.stairs", [-2820, 0, 3746], [-2820, 0, 3734]),
+    );
+    send(
+        &mut w,
+        walk("court.stairs", [-2820, 316, 3746], [-2820, 320, 3734]),
+    )
+    .unwrap();
+    reject(
+        &mut w,
+        walk("court.entry", [-2820, 0, 4454], [-2820, 0, 4466]),
+    );
+    send(
+        &mut w,
+        walk("court.stairs", [-2820, 320, 3734], [-2820, 316, 3746]),
+    )
+    .unwrap();
+    send(
+        &mut w,
+        walk("court.entry", [-2820, 0, 4454], [-2820, 0, 4466]),
+    )
+    .unwrap();
+    assert_eq!(w.space(PersonId(1)), Some("clinic.street"));
+    assert_eq!(w, w.replay().unwrap());
+}

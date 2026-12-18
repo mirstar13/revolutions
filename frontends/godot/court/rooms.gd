@@ -58,19 +58,24 @@ func furnish(host: Node3D, room: Dictionary, state: Dictionary, links := {}) -> 
     var depth := hi.z-lo.z
     var h: float = plan.height
     var tall: bool = room.id=="court.1"
-    var roof := h*2 if tall else h
+    var roof := h*2 if tall and not connected else h
     # The street slab already supports the clinic. The thin finish sits above paving.
     if connected and plan.builder == "clinic":
         box(center-Vector3.UP*.02, Vector3(w,.05,depth), "stone")
         entrance(links["clinic.entry"], lo.x, hi.x, h, "CANAL   /   02")
+    elif connected and not tall:
+        var name := "workshop.stairs" if plan.builder == "works" else "court.stairs"
+        flight(links[name],lo,hi)
     else:
         box(center-Vector3.UP*.1,Vector3(w,.2,depth),"wood" if plan.builder=="home" else "stone",true)
-    box(center+Vector3.UP*(roof+.1),Vector3(w,.2,depth),"stone",true)
+        if connected: entrance(links["court.entry"], lo.x, hi.x, h, "COURT   /   01 – 02")
+    if not (connected and tall):
+        box(center+Vector3.UP*(roof+.1),Vector3(w,.2,depth),"stone",true)
     for side in [-1,1]:
         var x: float = center.x+side*w*.5
         var z: float = center.z+side*depth*.5
         box(Vector3(x,roof*.5,center.z),Vector3(.2,roof,depth),plan.wall,true)
-        var open_face: bool = connected and side == 1 and plan.builder == "clinic"
+        var open_face: bool = connected and side == 1 and (tall or plan.builder == "clinic")
         if not open_face:
             box(Vector3(center.x,roof*.5,z),Vector3(w,roof,.2),plan.wall,true)
         for y in [.08,.66,1.26,h-.12]:
@@ -129,7 +134,7 @@ func entrance(link: Dictionary, left: float, right: float, height: float, captio
         box(at+Vector3(side*(half+.07),1.48,.22), Vector3(.076,.5,.04),"paint")
     signboard(at+Vector3(0,2.82,.22),caption,2.66)
     signboard(at+Vector3(0,2.82,-.22),"EXIT   ↓",1.58,-1)
-    sliding_door(at,half*2)
+    sliding_door(at,half*2,1 if at.x-left < right-at.x else -1)
 
 func lamp(at: Vector3) -> void:
     box(at,Vector3(1.48,.14,.4),"steel")
@@ -173,13 +178,18 @@ func partition(x: float, z: float, left: float, right: float) -> void:
     sliding_door(Vector3(x,0,z+.14))
 
 func works(state: Dictionary, _room: Dictionary) -> void:
-    box(Vector3(6.6,.01,14.1),Vector3(1.65,.02,1.9),"steel")
-    for x in [5.8,7.4]:
-        for i in 7:
-            box(Vector3(x,.026,13.3+i*.25),Vector3(.16,.015,.14),"ochre").rotation.y=.38
-    signboard(Vector3(6.6,3.21,14.8),"↓   STREET",1.94,-1)
-    for x in [5.86,7.34]:
-        pipe(Vector3(x,3.39,14.8),Vector3(x,4.08,14.8),.025,"steel")
+    if connected:
+        signboard(Vector3(4.32,2.52,10.94),"↓   STREET",1.86,-1)
+        for x in [3.54,5.1]:
+            pipe(Vector3(x,2.74,10.94),Vector3(x,4.08,10.94),.025,"steel")
+    else:
+        box(Vector3(6.6,.01,14.1),Vector3(1.65,.02,1.9),"steel")
+        for x in [5.8,7.4]:
+            for i in 7:
+                box(Vector3(x,.026,13.3+i*.25),Vector3(.16,.015,.14),"ochre").rotation.y=.38
+        signboard(Vector3(6.6,3.21,14.8),"↓   STREET",1.94,-1)
+        for x in [5.86,7.34]:
+            pipe(Vector3(x,3.39,14.8),Vector3(x,4.08,14.8),.025,"steel")
     sites["shift.staff"]=Vector3(6.6,0,10.3)
     furniture("bench",Vector3(6.6,0,11.3),Vector3(1.9,.95,.8),"shift.desk")
     model("monitor",Vector3(6,.94,11.3),.32)
@@ -188,13 +198,15 @@ func works(state: Dictionary, _room: Dictionary) -> void:
         var z: float = 10.1+i*2.4
         box(Vector3(6.6,3.91,z),Vector3(7,.25,.25),"steel")
         for x in [3.4,9.8]:
+            if connected and x<4 and i>0: continue
             box(Vector3(x,1.92,z),Vector3(.23,3.84,.23),"steel")
     for x in [3.8,4.2,9.3]:
         pipe(Vector3(x,3.54,8.94),Vector3(x,3.54,15.65),.11)
     model("fan",Vector3(6.6,3.29,9))
     shelf(Vector3(4.54,0,9.35))
     for i in 3:
-        furniture("crate",Vector3(3.92,0,11.5+i),Vector3(.9,.86,.9),"stock."+str(i))
+        var at := Vector3(3.94+i,0,19.65) if connected else Vector3(3.92,0,11.5+i)
+        furniture("crate",at,Vector3(.9,.86,.9),"stock."+str(i))
     if state.campaign.version==3: return
     furniture("bench",Vector3(8.9,0,18.8),Vector3(1.8,.93,.76),"shift.pack")
     signboard(Vector3(8.56,2,20.04),"PACKING",2,-1)
@@ -285,8 +297,13 @@ func home(state: Dictionary,room: Dictionary) -> void:
     var cabinet: Dictionary = state.inventory.containers.filter(func(c): return c.id==locker)[0]
     var at := Vector3(cabinet.at.x,0,cabinet.at.z)*.01
     sites["locker."+str(locker)] = at
-    yard._collision_box(self,at+Vector3.UP*.41,Vector3(1,.82,.64))
-    if lower:
+    if not connected: yard._collision_box(self,at+Vector3.UP*.41,Vector3(1,.82,.64))
+    if connected:
+        if not lower:
+            lamp(Vector3(-28.2,2.87,38.5))
+            signboard(Vector3(-28.2,1.63,37.22),"02   LANDING",2)
+            strip(Vector3(-28.2,2.2,37.6),.83)
+    elif lower:
         portal(Vector3(-28.2,0,45.79),-1,"COURT")
         stairs(Vector3(-28.2,0,43.6))
         box(Vector3(-22.8,3.3,41.5),Vector3(7.6,.2,9),"stone",true)
@@ -299,11 +316,12 @@ func home(state: Dictionary,room: Dictionary) -> void:
     for offset in [0,.28,.66]:
         box(Vector3(-24.4+offset,1.6,41.09),Vector3(.38,.47+offset,.016),"patch")
     for z in [38.54,45.22]:
+        if connected and not lower and z<40: continue
         box(Vector3(-26.6,1.6,z),Vector3(.16,3.2,3.08 if z<40 else 1.56),plan.dado,true)
     partition(-23.56,41,-26.6,-19)
     furniture("bed",Vector3(-20.32,0,38.78),Vector3(1.23,.7,2.1),"sleep."+id)
     box(Vector3(-20.32,.62,39.14),Vector3(1.13,.14,1.04),"rust" if lower else "teal")
-    shelf(Vector3(-25.26,0,37.53))
+    shelf(Vector3(-24.68 if connected and not lower else -25.26,0,37.53))
     var table := Vector3(-21.86 if lower else -22.83,0,44.21)
     box(table+Vector3.UP*.79,Vector3(1.66,.1,.87),"wood")
     yard._collision_box(self,table+Vector3.UP*.42,Vector3(1.66,.84,.87))
@@ -355,3 +373,65 @@ func home(state: Dictionary,room: Dictionary) -> void:
         box(Vector3(-21.9+dx,1.72,45.55),Vector3(.34,2.1,.08),"linen")
     for i in 7:
         box(Vector3(-21.13+i*.11,.52,37.31),Vector3(.085,.72,.24),"steel")
+
+# Build from the upper room, down through the floor. All support surfaces
+# meet at the two walk heights. The opening is also visible from below.
+func flight(link: Dictionary, lo: Vector3, hi: Vector3) -> void:
+    var top := to_local(link.at)
+    var half: float = link.half
+    var run: float = link.run
+    var rise: float = link.at.y
+    var foot := top+Vector3(0,-rise,run)
+    var finish := "wood" if plan.builder == "home" else "steel"
+    var left := top.x-half
+    var right := top.x+half
+    for rect in [
+        Rect2(lo.x,lo.z,hi.x-lo.x,top.z-lo.z),
+        Rect2(lo.x,foot.z,hi.x-lo.x,hi.z-foot.z),
+        Rect2(lo.x,top.z,left-lo.x,run),
+        Rect2(right,top.z,hi.x-right,run)
+    ]:
+        var mid: Vector2 = rect.get_center()
+        box(Vector3(mid.x,-.1,mid.y),Vector3(rect.size.x,.2,rect.size.y),finish,true)
+    # Exact ramp, top face on the line through both landings.
+    var support := StaticBody3D.new()
+    support.set_meta("walk_slope", true)
+    add_child(support)
+    support.rotation.x = atan2(rise,run)
+    support.position = (foot+top)*.5-support.basis.y*.075
+    yard._collision_box(support,Vector3.ZERO,Vector3(half*2,.15,foot.distance_to(top)))
+    var count := roundi(rise/.2)
+    for i in count:
+        var edge := foot.lerp(top,float(i)/count)
+        box(edge+Vector3(0,.1,-.15),Vector3(half*2,.2,.3),"stone")
+        box(edge+Vector3(0,.2,-.04),Vector3(half*2,.015,.08),"rust")
+    # Enclose the stringers up to the floor, then fence the void above.
+    for side in [-1,1]:
+        var x: float = half*side
+        var post := Vector3(x,0,0)
+        box((foot+top)*.5+post,Vector3(.12,rise,run),plan.dado,true)
+        var grip := post*.88+Vector3.UP*.98
+        pipe(foot+grip,top+grip,.046,"steel")
+        for j in 9:
+            var base_at := foot.lerp(top,float(j)/8.0)+post*.88
+            pipe(base_at,base_at+Vector3.UP*.98,.026,"steel")
+        guard(top+post,top+post+Vector3.BACK*run)
+    guard(Vector3(left,0,foot.z),Vector3(right,0,foot.z))
+    box(top-Vector3(0,rise*.5,.09),Vector3(half*2,rise-.02,.18),plan.dado,true)
+    if plan.builder=="works":
+        signboard(Vector3(top.x,-.38,foot.z+.12),"04   /   VELIN WORKS   ↑",2.78)
+        strip(Vector3(top.x,-.71,foot.z+.12),1.68,true,4)
+        # Keep the sign and tube above an adult approaching the first tread.
+        for x in [3.4,9.79]:
+            for z in [9.18,19.86]:
+                box(Vector3(x,-1.7,z),Vector3(.3,3,.3),"steel",true)
+
+func guard(a: Vector3,b: Vector3) -> void:
+    var span := (b-a).abs()
+    var posts := ceili(span.length()/.45)
+    for i in posts+1:
+        var at := a.lerp(b,float(i)/posts)
+        pipe(at,at+Vector3.UP*1.03,.026,"steel")
+    for h in [.49,1.03]:
+        pipe(a+Vector3.UP*h,b+Vector3.UP*h,.045,"steel")
+    yard._collision_box(self,(a+b)*.5+Vector3.UP*.53,span+Vector3(.09,1.06,.09))

@@ -440,6 +440,21 @@ impl World {
             {
                 return Err("enter the clinic for service".into());
             }
+            if here.is_none()
+                && matches!(
+                    input.command,
+                    Command::Workshop { .. }
+                        | Command::Inventory {
+                            transfer: InventoryTransfer {
+                                container: ContainerId(2 | 3),
+                                ..
+                            },
+                            ..
+                        }
+                )
+            {
+                return Err("enter the room to use that station".into());
+            }
         }
         let Some(space) = interiors.get(&input.actor) else {
             return Ok(());

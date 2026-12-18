@@ -22,6 +22,7 @@ var pawn: Pawn
 var model: Dictionary
 var district_model: Dictionary
 var connected := false
+var walk
 var interior := false
 var block: ClinicBlock
 var player_look := {}

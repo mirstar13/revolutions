@@ -201,7 +201,7 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
             yard.companion.show_in_space(not spaces.room or follows, previous != state.get("space", "") or restored, spaces.room)
     yard.update_model(state.yard)
     yard.update_inventory(state.get("inventory", {}))
-    if yard.inventory:
+    if yard.inventory and not spaces.walk:
         for id in yard.inventory.cabinets:
             yard.inventory.cabinets[id].position.y = spaces.room.base if spaces.room and spaces.room.locker==id else 0
     spaces.project(self)

@@ -76,7 +76,10 @@ func mount(game: Node3D, restored: bool) -> void:
         walk.build(game)
         room = walk.rooms.get(state.space)
         if room:
-            yard.pawn.reset_at(room.to_global(Vector3(2.75,.02,27.8)))
+            var arrival := {"clinic.intake":Vector3(2.75,.02,27.8),"court.1":Vector3(-28.2,.02,44.55),
+                "court.2":Vector3(-28.2,.02,38),"workshop.office":Vector3(4.25,.02,10.45)}
+            yard.pawn.reset_at(room.to_global(arrival[state.space]))
+    yard.walk = walk
     yard.interior = physical and room != null
     if state.has("spatial"):
         var layout: Dictionary = state.spatial
@@ -181,7 +184,7 @@ func interact(game: Node3D, key := 0) -> String:
     if room.locker:
         var use: Dictionary = yard.inventory.interaction(yard,room.locker)
         if key==KEY_E and use.has("transfer"):
-            game._receive(game.bridge.inventory_action(JSON.stringify(use.transfer),roundi(at.x*100),roundi(at.z*100)))
+            game._receive(game.bridge.inventory_action(JSON.stringify(use.transfer),roundi(local_point(at).x*100),roundi(local_point(at).z*100)))
         return use.get("hint","")
     var action := ""
     if room.sites.has("shift.desk"):

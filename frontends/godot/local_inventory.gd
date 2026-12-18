@@ -17,6 +17,8 @@ func build(yard: Node3D, view: Dictionary) -> void:
     for container in view.containers:
         var id := int(container.id)
         var at := _point(container.at)
+        if yard.walk and id in [2,3]:
+            at = yard.walk.district("court."+str(id-1),at)
         var fixture: PackedScene = Counter if container.has("sale") else Locker
         var cabinet := fixture.instantiate() as Node3D
         cabinet.position = at
@@ -76,9 +78,9 @@ func _point(point: Dictionary) -> Vector3:
 
 func interaction(yard: Node3D, only := 0) -> Dictionary:
     for container in model.containers:
-        var at := _point(container.at)
         if only and container.id != only: continue
-        at.y = cabinets[int(container.id)].global_position.y
+        if not only and yard.walk and container.id in [2,3]: continue
+        var at := cabinets[int(container.id)].global_position
         if not yard._near(at, container.use_cm * 0.01) or not yard._visible_target(at):
             continue
         if model.carried != null and container.can_store:

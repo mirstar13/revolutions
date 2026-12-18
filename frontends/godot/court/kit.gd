@@ -148,7 +148,7 @@ func portal(at: Vector3, side: int, caption: String) -> void:
     box(at+Vector3(0,2.91,.56*side),Vector3(3.1,.12,1.36),"steel")
     box(at+Vector3(0,2.82,.91*side),Vector3(1.1,.05,.1),"light")
 
-func sliding_door(at: Vector3, width := 1.6) -> void:
+func sliding_door(at: Vector3, width := 1.6, towards := -1) -> void:
     var panel := StaticBody3D.new()
     panel.set_meta("passage", true)
     add_child(panel)
@@ -159,7 +159,7 @@ func sliding_door(at: Vector3, width := 1.6) -> void:
         box(Vector3(0,1.65,.05*side),Vector3(1.14,.72,.025),"glass",false,panel)
         box(Vector3(.61,.95,.1*side),Vector3(.065,.4,.07),"linen",false,panel)
     box(at+Vector3.UP*(h+.07),Vector3(width*2,.12,.18),"steel")
-    doors.append({"panel":panel,"at":at,"open":false,"moving":false,"width":width,"fraction":0.0})
+    doors.append({"panel":panel,"at":at,"open":false,"moving":false,"width":width,"fraction":0.0,"towards":towards})
 
 func door_at(at: Vector3) -> Dictionary:
     for d in doors:
@@ -219,7 +219,7 @@ func _physics_process(delta: float) -> void:
         if not d.open and obstructed(d): d.open = true
         var goal := 1.0 if d.open else 0.0
         d.fraction = move_toward(d.fraction,goal,delta/.43)
-        d.panel.position = d.at + Vector3.LEFT*((d.width+.03)*d.fraction)
+        d.panel.position = d.at + Vector3.RIGHT*((d.width+.03)*d.fraction*d.towards)
         d.moving = d.fraction != goal
         active = active or d.moving
     set_physics_process(active)

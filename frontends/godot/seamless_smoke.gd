@@ -47,7 +47,7 @@ func begin_measurement() -> void:
     previous_space = game.state.space
     people.clear()
     for id in game.population.bodies:
-        if id in [3,5]: people[id] = game.population.bodies[id].get_instance_id()
+        people[id] = game.population.bodies[id].get_instance_id()
     held = game.state.inventory.carried
     measured = true
 
@@ -59,7 +59,7 @@ func monitor() -> void:
     peak = maxf(peak,displacement)
     var motion := previous_camera.distance_to(camera.global_position)
     lens_peak = maxf(lens_peak, motion)
-    check(motion < .36,"Camera jumped %.3f m at %s (step %d)"%[motion,actor.position,steps])
+    check(motion < .36,"Camera jumped %.3f m at %s (step %d, yaw %.3f, pitch %.3f, arm %.2f)"%[motion,actor.position,steps,actor.rotation.y,actor.head.rotation.x,actor.chase_arm.get_hit_length()])
     check(game.yard.pawn.get_instance_id()==pawn_id and actor.reset_count==resets, "Same pawn without resets")
     check(displacement < .16 and actor.is_on_floor(), "Continuous support at %s after %s" % [actor.position,previous])
     check(camera.get_instance_id()==camera_id and actor.movement_enabled, "Continuous camera and controls")
@@ -86,6 +86,7 @@ func monitor() -> void:
 func face(x: float, z: float, pitch := -.07) -> void:
     var angle := atan2(actor.position.x-x,actor.position.z-z)
     var count := maxi(2,ceili(absf(angle_difference(actor.rotation.y,angle))/.043))
+    count = maxi(count,ceili(absf(actor.head.rotation.x-pitch)/.022))
     for i in count:
         var turn := angle_difference(actor.rotation.y,angle)
         var event := InputEventMouseMotion.new()
