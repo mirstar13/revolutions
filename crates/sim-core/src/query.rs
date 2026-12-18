@@ -191,8 +191,16 @@ impl World {
             .furniture
             .iter()
             .filter(|f| visible_site.is_none_or(|location| location == f.location))
-            .filter(|f| actor.is_none_or(|id| f.space.as_ref() == self.interiors.get(&id)))
+            .filter(|f| {
+                actor.is_none_or(|id| {
+                    f.space.as_ref() == self.interiors.get(&id)
+                        || self
+                            .spatial_layout()
+                            .is_some_and(|map| map.geometry.is_some() && f.location == map.district)
+                })
+            })
             .map(|f| FixtureView {
+                space: f.space.clone(),
                 id: f.id.clone(),
                 at: f.at,
                 radius_cm: f.contact.radius_cm,

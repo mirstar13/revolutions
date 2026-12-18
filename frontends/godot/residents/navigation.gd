@@ -11,11 +11,15 @@ var requests := 0
 var build_us := 0
 var path_us := 0
 var doors := []
+var frame := Transform3D.IDENTITY
+var walk
 
-func build(game: Node3D) -> void:
+func build(game: Node3D, id := "") -> void:
     var start := Time.get_ticks_usec()
-    space = game.state.space
-    var room = game.spaces.room
+    walk = game.spaces.walk
+    space = id if walk else game.state.space
+    var room = walk.rooms.get(space) if walk else game.spaces.room
+    frame = room.global_transform if room else Transform3D.IDENTITY
     base = room.base if room else 0.0
     pitch = .125 if room else .25
     doors = room.doors if room else []
@@ -25,8 +29,10 @@ func build(game: Node3D) -> void:
     if room:
         for record in game.state.spatial.rooms:
             if record.id == space:
-                lo = Vector2(record.min.x, record.min.z) * .01
-                hi = Vector2(record.max.x, record.max.z) * .01
+                var a: Vector3 = frame * (Vector3(record.min.x,0,record.min.z)*.01)
+                var b: Vector3 = frame * (Vector3(record.max.x,0,record.max.z)*.01)
+                lo = Vector2(minf(a.x,b.x),minf(a.z,b.z))
+                hi = Vector2(maxf(a.x,b.x),maxf(a.z,b.z))
     grid = AStarGrid2D.new()
     grid.region = Rect2i(Vector2i((lo / pitch).ceil()), Vector2i(((hi-lo) / pitch).floor()))
     grid.cell_size = Vector2.ONE * pitch
@@ -59,7 +65,7 @@ func build(game: Node3D) -> void:
     build_us += Time.get_ticks_usec() - start
 
 func point(cm: Dictionary) -> Vector3:
-    var at := Vector3(cm.x * .01, base, cm.z * .01)
+    var at := frame * Vector3(cm.x * .01, 0, cm.z * .01)
     at.y = height(at)
     return at
 

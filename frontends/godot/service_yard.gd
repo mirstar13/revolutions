@@ -21,6 +21,8 @@ signal courtyard_conversation(resident: int, at: Vector3, peer: Vector3)
 var pawn: Pawn
 var model: Dictionary
 var district_model: Dictionary
+var connected := false
+var interior := false
 var block: ClinicBlock
 var player_look := {}
 var companion_look := {}
@@ -62,7 +64,7 @@ var furniture: Dictionary[StringName, LoadFixture]
 var fixture_audio: FixtureAudio
 var furniture_model: Array
 
-func sync_furniture(view: Array, scatter := false, restored := false, height := 0.0) -> void:
+func sync_furniture(view: Array, scatter := false, restored := false, height := 0.0, walk = null) -> void:
     furniture_model = view
     var shown := {}
     for entry: Dictionary in view:
@@ -74,12 +76,15 @@ func sync_furniture(view: Array, scatter := false, restored := false, height := 
             fixture.configure_fixture(entry)
             add_child(fixture)
             fixture.position = Vector3(entry.at.x * 0.01, height + fixture.bounds.y * 0.5, entry.at.z * 0.01)
+            if walk and entry.has("space"):
+                fixture.position = walk.district(entry.space, fixture.position)
+                fixture.rotation.y = walk.rooms[entry.space].rotation.y
             fixture.collision_layer = 1
             if fixture_audio == null:
                 fixture_audio = FixtureAudio.new()
                 add_child(fixture_audio)
             fixture.impact.connect(fixture_audio.play_contact)
-            if height == 0: _sign(fixture.definition.label, fixture.position + Vector3.UP * (fixture.bounds.y * 0.5 + 0.35)).reparent(fixture, true)
+            if height == 0 and not entry.has("space"): _sign(fixture.definition.label, fixture.position + Vector3.UP * (fixture.bounds.y * 0.5 + 0.35)).reparent(fixture, true)
             furniture[id] = fixture
         if fixture.broken != entry.broken and scatter:
             fixture_audio.play_contact(fixture.position, fixture.definition.audio, 0.85)
@@ -448,11 +453,11 @@ func update_inventory(view: Dictionary) -> void:
     else:
         inventory.update_model(self, view)
 
-func companion_at_intake() -> bool:
+func companion_at_intake(site := Vector3.INF) -> bool:
     if companion == null or not companion.model.carrying or not companion.model.available_to_actor:
         return false
     var limit: float = companion.model.intake_cm * 0.01
-    var intake: Vector3 = block.intake
+    var intake: Vector3 = block.intake if not site.is_finite() else site
     return companion.position.distance_to(intake) <= limit and _near(companion.position, limit) and _visible_target(companion.position)
 
 func _interaction() -> String:
@@ -481,6 +486,9 @@ func _physics_process(delta: float) -> void:
         profile = DistrictAtmosphere.COURTYARD
         status_text = "WORKERS' QUARTER\nCondition %d / %d\n%s" % [model.own_health, model.max_health, block.quarter.status()]
     atmosphere.follow(profile, delta)
+    if interior:
+        pending_action = ""
+        return
     if hud.text != status_text:
         hud.text = status_text
     interactions.step(self, delta)

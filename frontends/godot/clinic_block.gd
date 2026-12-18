@@ -37,19 +37,20 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
         yard._box(self, Vector3(x, 2.8, 24), Vector3(6, 5.6, 7.6), "#777a6e", true)
         yard._box(self, Vector3(x, 3.45, 20.15), Vector3(4.5, 0.72, 0.12), "#b0a380")
         yard._box(self, Vector3(x, 0.6, 13), Vector3(3.2, 1.2, 0.85), "#53655c", true)
-    yard._box(self, intake + Vector3(0, 2.05, 4.4), Vector3(9.2, 4.1, 6), "#7b867d", true)
-    yard._box(self, intake + Vector3(0, 2.6, 0.6), Vector3(5.8, 0.22, 3.0), "#718b7f")
-    yard._box(self, intake + Vector3(0, 0.45, 0.25), Vector3(2.2, 0.9, 0.5), "#51625d", true)
-    status_light = yard._box(self, intake + Vector3(0, 1.65, 0.35), Vector3(1.05, 0.33, 0.19), "#dfac68")
-
-    status_sign = yard._sign("", intake + Vector3(0,1.97,.51))
+    if not yard.connected:
+        yard._box(self, intake + Vector3(0, 2.05, 4.4), Vector3(9.2, 4.1, 6), "#7b867d", true)
+        yard._box(self, intake + Vector3(0, 2.6, 0.6), Vector3(5.8, 0.22, 3.0), "#718b7f")
+        yard._box(self, intake + Vector3(0, 0.45, 0.25), Vector3(2.2, 0.9, 0.5), "#51625d", true)
+    var panel := Vector3(-.2,1.97,25.64) if yard.connected else intake + Vector3(0,1.97,.51)
+    status_light = yard._box(self, panel + Vector3(0,-.32,-.16), Vector3(1.05, 0.33, 0.19), "#dfac68")
+    status_sign = yard._sign("", panel)
     status_sign.reparent(self)
     status_sign.billboard = BaseMaterial3D.BILLBOARD_DISABLED
     status_sign.rotation.y = PI
     status_sign.pixel_size = .0054
     status_sign.outline_size = 2
 
-    yard._sign("WORKSHOP LOADING BAY", loading_bay + Vector3.UP * 1.85)
+    yard._sign("WORKSHOP LOADING BAY", loading_bay + Vector3.UP * 1.85).reparent(self)
     yard._box(self, loading_bay + Vector3.UP * 0.17, Vector3(1.35, 0.34, 1.04), "#666056")
     crate_model = CrateModel.instantiate() as Node3D
     crate_model.position = loading_bay + Vector3.UP * 0.34
@@ -177,7 +178,7 @@ func update_quarter(yard: Node3D, view: Dictionary) -> void:
         quarter.update_model(view)
 
 func contact(yard: Node3D) -> String:
-    if yard._near(intake, model.use_cm * 0.01) and yard._visible_target(intake):
+    if not yard.connected and yard._near(intake, model.use_cm * 0.01) and yard._visible_target(intake):
         if yard.companion_at_intake():
             return "DeliverTogether"
         if model.carrying > 0:

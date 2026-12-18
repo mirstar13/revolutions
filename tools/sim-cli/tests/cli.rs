@@ -471,11 +471,11 @@ fn historical_v5_velin_1000_day_digest() {
 }
 
 #[test]
-fn current_v7_velin_1000_day_digest() {
+fn historical_v7_velin_1000_day_digest() {
     check_millennium(
-        "velin",
+        "velin-v7",
         "VELIN_MILLENNIUM_SAVE",
-        sim_core::campaign::velin(42).unwrap(),
+        sim_core::campaign::velin_v7(42).unwrap(),
         "7fb75fa488b9c32b6338d7dcb24ecb0c6bfb58f2eb5dff2224b580b78d3eab1b",
     );
 }
@@ -521,7 +521,7 @@ fn resident_carrying_a_borrowed_case() {
         ContainerId, Controller, Envelope, InventoryAction, InventoryTransfer, ItemId, PersonId,
         YardPoint,
     };
-    let mut world = sim_core::campaign::velin(42).unwrap();
+    let mut world = sim_core::campaign::velin_v7(42).unwrap();
     let actor = PersonId(2);
     world.advance(1).unwrap();
     assert!(world.routine(actor).unwrap().courtyard_day);
@@ -558,7 +558,7 @@ fn resident_clinic_handover() {
     use sim_core::{
         Command, Controller, Envelope, InstitutionId, OrgId, PersonId, YardPoint, routines::Frame,
     };
-    let mut world = sim_core::campaign::velin(42).unwrap();
+    let mut world = sim_core::campaign::velin_v7(42).unwrap();
     let apply = |w: &mut sim_core::World, id, command| {
         let actor = PersonId(id);
         w.submit(

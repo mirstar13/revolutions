@@ -1,4 +1,4 @@
-//! Velin v5 through v7. One reservation and at most one suspended assignment per resident.
+//! Velin v5 through v8. One reservation and at most one suspended assignment per resident.
 //! The caller supplies observations only for the mounted space. Strategic skips
 //! run the same state machine with distance-based travel in all spaces.
 use crate::{spatial::Site, *};
@@ -88,11 +88,17 @@ pub(crate) struct Plan {
 pub(crate) fn definition(version: u32) -> Result<&'static Plan> {
     static V5: std::sync::OnceLock<Result<Plan>> = std::sync::OnceLock::new();
     static V6: std::sync::OnceLock<Result<Plan>> = std::sync::OnceLock::new();
+    static V8: std::sync::OnceLock<Result<Plan>> = std::sync::OnceLock::new();
     let (cache, source, digest) = match version {
         5 => (
             &V5,
             include_str!("../../../scenarios/velin_v5_routines.toml"),
             "ed50b30a7e01d9a625c3d0474159aca33561449e5206b6e1e0b46549424ff4b4",
+        ),
+        8 => (
+            &V8,
+            include_str!("../../../scenarios/velin_v8_routines.toml"),
+            "8f9bb3b2df60836326f6de0dd283871285d10ef579676ce92b6c60d7c6d31763",
         ),
         6 | 7 => (
             &V6,
@@ -342,6 +348,8 @@ pub enum Contact {
     Blocked,
     Arrived,
     Cross(String),
+    // The reserved task determines the link. A resident cannot choose a destination.
+    Passage { before: [i32; 3], after: [i32; 3] },
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -824,6 +832,11 @@ impl World {
             task.place,
         )?;
         let at = if let Some(s) = sample {
+            let walking = goal.connection.filter(|id| {
+                map.geometry
+                    .as_ref()
+                    .is_some_and(|g| g.openings.contains_key(*id))
+            });
             if task.place != s.place
                 || !map.contains(&a.position.space, s.at)
                 || !s.at.near(a.position.at, 750 + i64::from(a.offstage_cm()))
@@ -845,7 +858,32 @@ impl World {
                 Contact::Arrived if goal.connection.is_none() => {
                     s.at.require_contact(goal.contact.at, 45)?
                 }
-                Contact::Cross(name) if Some(name.as_str()) == goal.connection => {
+                Contact::Passage { before, after } if walking.is_some() => {
+                    let link = walking.ok_or("no scheduled passage")?;
+                    let target = map.sweep(&a.position.space, link, *before, *after)?;
+                    let geometry = map.geometry.as_ref().ok_or("no room placement")?;
+                    let local = |space: &str, p: [i32; 3]| {
+                        geometry
+                            .rooms
+                            .get(space)
+                            .map_or(YardPoint { x: p[0], z: p[2] }, |room| room.local(p))
+                    };
+                    if s.at != local(&a.position.space, *before) {
+                        return Err("unobserved resident passage".into());
+                    }
+                    let mut end = target.clone();
+                    end.at = local(&target.space, *after);
+                    if !map.contains(&end.space, end.at) {
+                        return Err("outside destination".into());
+                    }
+                    a.position = end;
+                    a.crossings += 1;
+                    a.travel = 0;
+                    return Ok(());
+                }
+                Contact::Cross(name)
+                    if walking.is_none() && Some(name.as_str()) == goal.connection =>
+                {
                     s.at.require_contact(goal.contact.at, 70)?
                 }
                 _ => return Err("unexpected routine contact".into()),
@@ -890,7 +928,12 @@ impl World {
         let mut used = 0;
         let mut stowing = None;
         for (&id, a) in &mut clock.agents {
-            let local = frame.filter(|f| f.space == a.position.space && a.task.is_some());
+            let local = frame.filter(|f| {
+                a.task.is_some()
+                    && self
+                        .spatial_layout()
+                        .is_some_and(|layout| layout.same_scene(&f.space, &a.position.space))
+            });
             let sample = if let Some(f) = local {
                 used += 1;
                 Some(f.samples.get(&id).ok_or("missing physical resident")?)

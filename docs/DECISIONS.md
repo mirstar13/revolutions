@@ -224,3 +224,9 @@ Scene ownership also governs sound. Rooms own their loops, the street releases p
 Keep the native v7 campaign and its save format. The integrated walk extends existing input tests and uses private temporary checkpoints. Normal incident review writes four checkpoints. Timing explicitly skips their writes while retaining the markers. Keep stills, movies and listening outside timing runs.
 
 [Review evidence](M2.7H.md) pairs each fresh process with a second visit to the same doors. Report synchronous input, core, mount, physics and renderer callback spans with their nesting intact. Preserve the full day’s initial upstairs interval in the ordinary sample. A long draw callback span alone cannot justify changing gameplay, residency, caching or render quality. Keep hardware timing and player acceptance separate from software rendering.
+
+## M2.8A · Physical continuity in playable spaces
+
+All accessible buildings and floors in new gameplay must connect physically. Open thresholds admit ordinary movement. A latch, access check or job offer may need interaction. Interaction must never move the player. Keep the pawn, aim, motion, selected camera, objects, actors, sight and sound continuous on both sides. Danger and pursuit persist across the opening. Loading screens, fades, forced cuts, hidden teleports, mirrored substitutes, input locks, automatic respawns and hard scene swaps cannot disguise travel. Background streaming, culling and simulation detail changes are allowed if these invariants hold.
+
+Velin v8 locates rooms and apertures in district centimetres. The active frontend resolves collisions and observes a directed sweep. Rust checks the aperture, source and permissions, derives the other side and journals the accepted contact. Historical layouts retain their own commands and digests.

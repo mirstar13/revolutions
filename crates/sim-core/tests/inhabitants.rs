@@ -103,8 +103,8 @@ fn v5_rejects_reinterpreted_routines_and_keeps_its_own_contacts() {
 
 #[test]
 fn shift_survives_mounts_suspension_restore_and_one_ledger_settlement() {
-    let mut w = campaign::velin(42).unwrap();
-    let first = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
+    let first = campaign::velin_v7(42).unwrap();
     assert_eq!(first.routines(), w.routines());
     assert_eq!(w.space(OREN), Some("court.2"));
     assert_eq!(w.routine(ADA).unwrap().reason, Reason::NoSupplies);
@@ -177,7 +177,7 @@ fn shift_survives_mounts_suspension_restore_and_one_ledger_settlement() {
 
 #[test]
 fn history_uses_the_activity_location_even_when_the_employer_is_elsewhere() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     cross(&mut w, "clinic.entry");
     for _ in 0..INTERVALS {
         w.step_routines(observations(&w)).unwrap();
@@ -229,7 +229,7 @@ fn history_uses_the_activity_location_even_when_the_employer_is_elsewhere() {
 
 #[test]
 fn overnight_rest_keeps_its_progress_and_reservation_across_settlement() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     // Stay on the upper floor and let the offstage shift run normally.
     cross(&mut w, "court.entry");
     cross(&mut w, "court.stairs");
@@ -263,7 +263,7 @@ fn overnight_rest_keeps_its_progress_and_reservation_across_settlement() {
 
 #[test]
 fn bad_crossing_remote_sample_omission_repetition_and_corruption_are_atomic() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let before = w.clone();
     for case in 0..5 {
         let mut frame = observations(&w);
@@ -299,7 +299,7 @@ fn bad_crossing_remote_sample_omission_repetition_and_corruption_are_atomic() {
 
 #[test]
 fn blocked_worker_releases_place_and_cannot_claim_attendance() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     for _ in 0..10 {
         let mut frame = observations(&w);
         if let Some(s) = frame.samples.get_mut(&PersonId(6)) {
@@ -326,7 +326,7 @@ fn blocked_worker_releases_place_and_cannot_claim_attendance() {
 
 #[test]
 fn officer_changes_revoke_old_duties_and_reserve_only_one_staff_place() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let successor = PersonId(9);
     input(
         &mut w,
@@ -364,7 +364,7 @@ fn officer_changes_revoke_old_duties_and_reserve_only_one_staff_place() {
 }
 #[test]
 fn abstract_skip_uses_the_same_shifts_and_keeps_courtyard_days() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     w.advance(1).unwrap();
     assert!(
         w.routine(OREN).unwrap().courtyard_day,
@@ -372,7 +372,7 @@ fn abstract_skip_uses_the_same_shifts_and_keeps_courtyard_days() {
         w.routine(OREN)
     );
     w.advance(6).unwrap();
-    let mut once = campaign::velin(42).unwrap();
+    let mut once = campaign::velin_v7(42).unwrap();
     once.advance(7).unwrap();
     assert_eq!(w, once);
     assert!(
@@ -385,7 +385,7 @@ fn abstract_skip_uses_the_same_shifts_and_keeps_courtyard_days() {
 
 #[test]
 fn companion_needs_order_same_space_and_landing_reach() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let mira = PersonId(1);
     let neri = PersonId(7);
     let at = YardPoint { x: 420, z: 1010 };
@@ -443,7 +443,7 @@ fn companion_needs_order_same_space_and_landing_reach() {
 
 #[test]
 fn companion_appointment_moves_the_actual_officer_instead_of_copying_the_volunteer() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let neri = PersonId(7);
     let context = ViewContext::Actor(PersonId(1));
     let post = w.snapshot(context).unwrap().companion.unwrap().layout.post;
@@ -489,7 +489,7 @@ fn companion_appointment_moves_the_actual_officer_instead_of_copying_the_volunte
 
 #[test]
 fn clinic_shift_needs_real_stock_and_records_a_single_daily_consumption() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let mira = PersonId(1);
     let view = w.snapshot(ViewContext::Actor(mira)).unwrap();
     let clinic = view.district.unwrap().layout;
@@ -574,7 +574,7 @@ fn collect_supplies(w: &mut World) {
 
 #[test]
 fn loss_of_supplies_suspends_treatment_and_one_delivery_resumes_the_same_job() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     collect_supplies(&mut w);
     let clinic = InstitutionId(1);
     for _ in 0..7 {
@@ -644,7 +644,7 @@ fn loss_of_supplies_suspends_treatment_and_one_delivery_resumes_the_same_job() {
 
 #[test]
 fn routine_room_controls_transfer_and_an_explicit_controller_handoff() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let mira = PersonId(1);
     let transfer = Command::Transfer {
         recipient: SELA,
@@ -696,7 +696,7 @@ fn routine_room_controls_transfer_and_an_explicit_controller_handoff() {
 
 #[test]
 fn a_bound_worker_keeps_his_floor_without_granting_entry_to_remote_staff() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let mira = PersonId(1);
     let ivo = PersonId(4);
     let foundry = w.people()[&OREN].location;
@@ -739,7 +739,7 @@ fn a_bound_worker_keeps_his_floor_without_granting_entry_to_remote_staff() {
 
 #[test]
 fn condition_updates_follow_event_order_across_a_controller_handoff() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let mira = PersonId(1);
     for _ in 0..10 {
         w.step_routines(observations(&w)).unwrap();
@@ -772,7 +772,7 @@ fn condition_updates_follow_event_order_across_a_controller_handoff() {
 
 #[test]
 fn an_upstairs_resident_cannot_use_an_exterior_cabinet_by_coordinate() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let pickup = Command::Inventory {
         transfer: InventoryTransfer {
             action: InventoryAction::Take,
@@ -792,7 +792,7 @@ fn an_upstairs_resident_cannot_use_an_exterior_cabinet_by_coordinate() {
 
 #[test]
 fn carrying_tools_home_stores_the_same_case_once_in_the_authorized_locker() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     w.advance(1).unwrap();
     let pickup = Command::Inventory {
         transfer: InventoryTransfer {
@@ -842,7 +842,7 @@ fn carrying_tools_home_stores_the_same_case_once_in_the_authorized_locker() {
 
 #[test]
 fn replacing_a_working_officer_releases_the_desk_and_the_old_holder_leaves() {
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let rin = PersonId(9);
     input(
         &mut w,

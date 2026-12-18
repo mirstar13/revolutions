@@ -656,7 +656,7 @@ fn normal_affiliation_review_can_reach_a_different_choice_after_testimony() {
 fn the_board_and_local_companion_relay_only_the_released_account() {
     let post = YardPoint { x: -590, z: 2220 };
     for escape in [true, false] {
-        let mut w = campaign::velin(42).unwrap();
+        let mut w = campaign::velin_v7(42).unwrap();
         resolve(&mut w, escape).unwrap();
         assert!(w.companion_dialogue(MIRA, post, post).is_err());
         submit(&mut w, cross("clinic.street", SLIP)).unwrap();
@@ -748,7 +748,7 @@ fn an_optional_firsthand_account_is_private_physical_and_never_a_vote() {
     }
 
     for escape in [true, false] {
-        let mut w = campaign::velin(42).unwrap();
+        let mut w = campaign::velin_v7(42).unwrap();
         let at = view(&w, MIRA).civic.unwrap().layout.terminal;
         reject(&mut w, MIRA, at);
         resolve(&mut w, escape).unwrap();

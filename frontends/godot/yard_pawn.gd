@@ -26,6 +26,7 @@ var body_mesh := DistrictFigure.new()
 var landing := 0.0
 var third_person := false
 var movement_enabled := true
+var reset_count := 0
 var carrying_parcel := false
 var carrying_cartridge := false
 var carrying_case := false
@@ -124,6 +125,7 @@ func look_motion(motion: Vector2) -> void:
     head.rotation.x = clampf(head.rotation.x - motion.y * sensitivity, down_limit, 0.98)
 
 func reset_at(spawn: Vector3) -> void:
+    reset_count += 1
     if fall_time > 0:
         body_mesh.stop_fall()
     global_position = spawn

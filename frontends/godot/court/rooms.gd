@@ -33,19 +33,24 @@ var locker := 0
 var plan: Dictionary
 var base := 40.0
 
-func furnish(host: Node3D, room: Dictionary, state: Dictionary) -> void:
+var connected := false
+
+func furnish(host: Node3D, room: Dictionary, state: Dictionary, links := {}) -> void:
     start(host)
-    position.y = base
+    connected = not links.is_empty()
+    if connected: base = position.y
+    else: position.y = base
     plan = PLANS[room.id]
     title = plan.title
     if plan.builder == "shift": return # The pump floor supplies its own architecture.
     # Both cameras share the indoor fill. The exterior continues its own blend on exit.
-    var inside := Environment.new()
-    inside.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    inside.ambient_light_color = Color(plan.light)
-    inside.ambient_light_energy = .41 if plan.builder == "home" else .48
-    for camera in [yard.pawn.eyes, yard.pawn.chase]:
-        camera.environment = inside
+    if not connected:
+        var inside := Environment.new()
+        inside.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+        inside.ambient_light_color = Color(plan.light)
+        inside.ambient_light_energy = .41 if plan.builder == "home" else .48
+        for camera in [yard.pawn.eyes, yard.pawn.chase]:
+            camera.environment = inside
     var lo := Vector3(room.min.x,0,room.min.z)*.01
     var hi := Vector3(room.max.x,0,room.max.z)*.01
     var center := (lo+hi)*.5
@@ -54,18 +59,26 @@ func furnish(host: Node3D, room: Dictionary, state: Dictionary) -> void:
     var h: float = plan.height
     var tall: bool = room.id=="court.1"
     var roof := h*2 if tall else h
-    box(center-Vector3.UP*.1,Vector3(w,.2,depth),"wood" if plan.builder=="home" else "stone",true)
+    # The street slab already supports the clinic. The thin finish sits above paving.
+    if connected and plan.builder == "clinic":
+        box(center-Vector3.UP*.02, Vector3(w,.05,depth), "stone")
+        entrance(links["clinic.entry"], lo.x, hi.x, h, "CANAL   /   02")
+    else:
+        box(center-Vector3.UP*.1,Vector3(w,.2,depth),"wood" if plan.builder=="home" else "stone",true)
     box(center+Vector3.UP*(roof+.1),Vector3(w,.2,depth),"stone",true)
     for side in [-1,1]:
         var x: float = center.x+side*w*.5
         var z: float = center.z+side*depth*.5
         box(Vector3(x,roof*.5,center.z),Vector3(.2,roof,depth),plan.wall,true)
-        box(Vector3(center.x,roof*.5,z),Vector3(w,roof,.2),plan.wall,true)
+        var open_face: bool = connected and side == 1 and plan.builder == "clinic"
+        if not open_face:
+            box(Vector3(center.x,roof*.5,z),Vector3(w,roof,.2),plan.wall,true)
         for y in [.08,.66,1.26,h-.12]:
             var thickness := 1.15 if y==.66 else .11
             var skin: String = plan.dado if y==.66 else "steel"
             box(Vector3(x-side*.11,y,center.z),Vector3(.06,thickness,depth),skin)
-            box(Vector3(center.x,y,z-side*.11),Vector3(w,thickness,.06),skin)
+            if not open_face:
+                box(Vector3(center.x,y,z-side*.11),Vector3(w,thickness,.06),skin)
         window(Vector3(center.x+side*(w*.5-1.42),1.96,lo.z+.2),1,true)
         pipe(Vector3(x-side*.27,.1,lo.z+.33),Vector3(x-side*.27,h,lo.z+.33))
         lamp(center+Vector3(0,h-.23,side*depth*.24))
@@ -81,6 +94,42 @@ func furnish(host: Node3D, room: Dictionary, state: Dictionary) -> void:
             Ambience.place(self, Vector3(-19.9, 1.4, 44), preload("../assets/district/kitchen.wav"), -12, 4, 14)
     call(plan.builder,state,room)
     bake()
+
+# The jamb, the lintel and the leaf use the same local aperture. Leave a
+# glazed observation bay beside the clinic door, with a solid pane for bodies.
+func entrance(link: Dictionary, left: float, right: float, height: float, caption: String) -> void:
+    var at := to_local(link.at)
+    var half: float = link.half
+    var bottom := 2.45
+    var ends := [[left, at.x-half], [at.x+half,right]]
+    for pair in ends:
+        var x: float = (pair[0]+pair[1])*.5
+        var w: float = pair[1]-pair[0]
+        if plan.builder == "clinic" and x < at.x:
+            var win := Vector3(-2.51,1.66,at.z)
+            box(Vector3(x,.48,at.z),Vector3(w,.96,.32),plan.dado,true)
+            box(Vector3(x,2.38,at.z),Vector3(w,.14,.32),plan.dado,true)
+            for span in [[pair[0],win.x-1.09],[win.x+1.09,pair[1]]]:
+                box(Vector3((span[0]+span[1])*.5,1.64,at.z),Vector3(span[1]-span[0],1.36,.32),plan.wall,true)
+            for dx in [-1.09,0,1.09]:
+                box(win+Vector3.RIGHT*dx,Vector3(.06,1.42,.19),"steel")
+            for y in [.98,2.3]:
+                box(Vector3(win.x,y,at.z),Vector3(2.34,.08,.51),"steel")
+            var pane := box(win,Vector3(2.18,1.32,.04),"glass",true)
+            var glass: StandardMaterial3D = pane.material_override.duplicate()
+            glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+            glass.albedo_color = Color(.43,.64,.65,.16)
+            pane.material_override = glass
+        else:
+            box(Vector3(x,bottom*.5,at.z),Vector3(w,bottom,.32),plan.wall,true)
+            box(Vector3(x,.51,at.z+.17),Vector3(w,1.02,.04),plan.dado)
+    box(Vector3((left+right)*.5,(height+bottom)*.5,at.z),Vector3(right-left,height-bottom,.32),plan.wall,true)
+    for side in [-1,1]:
+        box(at+Vector3(side*(half+.07),1.22,0), Vector3(.14,2.44,.43),"steel")
+        box(at+Vector3(side*(half+.07),1.48,.22), Vector3(.076,.5,.04),"paint")
+    signboard(at+Vector3(0,2.82,.22),caption,2.66)
+    signboard(at+Vector3(0,2.82,-.22),"EXIT   ↓",1.58,-1)
+    sliding_door(at,half*2)
 
 func lamp(at: Vector3) -> void:
     box(at,Vector3(1.48,.14,.4),"steel")
@@ -188,7 +237,7 @@ func works(state: Dictionary, _room: Dictionary) -> void:
     box(Vector3(4.75,2,17.6),Vector3(1.3,.19,.84),"rust")
 
 func clinic(_state: Dictionary, _room: Dictionary) -> void:
-    portal(Vector3(0,0,28.76),-1,"EXIT")
+    if not connected: portal(Vector3(0,0,28.76),-1,"EXIT")
     for x in [-2.64,-1.47]:
         box(Vector3(x,1.74,23.18),Vector3(.99,1.35,.06),"teal")
         box(Vector3(x,1.74,23.22),Vector3(.88,1.24,.04),"linen")

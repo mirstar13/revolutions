@@ -6,6 +6,11 @@ const RETRIES := 2
 
 var id: int
 var row: Dictionary
+var frame := Transform3D.IDENTITY
+var passage := {}
+var direction_z := 0
+var before := Vector3.INF
+var after := Vector3.INF
 var rig := Figure.new()
 var actions := preload("actions.gd").new()
 var target := Vector3.INF
@@ -49,12 +54,15 @@ func mount(data: Dictionary, nav: Navigation, neighbours: PackedVector3Array) ->
     if advance_on_mount > 0: hide()
 
 func sync(data: Dictionary, nav: Navigation) -> void:
-    var changed: bool = row.get("place", "") != data.place or row.get("connection", "") != data.connection
+    frame = nav.frame
+    var changed: bool = row.get("position",{}).get("space","") != data.position.space or row.get("place", "") != data.place or row.get("connection", "") != data.connection
     if row.get("carried_case") != data.carried_case:
         actions.carry(rig, data.carried_case)
     row = data
     if not changed: return
     path.clear()
+    before = Vector3.INF
+    after = Vector3.INF
     attempts = 0
     wait = 0
     stalled = 0
@@ -65,6 +73,9 @@ func sync(data: Dictionary, nav: Navigation) -> void:
         status = "Idle"
     else:
         target = nav.point(row.target.at)
+        passage = nav.walk.links.get(row.connection, {}) if nav.walk else {}
+        if not passage.is_empty():
+            direction_z = passage.sign if row.position.space == passage.a else -passage.sign
         status = "Planning"
 
 func flat(v: Vector3) -> Vector3:
@@ -73,6 +84,8 @@ func flat(v: Vector3) -> Vector3:
 func plan(nav: Navigation, neighbours: PackedVector3Array) -> void:
     if obstruction.is_finite(): neighbours.append(obstruction)
     path = nav.route(position, target, neighbours)
+    if not path.is_empty() and not passage.is_empty():
+        path.append(target + Vector3.BACK*(direction_z*.42))
     cursor = 0
     if advance_on_mount > 0:
         # Consume off-screen distance once, before the rig is visible. Never
@@ -103,7 +116,7 @@ func retry(why: String) -> void:
     wait = .65 * attempts
     status = "Retry"
 
-func use_door(room: Node3D, next: Vector3) -> bool:
+func use_door(room, next: Vector3) -> bool:
     if not room: return false
     var d: Dictionary = room.passage_ahead(global_position, next)
     if d.is_empty(): return false
@@ -111,11 +124,11 @@ func use_door(room: Node3D, next: Vector3) -> bool:
         room.toggle(d)
         if d.moving:
             door_actions += 1
-            var center: Vector3 = room.global_position + d.at
+            var center: Vector3 = d.panel.get_parent().to_global(d.at)
             actions.reach(center + Vector3(.61,.95,.1*signf(global_position.z-center.z)))
     return true
 
-func walk(room: Node3D, delta: float) -> Vector3:
+func walk(room, delta: float) -> Vector3:
     if status == "Retry":
         wait -= delta
         if wait <= 0: status = "Planning"
@@ -125,7 +138,10 @@ func walk(room: Node3D, delta: float) -> Vector3:
     if status != "Walking": return Vector3.ZERO
     # Aim for the portal itself. At an occupied threshold the second
     # person can use the same validated crossing from just alongside.
-    if position.distance_to(target) < .14 or (stalled>.22 and position.distance_to(target)<threshold):
+    var reached := position.distance_to(target) < .14 or (stalled>.22 and position.distance_to(target)<threshold)
+    if not passage.is_empty():
+        reached = after.is_finite() and (position.z-target.z)*direction_z > .36
+    if reached:
         status = "Arrived"
         error = ""
         return Vector3.ZERO
@@ -145,7 +161,7 @@ func walk(room: Node3D, delta: float) -> Vector3:
     if use_door(room, next): return Vector3.ZERO
     return direction * (1.72 * float(row.mobility) / 100.0)
 
-func execute(room: Node3D, delta: float) -> void:
+func execute(room, delta: float) -> void:
     var desired := Vector3.ZERO if actions.sit > 0 and not row.performing else walk(room, delta)
     velocity.x = desired.x
     velocity.z = desired.z
@@ -154,6 +170,13 @@ func execute(room: Node3D, delta: float) -> void:
         velocity = Vector3.ZERO
     else:
         move_and_slide()
+    if not passage.is_empty() and row.place != null and absf(position.x-target.x) <= passage.half-.25 and absf(position.z-target.z) < .75:
+        var side := (position.z-target.z)*direction_z
+        if side <= -.03:
+            before = position
+            after = Vector3.INF
+        elif side >= .03 and before.is_finite() and is_on_floor():
+            after = position
     var speed := 0.0 if desired.is_zero_approx() else flat(get_real_velocity()).length()
     distance_walked += speed * delta
     if desired.length_squared() > .01:
@@ -170,4 +193,15 @@ func sample() -> Dictionary:
     if status == "Blocked": contact = "Blocked"
     if status == "Arrived" and position.distance_to(target) < (.69 if row.connection else .4) and is_on_floor():
         contact = {"Cross":row.connection} if row.connection else "Arrived"
-    return {"at":{"x":roundi(position.x * 100),"z":roundi(position.z * 100)}, "status":contact, "place":row.place}
+    var foot := position
+    if not passage.is_empty() and before.is_finite() and position.distance_to(before) < .9:
+        # Report the last point on the source side with the actual sweep.
+        # Only the authority advances the itinerary to the receiving floor.
+        foot = before
+        if after.is_finite():
+            contact = {"Passage":{"before":cm(before),"after":cm(after)}}
+    var at := frame.affine_inverse() * foot
+    return {"at":{"x":roundi(at.x * 100),"z":roundi(at.z * 100)}, "status":contact, "place":row.place}
+
+func cm(at: Vector3) -> Array:
+    return [roundi(at.x*100),roundi(at.y*100),roundi(at.z*100)]

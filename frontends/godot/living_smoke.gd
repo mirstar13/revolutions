@@ -58,7 +58,7 @@ func _run() -> void:
     var export_path := OS.get_environment("VELIN_MILLENNIUM_SAVE")
     if not export_path.is_empty():
         var fresh = ClassDB.instantiate("SimBridge")
-        check(JSON.parse_string(fresh.initialize_district(42)).ok, "Godot campaign bootstrap")
+        check(JSON.parse_string(fresh.initialize_district_v7(42)).ok, "Godot campaign bootstrap")
         check(JSON.parse_string(fresh.advance_days(1000)).ok, "Godot millennium")
         check(JSON.parse_string(fresh.save_campaign(export_path)).ok, "Export for exact CLI comparison")
     if failures == 0:

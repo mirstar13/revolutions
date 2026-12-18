@@ -148,17 +148,18 @@ func portal(at: Vector3, side: int, caption: String) -> void:
     box(at+Vector3(0,2.91,.56*side),Vector3(3.1,.12,1.36),"steel")
     box(at+Vector3(0,2.82,.91*side),Vector3(1.1,.05,.1),"light")
 
-func sliding_door(at: Vector3) -> void:
+func sliding_door(at: Vector3, width := 1.6) -> void:
     var panel := StaticBody3D.new()
     panel.set_meta("passage", true)
     add_child(panel)
     panel.position = at
-    box(Vector3(0,1.16,0),Vector3(1.58,2.32,.09),"teal",true,panel)
+    var h := 2.44 if width > 1.6 else 2.32
+    box(Vector3(0,h*.5,0),Vector3(width-.01,h,.09),"teal",true,panel)
     for side in [-1,1]:
         box(Vector3(0,1.65,.05*side),Vector3(1.14,.72,.025),"glass",false,panel)
         box(Vector3(.61,.95,.1*side),Vector3(.065,.4,.07),"linen",false,panel)
-    box(at+Vector3.UP*2.39,Vector3(3.3,.12,.18),"steel")
-    doors.append({"panel":panel,"at":at,"open":false,"moving":false})
+    box(at+Vector3.UP*(h+.07),Vector3(width*2,.12,.18),"steel")
+    doors.append({"panel":panel,"at":at,"open":false,"moving":false,"width":width,"fraction":0.0})
 
 func door_at(at: Vector3) -> Dictionary:
     for d in doors:
@@ -167,28 +168,61 @@ func door_at(at: Vector3) -> Dictionary:
 
 func passage_ahead(at: Vector3, destination: Vector3) -> Dictionary:
     for d in doors:
-        var center: Vector3 = global_position + d.at
+        var center: Vector3 = to_global(d.at)
         var relative := at - center
-        if absf(relative.x) > 1.06 or absf(relative.z) > 1.25: continue
+        if absf(relative.x) > d.width*.5+.26 or absf(relative.z) > 1.25 or absf(relative.y) > 1.6: continue
         if d.moving or (not d.open and relative.z * (destination.z - center.z) <= .04):
             return d
     return {}
 
 func in_passage(d: Dictionary, actor: Node3D) -> bool:
-    var gap: Vector3 = actor.global_position - global_position - d.at
-    return absf(gap.z)<.5 and absf(gap.x)<1.24
+    var gap: Vector3 = actor.global_position - to_global(d.at)
+    var margin := .92 if actor == yard.pawn and actor.carrying_case else .54
+    return absf(gap.y)<2.35 and absf(gap.z)<margin and absf(gap.x)<d.width*.5+margin
+
+func obstructed(d: Dictionary) -> bool:
+    if in_passage(d,yard.pawn) or (yard.companion and in_passage(d,yard.companion)): return true
+    var box_shape := BoxShape3D.new()
+    box_shape.size = Vector3(d.width+.15,2.4,.48)
+    var query := PhysicsShapeQueryParameters3D.new()
+    query.shape = box_shape
+    query.transform = Transform3D(Basis.IDENTITY,to_global(d.at+Vector3.UP*1.22))
+    query.collision_mask = 4 | 8
+    return not get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 
 func toggle(d: Dictionary, occupants: Array = []) -> void:
-    if d.moving or in_passage(d, yard.pawn): return
+    if d.moving: return
+    if yard.connected:
+        if d.open and obstructed(d): return
+    elif in_passage(d, yard.pawn): return
     if d.open:
         for actor in occupants:
             if in_passage(d, actor): return
     d.moving = true
     d.open = not d.open
     preload("../local_ambience.gd").cue(self, d.at + Vector3.UP * 1.8, preload("../assets/district/slide.wav"), -10)
+    if yard.connected:
+        set_physics_process(true)
+        return
     var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
     tween.tween_property(d.panel,"position",d.at+Vector3.LEFT*(1.63 if d.open else 0.0),.43)
     tween.finished.connect(func(): d.moving = false)
+
+func _physics_process(delta: float) -> void:
+    if not yard or not yard.connected:
+        set_physics_process(false)
+        return
+    if yard.paused: return
+    var active := false
+    for d in doors:
+        if not d.moving: continue
+        if not d.open and obstructed(d): d.open = true
+        var goal := 1.0 if d.open else 0.0
+        d.fraction = move_toward(d.fraction,goal,delta/.43)
+        d.panel.position = d.at + Vector3.LEFT*((d.width+.03)*d.fraction)
+        d.moving = d.fraction != goal
+        active = active or d.moving
+    set_physics_process(active)
 
 func stairs(at: Vector3) -> void:
     # Ascend towards -Z. Continuous slope for the capsule and chase camera.

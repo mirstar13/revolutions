@@ -8,6 +8,10 @@ Read `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/TESTI
 
 Foundry 01 is the independent action development scenario. Develop and validate action gameplay in parallel with M3 society work. Before action changes, read [ACTION_DESIGN.md](docs/ACTION_DESIGN.md), [ACTION_ARCHITECTURE.md](docs/ACTION_ARCHITECTURE.md), [ACTION_ROADMAP.md](docs/ACTION_ROADMAP.md) and [ACTION_TESTING.md](docs/ACTION_TESTING.md). Use one character across camera modes. Keep sandbox developer controls away from campaign permissions and run the standalone Foundry tests alongside affected Velin regressions.
 
+## Physical continuity
+
+In new gameplay every accessible building and floor connects physically to its surroundings. Walk through open thresholds. Interaction can operate a latch, request access or take a job. It must never transport a player. Keep one pawn with continuous motion, aim, view and possessions. Preserve sight, sound, physical objects and actors on both sides. A threshold never clears danger or ends a pursuit. No loading screen, fade, forced cut, hidden teleport, mirrored replacement room, input lock, automatic respawn or hard scene swap to conceal a crossing. Background streaming, culling and simulation levels of detail must preserve continuity. Keep old transfer behaviour confined to historical campaigns.
+
 ## Non-negotiable architecture
 
 - Rust owns authoritative persistent state. Godot 4 is the initial presentation and active physics frontend, via godot-rust/GDExtension. A separate Go renderer may later use the same API via IPC. Never require either frontend to run the core.

@@ -8,7 +8,7 @@ const SEATS := {
     "Break": Vector3(8.7, .49, 15.25)
 }
 const HANDS := ["Packing", "Reception", "Desk", "Treatment"]
-const BENCH := Vector3(8.64,41.119,18.55)
+const BENCH := Vector3(8.64,1.119,18.55)
 var seat := preload("seated.gd").new()
 var hands := preload("../workwear_contacts.gd").new()
 static var carton_mesh: ArrayMesh
@@ -96,13 +96,13 @@ func update(body: CharacterBody3D, delta: float, speed: float) -> void:
     var stowing := place=="Locker" and held != null
     var handling := place in HANDS or stowing
     if sitting:
-        seated_at = SEATS[place]
-        seated_at.y += 40
+        seated_at = body.frame * SEATS[place]
     sit = move_toward(sit, 1.0 if sitting else 0.0, delta * 1.45)
     if sitting or handling:
         yaw = PI
         if place == "Treatment" or place == "Bed": yaw = PI * .5
         if stowing: yaw = 0.0
+        yaw += body.frame.basis.get_euler().y
     if handling or sit > 0:
         body.rotation.y = lerp_angle(body.rotation.y, yaw, minf(1, delta * 9))
     seat.weight = smoothstep(0, 1, sit)
@@ -128,7 +128,7 @@ func update(body: CharacterBody3D, delta: float, speed: float) -> void:
     hands.support_hand_only = door_time > 0
     socket.rotation = Vector3.ZERO
     if package.visible:
-        package.global_transform = Transform3D(Basis(Vector3.UP,PI),BENCH)
+        package.global_transform = body.frame * Transform3D(Basis(Vector3.UP,PI),BENCH)
     if held and door_time <= 0:
         var put_down := smoothstep(.5, 2.4, phase) if stowing else 0.0
         held.position = Vector3(0,1.035,-.34).lerp(Vector3(0,.94,-.59),put_down)
@@ -137,7 +137,7 @@ func update(body: CharacterBody3D, delta: float, speed: float) -> void:
     elif place == "Packing":
         hands.grip_size = Vector3(.43,.23,.27)
         var raised := Vector3(slide,1.265,-.375)
-        package.global_position = BENCH.lerp(rig.to_global(raised),lift)
+        package.global_position = (body.frame * BENCH).lerp(rig.to_global(raised),lift)
         if cycle >= 2.7 and cycle - delta < 2.7:
             preload("../local_ambience.gd").cue(package, Vector3.ZERO, preload("../assets/foundry/wood_contact.wav"), -15)
         package.rotation = Vector3(-.2*lift, PI+slide*lift,0)

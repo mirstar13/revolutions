@@ -119,7 +119,7 @@ fn hit(item: u32, from: YardPoint) -> Command {
 #[test]
 fn discovery_issue_and_escape() {
     use EncounterAction::*;
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     assert!(w.shift_report(MIRA).unwrap().report.is_none());
     assert!(!w.item_is_issued(MIRA, ItemId(211)));
     submit(&mut w, contact(Discover, NOTICE)).unwrap();
@@ -167,7 +167,7 @@ fn take(item: u32, container: u32, at: YardPoint) -> Command {
 #[test]
 fn rejects_remote_duplicate_or_unauthorized_contacts_atomically() {
     use EncounterAction::*;
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     for bad in [
         contact(Discover, QUAY),
         contact(Begin, SLIP),
@@ -253,7 +253,7 @@ fn rejects_remote_duplicate_or_unauthorized_contacts_atomically() {
 #[test]
 fn cannot_replace_or_fire_through_a_carried_load() {
     use EncounterAction::*;
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let mut in_progress = w.clone();
     submit(&mut in_progress, cross("salt.house", QUAY)).unwrap();
     submit(&mut in_progress, contact(Begin, SLIP)).unwrap();
@@ -278,7 +278,7 @@ fn cannot_replace_or_fire_through_a_carried_load() {
 fn ignore_or_leave_an_unfinished_shift_without_stopping_the_district() {
     use EncounterAction::*;
     use routines::{Frame, INTERVALS};
-    let mut ignored = campaign::velin(42).unwrap();
+    let mut ignored = campaign::velin_v7(42).unwrap();
     let mut active = ignored.clone();
     let mut previous = campaign::velin_v5(42).unwrap();
     submit(&mut active, cross("salt.house", QUAY)).unwrap();
@@ -347,7 +347,7 @@ fn ignore_or_leave_an_unfinished_shift_without_stopping_the_district() {
 #[test]
 fn overrun_changes_private_condition_and_allows_ordinary_clinic_recovery() {
     use EncounterAction::*;
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     w.advance(4).unwrap();
     submit(&mut w, cross("salt.house", QUAY)).unwrap();
     submit(&mut w, contact(Begin, SLIP)).unwrap();
@@ -405,7 +405,7 @@ fn overrun_changes_private_condition_and_allows_ordinary_clinic_recovery() {
 #[test]
 fn neri_waits_at_a_recorded_quay_point_and_rejoins_only_on_order() {
     let neri = PersonId(7);
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     let order = |action, at| Command::Companion {
         action,
         at,
@@ -453,7 +453,7 @@ fn neri_waits_at_a_recorded_quay_point_and_rejoins_only_on_order() {
 #[test]
 fn restores_only_verified_issue_damage_and_participant_records() {
     use EncounterAction::*;
-    let mut w = campaign::velin(42).unwrap();
+    let mut w = campaign::velin_v7(42).unwrap();
     submit(&mut w, cross("salt.house", QUAY)).unwrap();
     submit(&mut w, contact(Begin, SLIP)).unwrap();
     submit(&mut w, hit(211, FLOOR)).unwrap();

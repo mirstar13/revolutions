@@ -2,6 +2,8 @@ extends RefCounted
 
 const Rooms = preload("rooms.gd")
 const Street = preload("street.gd")
+const Passages = preload("passages.gd")
+var walk: Passages
 var room: Rooms
 var street: Street
 var shift: Node3D
@@ -13,10 +15,34 @@ var last_mount_us := 0
 func point(site: Dictionary) -> Vector3:
     return Vector3(site.at.x*.01,site.get("height",0),site.at.z*.01)
 
+func local_point(world: Vector3) -> Vector3:
+    return room.to_local(world) if walk and room else world
+
 func mount(game: Node3D, restored: bool) -> void:
     var start := Time.get_ticks_usec()
     var yard = game.yard
     var state: Dictionary = game.state
+    var connected: bool = state.get("spatial",{}).has("geometry")
+    var physical: bool = connected and (state.space == state.spatial.exterior or state.spatial.geometry.rooms.has(state.space))
+    if physical and walk and not restored:
+        room = walk.rooms.get(state.space)
+        yard.interior = room != null
+        return
+    if walk:
+        walk.clear()
+        walk = null
+        room = null
+    if yard.connected != connected:
+        yard.connected = connected
+        if street: street.free()
+        if approach: approach.free()
+        if yard.block:
+            yard.block.free()
+            yard.block = yard.ClinicBlock.new()
+            yard.add_child(yard.block)
+            yard.block.build(yard,state.district)
+        if yard.inventory: yard.inventory.free()
+        yard.sync_furniture([])
     shift = null
     if room:
         for camera in [yard.pawn.eyes,yard.pawn.chase]:
@@ -45,26 +71,37 @@ func mount(game: Node3D, restored: bool) -> void:
                 approach.build(yard,state.shift,point(link.ends[0]))
     exits.clear()
     if restored: yard.reset_position()
+    if physical:
+        walk = Passages.new()
+        walk.build(game)
+        room = walk.rooms.get(state.space)
+        if room:
+            yard.pawn.reset_at(room.to_global(Vector3(2.75,.02,27.8)))
+    yard.interior = physical and room != null
     if state.has("spatial"):
         var layout: Dictionary = state.spatial
         for link in layout.connections:
+            if physical and walk.links.has(link.id): continue
             for i in 2:
                 if link.ends[i].space != state.space: continue
                 var source: Dictionary = link.ends[i].duplicate()
                 source.height = Rooms.LANDING_HEIGHTS.get(link.id,{}).get(state.space,0.0)
                 exits.append({"id":link.id,"from":source,"to":link.ends[1-i]})
-        if state.space != layout.exterior:
+        if not physical and state.space != layout.exterior:
             var definition: Dictionary = layout.rooms.filter(func(r): return r.id==state.space)[0]
             room = Rooms.new()
             game.add_child(room)
             room.furnish(yard,definition,state)
-        if room or not incoming.is_empty():
+        if (room and not physical) or not incoming.is_empty():
             var spawn := point(exits[0].from)
             for link in exits:
                 if link.id==incoming.get("id",""): spawn=point(link.from)
             if room: spawn.y+=room.base
             yard.pawn.reset_at(spawn)
     incoming = {}
+    if physical and room:
+        last_mount_us = Time.get_ticks_usec()-start
+        return
     if approach: approach.visible = not room
     if street: street.visible = not room and state.has("spatial")
     # Freeze all street residents, including the steward, along with distant
@@ -94,6 +131,7 @@ func project(game: Node3D) -> void:
             shift.project()
 
 func contact(pawn: Node3D) -> Dictionary:
+    if walk and room: return {}
     for link in exits:
         var anchor := point(link.from)
         if room: anchor.y+=room.base
@@ -126,7 +164,10 @@ func interact(game: Node3D, key := 0) -> String:
     var state: Dictionary = game.state
     var at: Vector3 = pawn.position
     if shift: return shift.interact(key)
-    var door := room.door_at(at-room.position)
+    if walk:
+        var hint := walk.handle_door(game,key)
+        if hint != "": return hint
+    var door := {} if walk else room.door_at(at-room.position)
     if not door.is_empty():
         if key==KEY_E:
             var occupants: Array = game.population.bodies.values()
@@ -150,12 +191,16 @@ func interact(game: Node3D, key := 0) -> String:
         if shift.can_cancel(yard):
             if key==KEY_G: game._yard_action("CancelShift",at)
             if action=="": return "G   Cancel shift"
-    if room.sites.has("intake") and yard._near(yard.block.intake, state.district.use_cm*.01):
-        var aid: bool = yard._near(yard.block.intake,state.exertion_stations.contact.radius_cm*.01)
+    var intake: Vector3 = room.to_global(yard.block.intake)
+    if room.sites.has("intake") and yard._near(intake, state.district.use_cm*.01) and (not walk or yard._visible_target(intake)):
+        var aid: bool = yard._near(intake,state.exertion_stations.contact.radius_cm*.01)
         if key==KEY_B and aid:
             game._physical_sample("aid",0)
         var hint := ""
-        if state.district.carrying>0:
+        if walk and yard.companion_at_intake(intake) and state.companion.space == state.space:
+            action="DeliverTogether"
+            hint="E   Deliver together"
+        elif state.district.carrying>0:
             action="DeliverParcel"
             hint="E   Deliver parcel"
         elif not state.district.briefed and state.district.relief==null:
@@ -177,5 +222,8 @@ func update(game: Node3D, delta: float) -> void:
         yard.hud.text = "%s   /   Day %d\n%s" % [room.title,game.state.tick,detail]
         yard.notice_time=maxf(0,yard.notice_time-delta)
         yard.prompt.text = yard.notice_text if yard.notice_time>0 else interact(game)
+    elif walk and yard.notice_time <= 0:
+        var hint := walk.handle_door(game)
+        if hint != "": yard.prompt.text = hint
     if not link.is_empty():
         yard.prompt.text = (yard.prompt.text+"    " if (not room or shift) and yard.prompt.text!="" else "")+"X   "+("Street" if link.to.space==game.state.spatial.exterior else Rooms.PLANS[link.to.space].title)

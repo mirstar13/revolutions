@@ -29,6 +29,8 @@ pub struct SpatialLayout {
     pub connections: Vec<Connection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workshop_desk: Option<Site>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub geometry: Option<passage::Geometry>,
 }
 
 fn ground(level: &i16) -> bool {
@@ -66,7 +68,8 @@ impl SpatialLayout {
     }
 
     pub(crate) fn validate(&self, source: &Scenario) -> Result<()> {
-        if self.region.trim().is_empty()
+        if self.geometry.is_some() != source.campaign.as_ref().is_some_and(|c| c.version == 8)
+            || self.region.trim().is_empty()
             || self.settlement.trim().is_empty()
             || self.rooms.is_empty()
             || !source.locations.iter().any(|l| l.id == self.district)
@@ -158,6 +161,13 @@ impl SpatialLayout {
         at: YardPoint,
         follower: Option<(PersonId, YardPoint)>,
     ) -> Result<&Site> {
+        if self
+            .geometry
+            .as_ref()
+            .is_some_and(|g| g.openings.contains_key(connection))
+        {
+            return Err("this connection requires motion".into());
+        }
         let outside = self.exterior.as_deref().ok_or("no district exterior")?;
         let source = interiors.get(&actor).map_or(outside, String::as_str);
         if origin != Origin::External || bound != Some(actor) {
@@ -180,7 +190,12 @@ impl SpatialLayout {
         Ok(landing)
     }
 
-    fn track(&self, interiors: &mut BTreeMap<PersonId, String>, id: PersonId, space: &str) {
+    pub(crate) fn track(
+        &self,
+        interiors: &mut BTreeMap<PersonId, String>,
+        id: PersonId,
+        space: &str,
+    ) {
         if self.exterior.as_deref() == Some(space) {
             interiors.remove(&id);
         } else {
@@ -339,7 +354,7 @@ impl World {
             }
             layout.track(interiors.to_mut(), *id, space);
         }
-        if matches!(input.command, Command::RoutineStep(_)) {
+        if matches!(input.command, Command::RoutineStep(_) | Command::Passage(_)) {
             return Ok(());
         }
         if let Command::Transfer { recipient, .. } = input.command
@@ -392,6 +407,39 @@ impl World {
                 return Err("fixture in a different space".into());
             }
             return Ok(());
+        }
+        if self.campaign().is_some_and(|c| c.version == 8) {
+            let here = interiors.get(&input.actor).map(String::as_str);
+            if let Command::Companion { action, .. } = input.command {
+                let peer = self
+                    .scenario
+                    .companion
+                    .as_ref()
+                    .ok_or("missing companion")?
+                    .resident;
+                if interiors.get(&peer) != interiors.get(&input.actor)
+                    || action == CompanionAction::DeliverTogether && here != Some("clinic.intake")
+                {
+                    return Err("meet your companion at the same site".into());
+                }
+                if action == CompanionAction::DeliverTogether {
+                    return Ok(());
+                }
+            }
+            if here.is_none()
+                && matches!(
+                    input.command,
+                    Command::District {
+                        action: DistrictAction::AskClinic | DistrictAction::DeliverParcel,
+                        ..
+                    } | Command::ActivityContact {
+                        action: ActivityContact::FirstAid,
+                        ..
+                    }
+                )
+            {
+                return Err("enter the clinic for service".into());
+            }
         }
         let Some(space) = interiors.get(&input.actor) else {
             return Ok(());

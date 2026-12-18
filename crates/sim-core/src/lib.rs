@@ -31,6 +31,8 @@ mod inventory;
 mod lending;
 mod model;
 mod neighborhood;
+mod passage;
+pub use passage::Passage;
 mod quarter;
 mod query;
 mod relationships;
@@ -520,6 +522,36 @@ impl World {
         }
         let kind = match envelope.command.clone() {
             Command::RoutineStep(_) => return Err("use the district clock".into()),
+            Command::Passage(sample) => {
+                if origin != Origin::External || self.player_character != Some(actor.id) {
+                    return Err("unavailable passage".into());
+                }
+                let mover = self.passage_mover(actor.id, &sample)?;
+                if sample.follower && self.follower(actor.id) != Some(mover) {
+                    return Err("companion is not following".into());
+                }
+                let map = self.scenario.spatial.as_ref().ok_or("missing district")?;
+                let end = map.pass(&mut self.interiors, mover, &sample)?;
+                if map.site(&end.space) != Some(map.district) && self.follower(actor.id).is_some() {
+                    return Err("Ask Neri to wait at the slip first.".into());
+                }
+                if let Some(agent) = self
+                    .routines
+                    .as_mut()
+                    .and_then(|c| c.agents.get_mut(&mover))
+                {
+                    agent.position = end.clone();
+                }
+                if sample.follower {
+                    people.push(mover);
+                }
+                location = map.district;
+                audience = Audience::Restricted(people.iter().copied().collect());
+                EventKind::SpaceEntered {
+                    connection: sample.connection,
+                    destination: end.space.clone(),
+                }
+            }
             Command::Cross {
                 connection,
                 destination,

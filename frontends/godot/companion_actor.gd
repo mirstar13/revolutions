@@ -14,9 +14,9 @@ var footsteps: Array[Vector3] = []
 var last_step: Vector3
 var paused := false
 var mounted := true
-var room: Node3D
+var room
 
-func show_in_space(here: bool, arrived: bool, interior: Node3D) -> void:
+func show_in_space(here: bool, arrived: bool, interior) -> void:
     room = interior
     mounted = here
     visible = here

@@ -38,6 +38,8 @@ impl FurnitureFixture {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct FixtureView {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub space: Option<String>,
     pub id: String,
     pub at: YardPoint,
     pub radius_cm: u16,

@@ -26,16 +26,16 @@ struct Manifest {
 impl Campaign {
     pub(crate) fn validate(&self, s: &Scenario) -> Result<()> {
         if self.id != "velin"
-            || !matches!(self.version, 3..=7)
+            || !matches!(self.version, 3..=8)
             || self.consequences.as_ref()
-                != if self.version == 7 {
+                != if self.version >= 7 {
                     Some(aftermath::rules()?)
                 } else {
                     None
                 }
             || (self.version >= 5) != self.routines.is_some()
             || (matches!(self.version, 4 | 5) && s.spatial.as_ref() != Some(v4_layout()?)
-                || (self.version >= 6 && !v6()?.matches(s)))
+                || (self.version >= 6 && !edition(self.version)?.matches(s)))
             || self.schema != s.schema
             || self.rules != RULES
             || self.base != s.content_version
@@ -142,9 +142,11 @@ impl Edition {
     }
 }
 
-fn v6() -> Result<&'static Edition> {
-    static CONTENT: std::sync::OnceLock<Result<Edition>> = std::sync::OnceLock::new();
-    CONTENT
+fn edition(version: u32) -> Result<&'static Edition> {
+    static V6: std::sync::OnceLock<Result<Edition>> = std::sync::OnceLock::new();
+    static V8: std::sync::OnceLock<Result<Edition>> = std::sync::OnceLock::new();
+    let cache = if version == 8 { &V8 } else { &V6 };
+    cache
         .get_or_init(|| {
             let quay: QuayExtension =
                 toml::from_str(include_str!("../../../scenarios/velin_v6.toml"))
@@ -152,6 +154,12 @@ fn v6() -> Result<&'static Edition> {
             let mut layout = v4_layout()?.clone();
             layout.rooms.push(quay.room.clone());
             layout.connections.push(quay.connection.clone());
+            if version == 8 {
+                let geometry: passage::Geometry =
+                    toml::from_str(include_str!("../../../scenarios/velin_v8.toml"))
+                        .map_err(|e| format!("Velin v8: {e}"))?;
+                geometry.install(&mut layout)?;
+            }
             Ok(Edition { layout, quay })
         })
         .as_ref()
@@ -159,7 +167,11 @@ fn v6() -> Result<&'static Edition> {
 }
 
 pub fn velin(seed: u64) -> Result<World> {
-    velin_v7(seed)
+    velin_v8(seed)
+}
+
+pub fn velin_v8(seed: u64) -> Result<World> {
+    quay_campaign(seed, 8)
 }
 
 pub fn velin_v7(seed: u64) -> Result<World> {
@@ -173,11 +185,11 @@ pub fn velin_v6(seed: u64) -> Result<World> {
 fn quay_campaign(seed: u64, version: u32) -> Result<World> {
     let mut recipe = manifest(V4)?;
     recipe.campaign.version = version;
-    if version == 7 {
+    if version >= 7 {
         recipe.campaign.consequences = Some(*aftermath::rules()?);
     }
     recipe.campaign.routines = Some(routines::definition(version)?.clone());
-    recipe.spatial = v6()?.layout.clone();
+    recipe.spatial = edition(version)?.layout.clone();
     build(seed, recipe)
 }
 
@@ -255,7 +267,7 @@ fn build(seed: u64, manifest: Manifest) -> Result<World> {
         condition.min.x = -3000;
         condition.max.z = 4600;
         if manifest.campaign.version >= 6 {
-            let quay = &v6()?.quay;
+            let quay = &edition(manifest.campaign.version)?.quay;
             condition.min.z = quay.room.min.z;
             scenario.locations.push(quay.location.clone());
             scenario.people.extend(quay.people.clone());

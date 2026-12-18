@@ -1,0 +1,11 @@
+# District centimetres, +Y up. A half turn rotates X and Z, never reflects a room.
+# The opening normal points from ends[0] to ends[1]. The centre is the walking
+# surface and width is the clear span between jambs or stair guards.
+[rooms."clinic.intake"]
+origin = [0, 0, 5500]
+half_turn = true
+
+[openings."clinic.entry"]
+center = [-275, 0, 2600]
+normal_z = 1
+width = 210

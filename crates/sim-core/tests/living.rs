@@ -175,7 +175,7 @@ fn pre_manifest_v3_uses_only_embedded_definitions() {
 
 #[test]
 fn court_stair_and_activity_replay() {
-    let mut world = campaign::velin(42).unwrap();
+    let mut world = campaign::velin_v7(42).unwrap();
     let actor = world.player_controller().character;
     let stairs = || Command::Cross {
         connection: "court.stairs".into(),
@@ -206,7 +206,7 @@ fn court_stair_and_activity_replay() {
 
 #[test]
 fn clinic_fixture_rejects_street_contact_at_the_same_coordinates() {
-    let mut world = campaign::velin(42).unwrap();
+    let mut world = campaign::velin_v7(42).unwrap();
     let test = || Command::Furniture {
         id: "clinic.waiting.bench".into(),
         action: FurnitureAction::LoadTest,

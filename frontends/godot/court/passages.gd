@@ -1,0 +1,109 @@
+extends RefCounted
+## Physical district, with one authored transform per room. Never owns the pawn.
+const Rooms = preload("rooms.gd")
+var rooms := {}
+var links := {}
+var last := [{}, {}]
+var accepted := 0
+var rejected := 0
+
+static func metres(cm: Array) -> Vector3:
+    return Vector3(cm[0], cm[1], cm[2]) * .01
+
+func build(game: Node3D) -> void:
+    var layout: Dictionary = game.state.spatial
+    var geometry: Dictionary = layout.geometry
+    for link in layout.connections:
+        if not geometry.openings.has(link.id): continue
+        var opening: Dictionary = geometry.openings[link.id]
+        links[link.id] = {"a":link.ends[0].space, "b":link.ends[1].space,
+            "at":metres(opening.center), "sign":int(opening.normal_z), "half":opening.width*.005}
+    for definition in layout.rooms:
+        if not geometry.rooms.has(definition.id): continue
+        var placement: Dictionary = geometry.rooms[definition.id]
+        var floor := Rooms.new()
+        rooms[definition.id] = floor
+        floor.name = definition.id.replace(".", "_")
+        floor.position = metres(placement.origin)
+        if placement.half_turn: floor.rotation.y = PI
+        game.add_child(floor)
+        floor.furnish(game.yard, definition, game.state, links)
+
+func clear() -> void:
+    for floor in rooms.values():
+        floor.free()
+    rooms.clear()
+
+func district(space: String, local: Vector3) -> Vector3:
+    return rooms[space].to_global(local) if rooms.has(space) else local
+
+func local_point(space: String, world: Vector3) -> Vector3:
+    return rooms[space].to_local(world) if rooms.has(space) else world
+
+# Give the chase boom room below each lintel. Approach by distance on
+# either side, with a limited extension rate after an occluder clears.
+func follow(pawn: CharacterBody3D, delta: float) -> void:
+    var clearance := 5.0
+    for floor in rooms.values():
+        var here: Vector3 = floor.to_local(pawn.global_position)
+        for door in floor.doors:
+            clearance = minf(clearance,here.distance_to(door.at))
+    var open := smoothstep(1.65,4.7,clearance)
+    var boom: SpringArm3D = pawn.chase_arm
+    boom.rotation.x = lerpf(-.065,-.22,open)
+    boom.position.y = lerpf(.18,.30,open)
+    var desired := lerpf(1.48,3.2,open)
+    boom.spring_length = minf(desired, boom.get_hit_length() + delta*4.5)
+
+func door_at(at: Vector3) -> Dictionary:
+    for floor in rooms.values():
+        var door: Dictionary = floor.door_at(floor.to_local(at))
+        if not door.is_empty(): return door
+    return {}
+
+func passage_ahead(at: Vector3, destination: Vector3) -> Dictionary:
+    for floor in rooms.values():
+        var door: Dictionary = floor.passage_ahead(at, destination)
+        if not door.is_empty(): return door
+    return {}
+
+func toggle(d: Dictionary) -> void:
+    d.panel.get_parent().toggle(d)
+
+func handle_door(game: Node3D, key := 0) -> String:
+    var d := door_at(game.yard.pawn.global_position)
+    if d.is_empty(): return ""
+    if key == KEY_E:
+        toggle(d)
+    if d.moving: return "Sliding…"
+    return "E   Close door" if d.open else "E   Slide open"
+
+# Keep a sample on the last unambiguous side of the jamb. The 3 cm band
+# is smaller than one normal walking step. Turning in it is not passage.
+func observe(game: Node3D, body: CharacterBody3D, follower: bool) -> void:
+    var space: String = game.state.companion.space if follower else game.state.space
+    var history: Dictionary = last[int(follower)]
+    var pos := body.global_position
+    for id in links:
+        var link: Dictionary = links[id]
+        if space != link.a and space != link.b: continue
+        var relative: Vector3 = pos - link.at
+        var sign_z: int = link.sign if link.a == space else -link.sign
+        if absf(relative.x) > link.half or absf(relative.z) > 1 or relative.y < -.2 or relative.y > 1:
+            history.erase(id)
+            continue
+        var side := roundi(relative.z * sign_z * 100)
+        var sample := Vector3i((pos*100).round())
+        if side <= -3:
+            history[id] = sample
+        elif side >= 3 and history.has(id):
+            var before: Vector3i = history[id]
+            history.clear()
+            var revision := int(game.state.routines.revision)
+            if game._receive(game.bridge.observe_passage(id, before, sample, follower, revision)):
+                accepted += 1
+                history[id] = sample
+            else:
+                rejected += 1
+                game.yard.flash_notice("Passage refused · back up to retry")
+            return

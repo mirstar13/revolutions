@@ -1,0 +1,56 @@
+# Stable operating contacts in room-local centimetres. Seats are approached from
+# the side, counters from the staff side. A contact reserves one place.
+[places]
+Bed = { space="court.2", at={ x=-2120, z=3890 } }
+Locker = { space="court.2", at={ x=-2574, z=4282 } }
+Breakfast = { space="court.2", at={ x=-2350, z=4334 } }
+Courtyard = { space="clinic.street", at={ x=-2720, z=4580 } }
+Packing = { space="workshop.office", at={ x=864, z=1800 } }
+Desk = { space="workshop.office", at={ x=658, z=1048 } }
+Break = { space="workshop.office", at={ x=800, z=1525 } }
+Reception = { space="clinic.intake", at={ x=-12, z=2385 } }
+Treatment = { space="clinic.intake", at={ x=194, z=2160 } }
+Waiting = { space="clinic.intake", at={ x=240, z=2600 } }
+Market = { space="clinic.street", at={ x=-465, z=1840 } }
+Canal = { space="clinic.street", at={ x=765, z=1910 } }
+Plaza = { space="clinic.street", at={ x=225, z=3670 } }
+Arcade = { space="clinic.street", at={ x=-340, z=3620 } }
+
+# Strategic locations for private history. Resolve the actual building first.
+# On the street only a reached public site overrides the exterior district.
+[buildings]
+"workers.court" = 6
+workshop = 3
+"canal.clinic" = 2
+"salt.house" = 101
+
+[public_areas]
+Courtyard = 6
+Plaza = 4
+Arcade = 4
+
+[[residents]]
+person = 2
+start = "Bed"
+home = "Bed"
+locker = 3
+public = "Courtyard"
+work = "Packing"
+
+[[residents]]
+person = 3
+start = "Arcade"
+public = "Arcade"
+work = "Treatment"
+
+[[residents]]
+person = 5
+start = "Plaza"
+public = "Plaza"
+work = "Treatment"
+
+[[residents]]
+person = 6
+start = "Canal"
+public = "Canal"
+work = "Desk"

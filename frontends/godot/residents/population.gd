@@ -1,7 +1,10 @@
 extends RefCounted
-## Owns the active floor only. A single batch acknowledges all local contacts.
+## One body per active person across all connected floors. A single batch
+## acknowledges all contacts, including those outside the camera frustum.
 const Body = preload("body.gd")
-var navigation := preload("navigation.gd").new()
+const Navigation = preload("navigation.gd")
+var navigation := Navigation.new()
+var grids := {}
 var bodies := {}
 var space := ""
 var pending := false
@@ -32,9 +35,9 @@ func discard_bodies() -> void:
 func project(game: Node3D, restored: bool) -> void:
     var started := Time.get_ticks_usec()
     var current: String = game.state.get("space", "")
-    if restored or current != space:
-        space = current
+    if restored or space == "" or (current != space and (not game.spaces.walk or grids.is_empty())):
         discard_bodies()
+    space = current
     var observed := {}
     for row in game.state.get("routines",{}).get("local",[]):
         var id := int(row.id)
@@ -42,12 +45,13 @@ func project(game: Node3D, restored: bool) -> void:
         if bodies.has(id) and bodies[id].rig.appearance != row.appearance:
             bodies[id].free()
             bodies.erase(id)
+        var grid: Navigation = grids.get(row.position.space, navigation)
         if bodies.has(id):
-            bodies[id].sync(row, navigation)
+            bodies[id].sync(row, grid)
         elif not pending:
             var body := Body.new()
             game.add_child(body)
-            body.mount(row, navigation, neighbours(game,body))
+            body.mount(row, grid, neighbours(game,body))
             bodies[id] = body
     for id in bodies.keys():
         if not observed.has(id):
@@ -59,15 +63,23 @@ func execute(game: Node3D, delta: float) -> void:
     if not game.state.has("routines") or halted: return
     var start := Time.get_ticks_usec()
     if pending:
-        navigation.build(game)
+        grids.clear()
+        if game.spaces.walk:
+            navigation.build(game, game.state.spatial.exterior)
+            for id in game.spaces.walk.rooms:
+                var grid := Navigation.new()
+                grid.build(game, id)
+                grids[id] = grid
+        else:
+            navigation.build(game)
         pending = false
         project(game, false)
     var planned := false
     for actor: Body in bodies.values():
         if not planned and actor.status == "Planning":
-            actor.plan(navigation,neighbours(game,actor))
+            actor.plan(grids.get(actor.row.position.space, navigation),neighbours(game,actor))
             planned = true
-        actor.execute(game.spaces.room, delta)
+        actor.execute(game.spaces.walk if game.spaces.walk else game.spaces.room, delta)
     execution_us += Time.get_ticks_usec() - start
 
 # Only a demonstrably stale projection earns one automatic rebuild. A
@@ -115,7 +127,7 @@ func step(game: Node3D) -> void:
     last_error = ""
     accepted += 1
     for sample in contacts.values():
-        if sample.status is Dictionary and sample.status.has("Cross"):
+        if sample.status is Dictionary and (sample.status.has("Cross") or sample.status.has("Passage")):
             crossings += 1
     game.state.routines = result.value
     project(game, false)
@@ -129,7 +141,7 @@ func counts(game: Node3D) -> Vector3i:
         else: light += 1
     # The two assigned people use the active encounter rig in this space.
     if game.spaces.shift: physical += 2
-    if not game.spaces.room:
+    if game.spaces.walk or not game.spaces.room:
         light += game.yard.block.street_residents.size()
         if game.yard.block.plaza.steward: light += 1
     return Vector3i(physical, light, game.state.people.size()-1-physical-light)

@@ -25,7 +25,7 @@ func build(host: Node3D) -> void:
     for x in [-6.45,6.45]:
         yard._collision_box(self,Vector3(x,5.4,8.24),Vector3(7.98,7.2,.56))
     yard._collision_box(self,Vector3(4.2,2.91,9.2),Vector3(3.1,.12,1.36))
-    yard._collision_box(self,Vector3(-2.75,2.91,25.38),Vector3(3.1,.12,1.36))
+    yard._collision_box(self,Vector3(-2.75,3.08 if yard.connected else 2.91,25.38),Vector3(3.1,.12,1.36))
     portal(Vector3(4.2,0,8.64),1,"04   /   VELIN WORKS")
     for x in [7.6,8.9]:
         model("fan",Vector3(x,2.1,8.6)).scale=Vector3.ONE*.74
@@ -34,24 +34,36 @@ func build(host: Node3D) -> void:
         for y in [10,12,13.7]:
             pipe(Vector3(x,y,7),Vector3(x,y+.14,7),.55,"steel")
     # Clinic and municipal frontage
-    facade(Vector3(0,0,26.04),3,2,-1,"cream",true)
-    portal(Vector3(-2.75,0,25.94),-1,"CANAL   /   02")
+    if yard.connected:
+        facade(Vector3(0,3.35,26.04),3,1,-1,"cream")
+        box(Vector3(-2.75,3.08,25.38),Vector3(3.1,.12,1.36),"teal")
+        strip(Vector3(-2.75,2.99,25.1),1.85,false)
+    else:
+        facade(Vector3(0,0,26.04),3,2,-1,"cream",true)
+        portal(Vector3(-2.75,0,25.94),-1,"CANAL   /   02")
     box(Vector3(0,4.96,24.77),Vector3(2.15,2.1,.22),"steel")
     box(Vector3(0,4.96,24.63),Vector3(2,1.95,.1),"cream")
     for size in [Vector3(1.67,.51,.15),Vector3(.51,1.67,.15)]:
         box(Vector3(0,4.96,24.52),size,"red")
     signboard(Vector3(0,3.54,24.49),"CANAL CLINIC",4.45,-1,.71)
-    strip(Vector3(0,2.43,24.14),2.25,false)
-    box(Vector3(0,1.97,25.34),Vector3(4.12,.42,.13),"enamel")
+    if yard.connected:
+        strip(Vector3(0,2.43,25.59),2.25,false)
+        box(Vector3(-.2,1.97,25.75),Vector3(2.84,.42,.13),"enamel")
+    else:
+        strip(Vector3(0,2.43,24.14),2.25,false)
+        box(Vector3(0,1.97,25.34),Vector3(4.12,.42,.13),"enamel")
     for x in [-1,1]:
         pipe(Vector3(x*.92,3.65,24.8),Vector3(x*.92,3.65,26),.05,"steel")
         pipe(Vector3(x*.92,5.69,24.8),Vector3(x*.92,5.69,26),.05,"steel")
         signboard(Vector3(x*3.35,3.44,25.58),"PLAZA  →" if x<0 else "←  PLAZA",2.05,-1)
-    for i in 3:
-        box(Vector3(-.84+i*.29,.49,24.41),Vector3(.21,.62,.03),"green")
-    signboard(Vector3(0,.52,24.36),"INTAKE",1.56,-1)
-    box(Vector3(0,1.4,26.01),Vector3(9.2,2.8,.12),"teal")
-    model("fan",Vector3(3.21,2.02,25.9),PI)
+    if yard.connected:
+        model("fan",Vector3(3.96,2.75,25.78),PI).scale = Vector3.ONE*.65
+    else:
+        for i in 3:
+            box(Vector3(-.84+i*.29,.49,24.41),Vector3(.21,.62,.03),"green")
+        signboard(Vector3(0,.52,24.36),"INTAKE",1.56,-1)
+        box(Vector3(0,1.4,26.01),Vector3(9.2,2.8,.12),"teal")
+        model("fan",Vector3(3.21,2.02,25.9),PI)
     facade(Vector3(0,0,49.94),4,3,-1,"stone",true)
     for x in [-5.6,-3.3,3.3,5.6]:
         box(Vector3(x,2.1,49.72),Vector3(.49,4.2,.6),"lime")
@@ -97,7 +109,10 @@ func build(host: Node3D) -> void:
     # Stone coping and shopfronts along both passages to the hall.
     for side in [-1,1]:
         var x: float = side*4.62
-        box(Vector3(x,2.05,29.1),Vector3(.09,4.08,5.97),"teal")
+        if yard.connected:
+            box(Vector3(x,1.76,30.5),Vector3(.09,3.5,8.98),"teal")
+        else:
+            box(Vector3(x,2.05,29.1),Vector3(.09,4.08,5.97),"teal")
         for z in [27.2,29.1,31.0]:
             box(Vector3(x,2,z),Vector3(.28,1.94,1.42),"steel")
             box(Vector3(x+.17*side,2,z),Vector3(.12,1.72,1.18),"glass")
@@ -118,9 +133,10 @@ func build(host: Node3D) -> void:
     for x in [-11.4,11.4]:
         for i in 6:
             box(Vector3(x-1.42+i*.56,1.42,46),Vector3(.54,.44+(i%3)*.28,.73),"sage")
-    box(Vector3(0,2.1,32.13),Vector3(9.25,4.2,.16),"lime")
+    var rear := 35.17 if yard.connected else 32.13
+    box(Vector3(0,2.1,rear),Vector3(9.25,4.2,.16),"lime")
     for x in [-3.34,-1.1,1.1,3.34]:
-        window(Vector3(x,2.16,32.24),1,x<0)
+        window(Vector3(x,2.16,rear+.11),1,x<0)
     const Ambience = preload("../local_ambience.gd")
     Ambience.place(self, Vector3(7.6, 2.1, 8.6), preload("../assets/district/rollers.wav"), -25, 3, 11)
     Ambience.place(self, Vector3(3.21, 2.02, 25.9), preload("../assets/district/fan.wav"), -24, 4, 13)
@@ -149,7 +165,12 @@ func build(host: Node3D) -> void:
     bake()
 
 func paving() -> void:
-    box(Vector3(0,.034,21.3),Vector3(34,.012,26),"road")
+    if yard.connected:
+        box(Vector3(0,.034,17.15),Vector3(34,.012,17.7),"road")
+        for side in [-1,1]:
+            box(Vector3(side*10.75,.034,30.15),Vector3(12.5,.012,8.3),"road")
+    else:
+        box(Vector3(0,.034,21.3),Vector3(34,.012,26),"road")
     for side in [-1,1]:
         for i in 13:
             box(Vector3(7.7*side,.043,9.4+2*i),Vector3(4.45,.026,1.97),"stone")

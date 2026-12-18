@@ -92,7 +92,7 @@ func _run() -> void:
     check(quarter.lamps.visible, "Funded fixture stays visible after reload")
     check(is_equal_approx(quarter.assembly_hum.target_db, -29.0), "Reload reapplies the assembly's powered hum")
 
-    check(scene._receive(scene.bridge.initialize_district(42)), "Starting another campaign resets the assembly")
+    check(scene._receive(scene.bridge.initialize_district_v7(42)), "Starting another campaign resets the assembly")
     scene._receive(scene.bridge.advance_days(1))
     var oren: Node3D = scene.yard.block.street_residents.get(2)
     check(oren != null and quarter.contains(oren.position) and oren.label.text.contains("Home courtyard"), "Oren appears outside his home on his rest day")

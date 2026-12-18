@@ -122,7 +122,13 @@ impl SimBridge {
         let space = world.space(actor);
         let mut local = Vec::new();
         for (&id, a) in &clock.agents {
-            if Some(a.position.space.as_str()) != space || a.courtyard_day || id == actor {
+            if !world
+                .spatial_layout()
+                .zip(space)
+                .is_some_and(|(map, here)| map.same_scene(here, &a.position.space))
+                || a.courtyard_day
+                || id == actor
+            {
                 continue;
             }
             let goal = world.goal(id)?;
@@ -137,9 +143,11 @@ impl SimBridge {
                 "mobility":world.character_condition(id).map(|c|c.mobility_percent())
             }));
         }
-        Ok(
-            serde_json::json!({"local":local,"seconds":SECONDS,"interval":clock.interval,"intervals":INTERVALS}),
-        )
+        let mut view = serde_json::json!({"local":local,"seconds":SECONDS,"interval":clock.interval,"intervals":INTERVALS});
+        if world.campaign().is_some_and(|c| c.version == 8) {
+            view["revision"] = serde_json::json!(world.next_command_id());
+        }
+        Ok(view)
     }
 
     fn view(&self) -> sim_core::Result<serde_json::Value> {
@@ -188,6 +196,12 @@ impl SimBridge {
                 view["routines"] = Self::local_residents(world)?;
             }
             view["space"] = serde_json::json!(world.space(actor));
+            if campaign.version == 8
+                && let Some(partner) = snapshot.companion.as_ref()
+            {
+                view["companion"]["space"] =
+                    serde_json::json!(world.space(partner.layout.resident));
+            }
             view["spatial"] = serde_json::json!(world.spatial_layout());
         }
         Ok(view)
@@ -207,6 +221,49 @@ impl SimBridge {
     fn initialize_district(&mut self, seed: i64) -> GString {
         response((|| {
             self.world = Some(world_for(seed, true)?);
+            self.view()
+        })())
+    }
+
+    /// Historical fixture for the V7 route and its immutable save/replay gates.
+    #[func]
+    fn initialize_district_v7(&mut self, seed: i64) -> GString {
+        response((|| {
+            let seed = u64::try_from(seed).map_err(|_| "seed must be nonnegative")?;
+            self.world = Some(sim_core::campaign::velin_v7(seed)?);
+            self.view()
+        })())
+    }
+
+    #[func]
+    fn observe_passage(
+        &mut self,
+        connection: GString,
+        before: Vector3i,
+        after: Vector3i,
+        follower: bool,
+        revision: i64,
+    ) -> GString {
+        response((|| {
+            let id = u64::try_from(revision).map_err(|_| "invalid revision")?;
+            self.apply("passage", |w| {
+                let controller = w.player_controller();
+                let command = Command::Passage(sim_core::Passage {
+                    connection: connection.to_string(),
+                    before: before.to_array(),
+                    after: after.to_array(),
+                    follower,
+                });
+                w.submit(
+                    controller,
+                    Envelope {
+                        id,
+                        actor: controller.character,
+                        command,
+                    },
+                )?;
+                Ok(())
+            })?;
             self.view()
         })())
     }

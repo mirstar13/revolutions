@@ -3,7 +3,11 @@ extends SceneTree
 var failures := 0
 
 func _initialize() -> void:
-    call_deferred("_run")
+    call_deferred("_start_v7")
+
+func _start_v7() -> void:
+    root.get_node("CampaignSession").historical_v7 = true
+    _run()
 
 func check(condition: bool, message: String) -> void:
     if not condition:

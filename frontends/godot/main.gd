@@ -48,6 +48,7 @@ func _ready() -> void:
         push_error(str(response.error))
         return
     yard = Yard.new()
+    yard.connected = response.value.get("spatial",{}).has("geometry")
     yard.player_look = response.value.get("appearances",{}).get(str(int(response.value.actor)),{})
     yard.model = response.value.yard
     yard.district_model = response.value.get("district", {})
@@ -142,7 +143,7 @@ func _button(parent: Node, title: String, action: Callable) -> Button:
 func _sync_local_audio(restored := false) -> void:
     for source in get_tree().get_nodes_in_group(&"velin_loops"):
         if is_ancestor_of(source):
-            var local := not spaces.room or spaces.room.is_ancestor_of(source)
+            var local: bool = spaces.walk != null or not spaces.room or spaces.room.is_ancestor_of(source)
             if spaces.street and spaces.street.is_ancestor_of(source):
                 local = spaces.street.visible
             source.set_active(local and not yard.paused, restored)
@@ -194,7 +195,10 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     yard.update_companion(companion, {} if companion.is_empty() else looks.get(str(int(companion.layout.resident)),{}))
     if yard.companion:
         var follows: bool = state.get("campaign", {}).get("version", 0) >= 5 and yard.companion.mode() == "Following"
-        yard.companion.show_in_space(not spaces.room or follows, previous != state.get("space", "") or restored, spaces.room)
+        if spaces.walk:
+            yard.companion.show_in_space(true, false, spaces.walk)
+        else:
+            yard.companion.show_in_space(not spaces.room or follows, previous != state.get("space", "") or restored, spaces.room)
     yard.update_model(state.yard)
     yard.update_inventory(state.get("inventory", {}))
     if yard.inventory:
@@ -203,7 +207,8 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     spaces.project(self)
     yard.shift_notice = spaces.approach
     # The shift's rail is mounted with the pump floor and its transient fragments.
-    yard.sync_furniture([] if spaces.shift else state.get("furniture", []), scatter, restored, spaces.room.base if spaces.room else 0.0)
+    var height := spaces.room.base if spaces.room and not spaces.walk else 0.0
+    yard.sync_furniture([] if spaces.shift else state.get("furniture", []), scatter, restored, height, spaces.walk)
     if yard.block != null:
         yard.block.update_neighborhood(state.get("neighborhood", {}), looks)
         yard.block.update_workshop(yard, state.get("workshop", {}))
@@ -218,7 +223,7 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
             yard.block.quarter.update_lending(yard, state.get("lending_office", {}))
             yard.block.quarter.update_cooperative(yard, state.get("cooperative", {}))
     population.project(self, restored or skipped)
-    if restored or previous != state.get("space", "") or yard.paused:
+    if restored or previous == "" or (not spaces.walk and previous != state.get("space", "")) or yard.paused:
         _sync_local_audio(restored)
     legacy_join.visible = not state.has("civic")
     _refresh_presentation()
@@ -438,10 +443,11 @@ func _courtyard_dialogue(resident: int, at: Vector3, peer: Vector3) -> void:
     _show_dialogue(bridge.courtyard_dialogue(resident, roundi(at.x * 100), roundi(at.z * 100), roundi(peer.x * 100), roundi(peer.z * 100)))
 
 func _yard_action(action: String, at: Vector3) -> void:
+    at = spaces.local_point(at)
     var x_cm := roundi(at.x * 100)
     var z_cm := roundi(at.z * 100)
     if action == "TalkToCompanion":
-        var peer: Vector3 = yard.companion.position
+        var peer: Vector3 = spaces.local_point(yard.companion.position)
         _show_dialogue(bridge.companion_dialogue(x_cm, z_cm, roundi(peer.x * 100), roundi(peer.z * 100)))
         return
     if action == "ReadShiftNotice":
@@ -501,7 +507,7 @@ func _yard_action(action: String, at: Vector3) -> void:
                 yard.flash_notice("Clinic reserve dispatched")
         return
     if action in ["Invite", "Wait", "Follow", "Dismiss", "HandParcel", "TakeParcelBack", "DeliverTogether"]:
-        var peer: Vector3 = yard.companion.position
+        var peer: Vector3 = spaces.local_point(yard.companion.position)
         if _receive(bridge.companion_action(action, x_cm, z_cm, roundi(peer.x * 100), roundi(peer.z * 100))):
             if action == "HandParcel":
                 yard.flash_notice("%s is carrying the parcel" % state.companion.name)
@@ -528,6 +534,11 @@ func _yard_action(action: String, at: Vector3) -> void:
 
 func _physics_process(delta: float) -> void:
     if yard and not yard.paused:
+        if spaces.walk:
+            spaces.walk.follow(yard.pawn, delta)
+            spaces.walk.observe(self, yard.pawn, false)
+            if yard.companion and yard.companion.mode() == "Following":
+                spaces.walk.observe(self, yard.companion, true)
         population.execute(self, delta)
     if yard and not yard.paused and not yard.console_focused:
         spaces.update(self,delta)
@@ -535,7 +546,7 @@ func _physics_process(delta: float) -> void:
         activity_sampler.reset()
         return
     var sites: Dictionary = state.exertion_stations
-    var at := yard.pawn.position * 100.0
+    var at := spaces.local_point(yard.pawn.position) * 100.0
     var bounds: Dictionary = sites.condition
     if at.x < bounds.min.x or at.x > bounds.max.x or at.z < bounds.min.z or at.z > bounds.max.z:
         activity_sampler.reset()
@@ -543,7 +554,7 @@ func _physics_process(delta: float) -> void:
     activity_sampler.sample(yard.pawn, delta, local_condition, _physical_sample)
 
 func _physical_sample(kind: String, sample: int) -> void:
-    var at := yard.pawn.position * 100.0
+    var at := spaces.local_point(yard.pawn.position) * 100.0
     _receive(bridge.report_activity(kind, sample, roundi(at.x), roundi(at.z)))
 
 func _process(delta: float) -> void:
@@ -596,6 +607,8 @@ func _input(event: InputEvent) -> void:
                 get_viewport().set_input_as_handled()
         elif event.physical_keycode == KEY_X:
             spaces.cross(self)
+        elif event.physical_keycode == KEY_E and spaces.walk and spaces.walk.handle_door(self,KEY_E) != "":
+            yard.pending_action = ""
         elif spaces.room and event.physical_keycode != KEY_V:
             spaces.interact(self,event.physical_keycode)
         elif event.physical_keycode == KEY_B and not local_condition.is_empty():

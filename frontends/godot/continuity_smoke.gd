@@ -126,7 +126,7 @@ func _run() -> void:
     check(row(2).activity.completions>=4 and row(2).activity.resumptions==1,"No duplicate completion")
     # A movable body enters Lev's already planned approach. The unobstructed
     # side of the desk remains reachable through a second local path.
-    check(game._receive(bridge.initialize_district(42),false,true),"Restart for detour")
+    check(game._receive(bridge.initialize_district_v7(42),false,true),"Restart for detour")
     game.yard.pawn.reset_at(Vector3(4.2,0,10.1))
     await key(KEY_X)
     game.yard.pawn.reset_at(Vector3(5,40,15))
@@ -149,7 +149,7 @@ func _run() -> void:
     check(clerk.attempts in [1,2] and clerk.row.performing and row(6).activity.failures==0,"Walked around a moved crate")
     crate.queue_free()
     # Now cut off the entire corridor. No indefinite planning or wall walking.
-    check(game._receive(bridge.initialize_district(42),false,true),"Restart")
+    check(game._receive(bridge.initialize_district_v7(42),false,true),"Restart")
     game.yard.pawn.reset_at(Vector3(4.2,0,10.1))
     await key(KEY_X)
     game.yard.pawn.reset_at(Vector3(5,40,15))
@@ -166,7 +166,7 @@ func _run() -> void:
     check(game._receive(bridge.advance_days(1)), "Reset at next day")
     check(row(6).activity.task.place=="Desk","New shift can claim desk")
     # Strategic freight reopens treatment without a scripted player delivery.
-    check(game._receive(bridge.initialize_district(42),false,true),"Restart at clinic")
+    check(game._receive(bridge.initialize_district_v7(42),false,true),"Restart at clinic")
     game.yard.pawn.reset_at(Vector3(-2.75,0,24.9))
     await key(KEY_X)
     # Mira remains at the threshold. Arrivals must be able to pass on either side.

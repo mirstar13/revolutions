@@ -1,0 +1,180 @@
+extends "res://workshop_smoke.gd"
+## Play through the ordinary campaign. The only driver inputs are movement
+## actions and mouse/key events. Monitor every physics tick, including stops.
+
+var game
+var actor
+var view := "first"
+var measured := false
+var previous: Vector3
+var previous_camera: Vector3
+var camera_id: int
+var pawn_id: int
+var resets: int
+var steps := 0
+var peak := 0.0
+var lens_peak := 0.0
+var people := {}
+var spaces := []
+var previous_space := ""
+var last_aim := Vector2.ZERO
+var last_velocity := Vector3.ZERO
+var held
+
+func _initialize() -> void:
+    call_deferred("_run")
+
+func start() -> void:
+    game = preload("main.tscn").instantiate()
+    root.add_child(game)
+    await frames(10)
+    actor = game.yard.pawn
+    check(game.state.campaign.version == 8 and game.spaces.walk != null, "Default walking campaign")
+    if OS.get_cmdline_user_args().has("--third"):
+        await key(KEY_V)
+        view = "third"
+    check(actor.third_person == (view == "third"),"Requested player camera")
+    physics_frame.connect(monitor)
+    begin_measurement()
+
+func begin_measurement() -> void:
+    pawn_id = actor.get_instance_id()
+    resets = actor.reset_count
+    previous = actor.global_position
+    var camera := root.get_camera_3d()
+    camera_id = camera.get_instance_id()
+    previous_camera = camera.global_position
+    previous_space = game.state.space
+    people.clear()
+    for id in game.population.bodies:
+        if id in [3,5]: people[id] = game.population.bodies[id].get_instance_id()
+    held = game.state.inventory.carried
+    measured = true
+
+func monitor() -> void:
+    if not measured: return
+    steps += 1
+    var camera := root.get_camera_3d()
+    var displacement := previous.distance_to(actor.global_position)
+    peak = maxf(peak,displacement)
+    var motion := previous_camera.distance_to(camera.global_position)
+    lens_peak = maxf(lens_peak, motion)
+    check(motion < .36,"Camera jumped %.3f m at %s (step %d)"%[motion,actor.position,steps])
+    check(game.yard.pawn.get_instance_id()==pawn_id and actor.reset_count==resets, "Same pawn without resets")
+    check(displacement < .16 and actor.is_on_floor(), "Continuous support at %s after %s" % [actor.position,previous])
+    check(camera.get_instance_id()==camera_id and actor.movement_enabled, "Continuous camera and controls")
+    check(game.spaces.street.visible and game.yard.block.visible, "Street stays live")
+    check(not game.population.halted,game.population.last_error)
+    for id in people:
+        check(game.population.bodies.has(id) and game.population.bodies[id].get_instance_id()==people[id], "Resident %d replaced"%id)
+    var aim := Vector2(actor.rotation.y,actor.head.rotation.x)
+    if game.state.space != previous_space:
+        spaces.append(game.state.space)
+        print("WALK ",view," ",previous_space," -> ",game.state.space," feet=",actor.position," velocity=",actor.velocity," aim=",aim," step=",displacement," camera=",motion)
+        check(actor.velocity.distance_to(last_velocity)<1.4 and last_aim.distance_to(aim)<.02, "Preserved momentum and aim")
+        check(held == game.state.inventory.carried,"Held item crosses intact")
+        previous_space = game.state.space
+    previous_camera = camera.global_position
+    previous = actor.global_position
+    last_aim = aim
+    last_velocity = actor.velocity
+    held = game.state.inventory.carried
+    if failures > 5:
+        measured = false
+        quit(1)
+
+func face(x: float, z: float, pitch := -.07) -> void:
+    var angle := atan2(actor.position.x-x,actor.position.z-z)
+    var count := maxi(2,ceili(absf(angle_difference(actor.rotation.y,angle))/.043))
+    for i in count:
+        var turn := angle_difference(actor.rotation.y,angle)
+        var event := InputEventMouseMotion.new()
+        event.relative = -Vector2(turn,pitch-actor.head.rotation.x)/actor.sensitivity/(count-i)
+        root.push_input(event,true)
+        await physics_frame
+
+func walk(x: float,z: float, fast := false, back := false) -> void:
+    var to := Vector2(x,z)
+    var start := Vector2(actor.position.x,actor.position.z)
+    var direction := (to-start).normalized()
+    if start.distance_to(to) < .045: return
+    if not back: await face(x,z)
+    var action := &"yard_back" if back else &"yard_forward"
+    if fast: Input.action_press(&"yard_run")
+    Input.action_press(action)
+    for i in 900:
+        var remaining := (to-Vector2(actor.position.x,actor.position.z)).dot(direction)
+        var speed := Vector2(actor.velocity.x,actor.velocity.z).length()
+        if remaining <= speed*speed/(2*actor.deceleration): break
+        await physics_frame
+    Input.action_release(action)
+    if fast: Input.action_release(&"yard_run")
+    await frames(9)
+    check(to.distance_to(Vector2(actor.position.x,actor.position.z)) < .16,"Walk to %s from %s stopped at %s"%[to,start,actor.position])
+
+func solid(a: Vector3, b: Vector3) -> bool:
+    var query := PhysicsRayQueryParameters3D.create(a,b,1,[actor.get_rid()])
+    return not actor.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+func clinic() -> void:
+    await walk(0,11)
+    await walk(-2.75,24.95,true)
+    await face(-2.75,29)
+    var line := Vector3(-2.75,1.3,25.15)
+    var door: Dictionary = game.spaces.walk.door_at(actor.position)
+    check(not door.is_empty() and not door.open and solid(line,line+Vector3.BACK*2), "Closed clinic leaf blocks sight")
+    await key(KEY_X)
+    Input.action_press(&"yard_forward")
+    await frames(27)
+    Input.action_release(&"yard_forward")
+    await frames(8)
+    check(actor.position.z < 25.65 and spaces.is_empty(),"Closed door physically blocked")
+    await key(KEY_E)
+    check(door.moving and solid(line,line+Vector3.BACK*2),"Panel remains solid during opening")
+    await frames(28)
+    check(door.open and not solid(line,line+Vector3.BACK*2),"Clear ray through open door")
+    await walk(-2.75,26.0)
+    await key(KEY_E)
+    check(door.open and not door.moving, "Occupant prevents closing")
+    var count := spaces.size()
+    await frames(32)
+    check(count==spaces.size(),"Standing still does not retrigger")
+    await walk(-2.75,24.93,false,true)
+    check(game.state.space=="clinic.street","Backed out")
+    await walk(-2.75,27.78,true)
+    check(game.state.space=="clinic.intake","Fast clinic entry")
+    await walk(0,29.03)
+    await face(0,30.3)
+    await key(KEY_E)
+    check(game.state.district.briefed,"One usable intake")
+    await key(KEY_B)
+    check(game.state.district.clinic_stock==0, "Empty dispensary cannot supply aid")
+    await walk(-2.75,27.55)
+    await walk(-2.75,24.5)
+    check(game.state.space=="clinic.street","Clinic exit")
+    check(spaces.size() in [2,4] and spaces[-2]=="clinic.intake", "Only completed traversals counted")
+    await walk(-1.27,24.3)
+    await face(-2.75,26.9)
+    await frames(450)
+    check(game.population.bodies[3].row.position.space == "clinic.intake", "Clinic worker walks in")
+
+func finish(route: String) -> void:
+    measured = false
+    check(not game.population.halted and game.population.rejected==0, "Resident batches accepted")
+    check(game.spaces.walk.accepted==spaces.size() and game.spaces.walk.rejected==0,"One observation per crossing")
+    var dir := OS.get_environment("REVOLUTIONS_SEAMLESS_DIR")
+    if not dir.is_empty():
+        var path := dir.path_join(route+"-"+view+".db")
+        var saved: Dictionary = JSON.parse_string(game.bridge.save_campaign(path))
+        check(saved.ok,"Export "+path+" "+str(saved.get("error","")))
+    for body in game.population.bodies.values():
+        print("RESIDENT ",body.id," ",body.row.position.space," ",body.position," ",body.status," ",body.error," goal=",body.target)
+    print("WALK RESULT ",route," ",view," pawn=",pawn_id," steps=",steps," peak_m=",peak," camera_peak_m=",lens_peak," crossings=",spaces," residents=",game.population.crossings," batches=",game.population.accepted," failures=",failures)
+    game.queue_free()
+    await process_frame
+    quit(1 if failures else 0)
+
+func _run() -> void:
+    await start()
+    await clinic()
+    await finish("clinic")

@@ -653,6 +653,32 @@ impl World {
             }
             self.check_space(&interiors, &a.envelope, &a.resident_spaces)?;
             match a.envelope.command {
+                Command::Passage(ref sample) => {
+                    let leader = a.envelope.actor;
+                    if a.origin != Origin::External || bound_character != Some(leader) {
+                        return Err("unauthorized passage".into());
+                    }
+                    let mover = self.passage_mover(leader, sample)?;
+                    let map = self.spatial_layout().ok_or("missing district")?;
+                    let end = map.pass(&mut interiors, mover, sample)?;
+                    let mut party = vec![leader];
+                    if sample.follower {
+                        party.push(mover);
+                    }
+                    let event = crossings.next().ok_or("missing passage event")?;
+                    if event.tick != a.tick
+                        || event.location != map.district
+                        || event.participants != party
+                        || event.audience != Audience::Restricted(party.into_iter().collect())
+                        || event.kind
+                            != (EventKind::SpaceEntered {
+                                connection: sample.connection.clone(),
+                                destination: end.space.clone(),
+                            })
+                    {
+                        return Err("invalid passage history".into());
+                    }
+                }
                 Command::Cross {
                     ref connection,
                     ref destination,
