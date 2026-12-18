@@ -190,13 +190,15 @@ impl World {
             .scenario
             .furniture
             .iter()
-            .filter(|f| visible_site.is_none_or(|location| location == f.location))
             .filter(|f| {
                 actor.is_none_or(|id| {
-                    f.space.as_ref() == self.interiors.get(&id)
-                        || self
-                            .spatial_layout()
-                            .is_some_and(|map| map.geometry.is_some() && f.location == map.district)
+                    (visible_site == Some(f.location)
+                        && f.space.as_ref() == self.interiors.get(&id))
+                        || self.spatial_layout().is_some_and(|map| {
+                            map.geometry.is_some()
+                                && f.location == map.district
+                                && id == self.scenario.neutral_actor
+                        })
                 })
             })
             .map(|f| FixtureView {

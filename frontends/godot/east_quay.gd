@@ -37,10 +37,15 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     add_child(rail)
     rail.position = Vector3(32.4, 0, 54.9)
     yard._box(self, Vector3(29.7, 1.65, 57.3), Vector3(25.1, 3.3, 0.45), "#596763", true)
-    # Keep the original bounds and movement proxy along the water.
-    yard._collision_box(self, Vector3(29.7, 1.65, 41.1), Vector3(25.1, 3.3, .45))
-    yard._box(self, Vector3(23.62, .19, 41.1), Vector3(12.94, .38, .45), "#596763")
-    yard._box(self, Vector3(36.17, 1.65, 41.1), Vector3(12.16, 3.3, .45), "#596763")
+    if yard.connected:
+        # The slip itself closes the middle span. Keep the canal parapet.
+        yard._collision_box(self, Vector3(21.33,1.08,41.1), Vector3(8.36,2.16,.45))
+        yard._box(self,Vector3(21.33,.19,41.1),Vector3(8.36,.38,.45),"#596763")
+        yard._box(self,Vector3(41.38,1.65,41.1),Vector3(1.76,3.3,.45),"#596763",true)
+    else:
+        yard._collision_box(self, Vector3(29.7, 1.65, 41.1), Vector3(25.1, 3.3, .45))
+        yard._box(self, Vector3(23.62, .19, 41.1), Vector3(12.94, .38, .45), "#596763")
+        yard._box(self, Vector3(36.17, 1.65, 41.1), Vector3(12.16, 3.3, .45), "#596763")
     if snapshot.get("freight") != null:
         yard._box(self, Vector3(42.15, 1.65, 42.45), Vector3(0.42, 3.3, 2.7), "#586561", true)
         yard._box(self, Vector3(42.15, 1.65, 53.85), Vector3(0.42, 3.3, 6.9), "#586561", true)

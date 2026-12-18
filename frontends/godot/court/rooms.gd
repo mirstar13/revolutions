@@ -4,7 +4,7 @@ const LANDING_HEIGHTS = {"court.stairs":{"court.1":3.2}}
 # Keys match the Rust manifest. Coordinates of local destinations are in
 # district metres, relative to this presentation volume, like the furniture.
 const PLANS = {
-    "salt.house":{"title":"SALT HOUSE","builder":"shift"},
+    "salt.house":{"title":"SALT HOUSE","builder":"shift","wall":"brick","dado":"teal"},
     "workshop.office":{
         "builder":"works", "title":"VELIN WORKS", "height":4.1,
         "wall":"brick", "dado":"steel", "light":"ffcc92",
@@ -42,7 +42,11 @@ func furnish(host: Node3D, room: Dictionary, state: Dictionary, links := {}) -> 
     else: position.y = base
     plan = PLANS[room.id]
     title = plan.title
-    if plan.builder == "shift": return # The pump floor supplies its own architecture.
+    if plan.builder == "shift":
+        if connected:
+            entrance(links["quay.slip"],room.min.x*.01,room.max.x*.01,5.2,"LOADING SLIP")
+            bake()
+        return
     # Both cameras share the indoor fill. The exterior continues its own blend on exit.
     if not connected:
         var inside := Environment.new()

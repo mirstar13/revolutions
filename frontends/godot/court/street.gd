@@ -281,20 +281,25 @@ func service_route() -> void:
 
 func quay_front() -> void:
     # Canal beyond the parapet. The far bank and pilings carry a tide stain.
-    box(Vector3(25,-.54,35.9),Vector3(15,.15,10.5),"blue")
-    box(Vector3(25,1.1,30.71),Vector3(15,3.6,.4),"brick")
-    box(Vector3(25,.05,30.96),Vector3(15,1.06,.12),"teal")
-    box(Vector3(25,.62,30.97),Vector3(15,.1,.13),"salt")
+    var bank := 21.5 if yard.connected else 25.0
+    var span := 8 if yard.connected else 15
+    box(Vector3(bank,-.54,35.9),Vector3(span,.15,10.5),"blue")
+    box(Vector3(bank,1.1,30.71),Vector3(span,3.6,.4),"brick")
+    box(Vector3(bank,.05,30.96),Vector3(span,1.06,.12),"teal")
+    box(Vector3(bank,.62,30.97),Vector3(span,.1,.13),"salt")
     for i in 22:
         var x := 18.2+fmod(i*2.83,11.7)
+        if yard.connected and x>25: continue
         var z := 31.32+fmod(i*1.27,9.3)
         box(Vector3(x,-.45,z),Vector3(.33+(i%4)*.26,.017,.09),"lime" if i%3==0 else "teal")
     for x in [18.1,21.1,24.1,27.1,30.1]:
+        if yard.connected and x>25: continue
         pipe(Vector3(x,-.7,40.86),Vector3(x,1.22,40.86),.114)
         pipe(Vector3(x,.77,40.86),Vector3(x,.89,40.86),.14,"salt")
     for y in [.65,1.14]:
-        pipe(Vector3(17.25,y,40.86),Vector3(30.1,y,40.86),.055,"steel")
+        pipe(Vector3(17.25,y,40.86),Vector3(25.5 if yard.connected else 30.1,y,40.86),.055,"steel")
     for x in [20,27]:
+        if yard.connected and x==27: continue
         box(Vector3(x,4.1,29.3),Vector3(5.8,8.2,2.5),"brick")
         for y in [2,5.3]:
             for dx in [-1.4,1.4]:
@@ -310,7 +315,7 @@ func quay_front() -> void:
             pipe(Vector3(x,y,41.76),Vector3(x,y+.14,41.76),.21,"steel")
     box(Vector3(33,5.04,41.59),Vector3(5,.25,.23),"rust")
     signboard(Vector3(33,4.41,41.83),"SALT HOUSE",4.62,1,.98)
-    strip(Vector3(33,2.76,42.01),2.22)
+    strip(Vector3(33,3.36 if yard.connected else 2.76,42.01),2.22)
     for i in 11:
         box(Vector3(36.03+i*.56,.42,41.37),Vector3(.59,.61+.13*(i%3),.06),"salt")
     for y in [1.73,2.17]:

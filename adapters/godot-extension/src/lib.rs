@@ -186,6 +186,13 @@ impl SimBridge {
                 }
                 view["shift"]["local"] = serde_json::json!(local);
             }
+            if let Some(scenery) = world.shift_scenery(actor) {
+                for id in [scenery.helper, scenery.witness] {
+                    looks[id.0.to_string()] =
+                        serde_json::json!(world.appearance(id).ok_or("missing slip appearance")?);
+                }
+                view["shift"]["scenery"] = serde_json::json!(scenery);
+            }
             view["appearances"] = looks;
             view["campaign"] = serde_json::json!(campaign);
             if world.routines().is_some() {

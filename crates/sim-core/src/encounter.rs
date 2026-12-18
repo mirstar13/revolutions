@@ -144,6 +144,18 @@ pub enum EncounterAction {
     Abandon,
 }
 
+/// Geometry needed to maintain sight lines across the slip. No incident
+/// history, decisions, briefing, equipment permissions or next action.
+#[derive(Debug, Serialize)]
+pub struct ShiftScenery<'a> {
+    pub helper: PersonId,
+    pub witness: PersonId,
+    pub station: YardPoint,
+    pub desk: YardPoint,
+    pub shift: &'a ShiftSites,
+    pub rail: FixtureView,
+}
+
 #[derive(Debug, Serialize)]
 pub struct EncounterView<'a> {
     pub definition: &'a EncounterDefinition,
@@ -306,9 +318,10 @@ impl Scenario {
                     .into_iter()
                     .all(|at| map.contains(&sites.space, at))
                     || !map.connections.iter().any(|c| {
-                        c.ends
-                            .iter()
-                            .any(|end| end.space == sites.space && end.at == def.desk)
+                        c.ends.iter().any(|end| {
+                            end.space == sites.space
+                                && (map.connected(&sites.space) || end.at == def.desk)
+                        })
                     })
                     || !self.inventory.as_ref().is_some_and(|i| {
                         i.containers.iter().any(|c| {
@@ -649,6 +662,36 @@ impl World {
             phase,
             report: report.map(str::to_owned),
             hands_free: self.hands_free(actor),
+        })
+    }
+
+    pub fn shift_scenery(&self, actor: PersonId) -> Option<ShiftScenery<'_>> {
+        let map = self.spatial_layout()?;
+        if actor != self.scenario.neutral_actor || !map.connected(self.space(actor)?) {
+            return None;
+        }
+        let def = self
+            .scenario
+            .encounters
+            .iter()
+            .find(|d| d.shift.is_some())?;
+        let shift = def.shift.as_ref()?;
+        let seal = def.exit_fixture.as_ref()?;
+        let f = self.scenario.furniture.iter().find(|f| f.id == *seal)?;
+        Some(ShiftScenery {
+            helper: def.helper,
+            witness: def.witness?,
+            station: def.station,
+            desk: def.desk,
+            shift,
+            rail: FixtureView {
+                id: f.id.clone(),
+                at: f.at,
+                space: f.space.clone(),
+                radius_cm: f.contact.radius_cm,
+                profile: f.profile(),
+                broken: self.broken_furniture.contains(seal),
+            },
         })
     }
 

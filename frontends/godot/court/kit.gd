@@ -191,7 +191,7 @@ func obstructed(d: Dictionary) -> bool:
     return not get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 
 func toggle(d: Dictionary, occupants: Array = []) -> void:
-    if d.moving: return
+    if d.moving or d.get("locked",false): return
     if yard.connected:
         if d.open and obstructed(d): return
     elif in_passage(d, yard.pawn): return

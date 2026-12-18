@@ -146,3 +146,49 @@ fn the_pavement_below_a_flight_is_not_its_landing_or_desk() {
     assert_eq!(w.space(PersonId(1)), Some("clinic.street"));
     assert_eq!(w, w.replay().unwrap());
 }
+
+#[test]
+fn the_slip_needs_an_explicit_wait_and_the_inside_desk_needs_a_separate_issue() {
+    let mut w = campaign::velin(42).unwrap();
+    let mira = PersonId(1);
+    let at = YardPoint { x: 3300, z: 4169 };
+    let order = |action, at| Command::Companion {
+        action,
+        at,
+        peer: at,
+    };
+    let enter = walk("quay.slip", [3300, 0, 4118], [3300, 0, 4102]);
+    let exit = walk("quay.slip", [3300, 0, 4102], [3300, 0, 4118]);
+    let issue = |z| Command::Encounter {
+        encounter: EncounterId(41),
+        action: EncounterAction::Begin,
+        at: YardPoint { x: 0, z },
+    };
+    assert!(w.encounter_views(mira).unwrap().is_empty());
+    assert!(w.shift_scenery(PersonId(4)).is_none());
+    assert!(w.shift_report(mira).unwrap().report.is_none());
+    send(
+        &mut w,
+        order(CompanionAction::Invite, YardPoint { x: -590, z: 2220 }),
+    )
+    .unwrap();
+    reject(&mut w, enter.clone());
+    send(&mut w, order(CompanionAction::Wait, at)).unwrap();
+    reject(&mut w, issue(750));
+    send(&mut w, enter.clone()).unwrap();
+    assert_eq!(w.space(PersonId(7)), Some("clinic.street"));
+    assert_eq!(w.shift_report(mira).unwrap().phase, None);
+    reject(&mut w, issue(1300));
+    reject(&mut w, order(CompanionAction::Follow, at));
+    send(&mut w, issue(750)).unwrap();
+    send(&mut w, exit.clone()).unwrap();
+    assert_eq!(
+        w.shift_report(mira).unwrap().phase,
+        Some(EncounterAction::Begin)
+    );
+    send(&mut w, enter).unwrap();
+    reject(&mut w, issue(750));
+    send(&mut w, exit).unwrap();
+    send(&mut w, order(CompanionAction::Follow, at)).unwrap();
+    assert_eq!(w, w.replay().unwrap());
+}

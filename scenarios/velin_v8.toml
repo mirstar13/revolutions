@@ -40,3 +40,10 @@ activity = "WorkshopShift"
 start = { x = 672, z = 1030 }
 end = { x = 672, z = 1430 }
 slots = 4
+
+[rooms."salt.house"]
+origin = [3300, 0, 2810]
+[openings."quay.slip"]
+center = [3300, 0, 4110]
+normal_z = -1
+width = 244

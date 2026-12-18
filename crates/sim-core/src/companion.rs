@@ -95,6 +95,18 @@ pub struct DialogueLine {
 }
 
 fn inside_district(point: YardPoint, scenario: &Scenario) -> bool {
+    // The v8 slip approach continues right to the gate. The original quay
+    // rectangle stops 60 cm short of the panel.
+    if let Some(gate) = scenario
+        .spatial
+        .as_ref()
+        .and_then(|l| l.geometry.as_ref())
+        .and_then(|g| g.openings.get("quay.slip"))
+        && point.x.abs_diff(gate.center[0]) <= gate.width as u32 / 2
+        && (gate.center[2]..=gate.center[2] + 100).contains(&point.z)
+    {
+        return true;
+    }
     if scenario.quarter.is_some() && crate::quarter::inside_quarter(point) {
         return true;
     }

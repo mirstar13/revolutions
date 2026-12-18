@@ -54,6 +54,7 @@ func point(cm: Dictionary) -> Vector3:
     return Vector3(cm.x * .01, 0, cm.z * .01)
 
 func fixture() -> Dictionary:
+    if state.get("shift",{}).has("scenery"): return state.shift.scenery.rail
     for entry in state.furniture:
         if entry.id == definition.exit_fixture: return entry
     return {}

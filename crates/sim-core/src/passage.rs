@@ -51,6 +51,15 @@ pub struct Passage {
 
 impl Geometry {
     pub(crate) fn install(self, map: &mut SpatialLayout) -> Result<()> {
+        if self.openings.len() != map.connections.len()
+            || self.rooms.len() + 1 != map.rooms.len()
+            || map
+                .rooms
+                .iter()
+                .any(|r| self.rooms.contains_key(&r.id) == (Some(&r.id) == map.exterior.as_ref()))
+        {
+            return Err("unfitted room or connection".into());
+        }
         for (name, opening) in &self.openings {
             let link = map
                 .connections

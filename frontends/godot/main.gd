@@ -208,7 +208,10 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     yard.shift_notice = spaces.approach
     # The shift's rail is mounted with the pump floor and its transient fragments.
     var height := spaces.room.base if spaces.room and not spaces.walk else 0.0
-    yard.sync_furniture([] if spaces.shift else state.get("furniture", []), scatter, restored, height, spaces.walk)
+    var fixtures: Array = state.get("furniture",[])
+    if spaces.shift:
+        fixtures = fixtures.filter(func(f): return f.get("space","") != "salt.house") if spaces.walk else []
+    yard.sync_furniture(fixtures, scatter, restored, height, spaces.walk)
     if yard.block != null:
         yard.block.update_neighborhood(state.get("neighborhood", {}), looks)
         yard.block.update_workshop(yard, state.get("workshop", {}))
@@ -507,6 +510,9 @@ func _yard_action(action: String, at: Vector3) -> void:
                 yard.flash_notice("Clinic reserve dispatched")
         return
     if action in ["Invite", "Wait", "Follow", "Dismiss", "HandParcel", "TakeParcelBack", "DeliverTogether"]:
+        if spaces.walk and action == "Follow" and spaces.walk.links["quay.slip"].at.distance_to(at)<1.17:
+            yard.flash_notice("Step clear of the slip rail before calling Neri.")
+            return
         var peer: Vector3 = spaces.local_point(yard.companion.position)
         if _receive(bridge.companion_action(action, x_cm, z_cm, roundi(peer.x * 100), roundi(peer.z * 100))):
             if action == "HandParcel":
@@ -605,10 +611,12 @@ func _input(event: InputEvent) -> void:
         if journal.visible:
             if journal.reading_key(event):
                 get_viewport().set_input_as_handled()
-        elif event.physical_keycode == KEY_X:
+        elif event.physical_keycode == KEY_X and not spaces.walk:
             spaces.cross(self)
         elif event.physical_keycode == KEY_E and spaces.walk and spaces.walk.handle_door(self,KEY_E) != "":
             yard.pending_action = ""
+        elif event.physical_keycode == KEY_F and spaces.shift and spaces.shift.handling.held:
+            spaces.shift.handle_case()
         elif spaces.room and event.physical_keycode != KEY_V:
             spaces.interact(self,event.physical_keycode)
         elif event.physical_keycode == KEY_B and not local_condition.is_empty():
@@ -633,5 +641,5 @@ func _input(event: InputEvent) -> void:
         if event is InputEventMouseMotion:
             yard.pawn.look_motion(event.relative)
         if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-            if spaces.shift: spaces.shift.fire()
+            if spaces.on_shift(): spaces.shift.fire()
             elif not spaces.room: yard.pending_action = "pulse"

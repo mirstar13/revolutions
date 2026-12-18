@@ -70,7 +70,9 @@ func update_model(snapshot: Dictionary) -> void:
     model = snapshot
     if mode() != previous:
         footsteps.clear()
-        if mode() != "Following":
+        if yard.connected and mode()=="Waiting":
+            velocity = Vector3.ZERO
+        elif mode() != "Following":
             reset_at_checkpoint()
         else:
             last_step = yard.pawn.position

@@ -9,6 +9,7 @@ var rejected := 0
 var last_feet := Vector3.INF
 var last_look := Vector2.ZERO
 var probe := PhysicsShapeQueryParameters3D.new()
+var slip_bar: StaticBody3D
 
 static func metres(cm: Array) -> Vector3:
     return Vector3(cm[0], cm[1], cm[2]) * .01
@@ -31,6 +32,23 @@ func build(game: Node3D) -> void:
         if placement.half_turn: floor.rotation.y = PI
         game.add_child(floor)
         floor.furnish(game.yard, definition, game.state, links)
+
+func access(game: Node3D) -> void:
+    var slip: Rooms = rooms["salt.house"]
+    var leaf: Dictionary = slip.doors.front()
+    # The quay has a separate staff-only safety rail. It also guards an
+    # already open leaf when Neri rejoins the party out on the quay.
+    if not slip_bar:
+        slip_bar = StaticBody3D.new()
+        slip.add_child(slip_bar)
+        slip_bar.position = leaf.at + Vector3(0,0,.18)
+        slip.box(Vector3(0,1.1,0),Vector3(leaf.width, .25,.1),"ochre",false,slip_bar)
+        for i in 7:
+            slip.box(Vector3(-.94+i*.31,1.1,.06),Vector3(.1,.23,.012),"steel",false,slip_bar).rotation.z = -.35
+        game.yard._collision_box(slip_bar,Vector3.UP*1.14,Vector3(leaf.width,2.28,.1))
+    leaf.locked = game.yard.companion != null and game.yard.companion.mode() == "Following"
+    slip_bar.visible = leaf.locked
+    slip_bar.collision_layer = 1 if leaf.locked else 0
 
 func clear() -> void:
     for floor in rooms.values():
@@ -107,6 +125,10 @@ func toggle(d: Dictionary) -> void:
 func handle_door(game: Node3D, key := 0) -> String:
     var d := door_at(game.yard.pawn.global_position)
     if d.is_empty(): return ""
+    if d.get("locked",false):
+        var reason := "Salt House · no escorts. C   Ask Neri to wait on the quay"
+        if key == KEY_E: game.yard.flash_notice(reason)
+        return reason
     if key == KEY_E:
         toggle(d)
     if d.moving: return "Sliding…"

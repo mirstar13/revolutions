@@ -23,8 +23,7 @@ func mount(game: Node3D, restored: bool) -> void:
     var yard = game.yard
     var state: Dictionary = game.state
     var connected: bool = state.get("spatial",{}).has("geometry")
-    var physical: bool = connected and (state.space == state.spatial.exterior or state.spatial.geometry.rooms.has(state.space))
-    if physical and walk and not restored:
+    if connected and walk and not restored:
         room = walk.rooms.get(state.space)
         yard.interior = room != null
         return
@@ -71,40 +70,51 @@ func mount(game: Node3D, restored: bool) -> void:
                 approach.build(yard,state.shift,point(link.ends[0]))
     exits.clear()
     if restored: yard.reset_position()
-    if physical:
+    yard.walk = null
+    yard.interior = false
+    if connected:
         walk = Passages.new()
         walk.build(game)
         room = walk.rooms.get(state.space)
+        yard.walk = walk
+        yard.interior = room != null
+        street.visible = true
+        yard.block.visible = true
+        yard.block.process_mode = Node.PROCESS_MODE_INHERIT
+        yard.set_physics_process(true)
+        yard.atmosphere.sunlight.visible = true
+        for camera in [yard.pawn.eyes,yard.pawn.chase]: camera.far = 125
         if room:
             var arrival := {"clinic.intake":Vector3(2.75,.02,27.8),"court.1":Vector3(-28.2,.02,44.55),
-                "court.2":Vector3(-28.2,.02,38),"workshop.office":Vector3(4.25,.02,10.45)}
+                "court.2":Vector3(-28.2,.02,38),"workshop.office":Vector3(4.25,.02,10.45),
+                "salt.house":Vector3(0,.02,11.8)}
             yard.pawn.reset_at(room.to_global(arrival[state.space]))
-    yard.walk = walk
-    yard.interior = physical and room != null
+    else:
+        _mount_archive(game,yard,state)
+    last_mount_us = Time.get_ticks_usec()-start
+
+# Frozen v3–v7 paired points, visibility and cameras for old saves and replays.
+func _mount_archive(game: Node3D, yard: Node3D, state: Dictionary) -> void:
     if state.has("spatial"):
         var layout: Dictionary = state.spatial
         for link in layout.connections:
-            if physical and walk.links.has(link.id): continue
             for i in 2:
                 if link.ends[i].space != state.space: continue
                 var source: Dictionary = link.ends[i].duplicate()
                 source.height = Rooms.LANDING_HEIGHTS.get(link.id,{}).get(state.space,0.0)
                 exits.append({"id":link.id,"from":source,"to":link.ends[1-i]})
-        if not physical and state.space != layout.exterior:
+        if state.space != layout.exterior:
             var definition: Dictionary = layout.rooms.filter(func(r): return r.id==state.space)[0]
             room = Rooms.new()
             game.add_child(room)
             room.furnish(yard,definition,state)
-        if (room and not physical) or not incoming.is_empty():
+        if room or not incoming.is_empty():
             var spawn := point(exits[0].from)
             for link in exits:
                 if link.id==incoming.get("id",""): spawn=point(link.from)
             if room: spawn.y+=room.base
             yard.pawn.reset_at(spawn)
     incoming = {}
-    if physical and room:
-        last_mount_us = Time.get_ticks_usec()-start
-        return
     if approach: approach.visible = not room
     if street: street.visible = not room and state.has("spatial")
     # Freeze all street residents, including the steward, along with distant
@@ -118,12 +128,22 @@ func mount(game: Node3D, restored: bool) -> void:
     for camera in [yard.pawn.eyes,yard.pawn.chase]:
         camera.far = 18.0 if room else 125.0
     yard.pawn.chase_arm.spring_length = 1.86 if room else 3.2
-    last_mount_us = Time.get_ticks_usec()-start
+
+func on_shift() -> bool:
+    return shift != null and room != null and room.plan.builder=="shift"
 
 func project(game: Node3D) -> void:
     if approach:
         approach.refresh(game.state.shift.phase)
-    if game.state.get("shift",{}).has("local"):
+    if walk and game.state.has("shift"):
+        walk.access(game)
+        if not shift:
+            shift = approach.mount_shift()
+            walk.rooms["salt.house"].add_child(shift)
+            shift.enter(game)
+        else:
+            shift.project()
+    elif game.state.get("shift",{}).has("local"):
         if not shift:
             var start := Time.get_ticks_usec()
             shift = approach.mount_shift()
@@ -134,7 +154,7 @@ func project(game: Node3D) -> void:
             shift.project()
 
 func contact(pawn: Node3D) -> Dictionary:
-    if walk and room: return {}
+    if walk: return {}
     for link in exits:
         var anchor := point(link.from)
         if room: anchor.y+=room.base
@@ -166,7 +186,7 @@ func interact(game: Node3D, key := 0) -> String:
     var pawn = yard.pawn
     var state: Dictionary = game.state
     var at: Vector3 = pawn.position
-    if shift: return shift.interact(key)
+    if on_shift(): return shift.interact(key)
     if walk:
         var hint := walk.handle_door(game,key)
         if hint != "": return hint
@@ -219,7 +239,7 @@ func update(game: Node3D, delta: float) -> void:
     var link := contact(yard.pawn)
     if room:
         var detail := ""
-        if shift: detail = "Loading slip  /  East Quay" if not shift.equipped else "Kestrel   ·   " + game.state.shift.local.definition.task
+        if on_shift(): detail = "Loading slip  /  East Quay" if not shift.equipped else "Kestrel   ·   " + game.state.shift.local.definition.task
         if room.sites.has("shift.desk"): detail=yard.block.workshop.desk_status.text
         if room.sites.has("intake"): detail=yard.block.status_sign.text
         yard.hud.text = "%s   /   Day %d\n%s" % [room.title,game.state.tick,detail]
@@ -229,4 +249,4 @@ func update(game: Node3D, delta: float) -> void:
         var hint := walk.handle_door(game)
         if hint != "": yard.prompt.text = hint
     if not link.is_empty():
-        yard.prompt.text = (yard.prompt.text+"    " if (not room or shift) and yard.prompt.text!="" else "")+"X   "+("Street" if link.to.space==game.state.spatial.exterior else Rooms.PLANS[link.to.space].title)
+        yard.prompt.text = (yard.prompt.text+"    " if (not room or on_shift()) and yard.prompt.text!="" else "")+"X   "+("Street" if link.to.space==game.state.spatial.exterior else Rooms.PLANS[link.to.space].title)

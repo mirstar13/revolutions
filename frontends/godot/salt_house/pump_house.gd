@@ -6,6 +6,7 @@ const Concrete = preload("res://assets/industrial/concrete.png")
 const Tread = preload("res://assets/industrial/tread.png")
 var surfaces := {}
 var district := false
+var connected := false
 var shift_sky: Environment
 
 func paint(color: String, tile: Texture2D = null, tiling := 1.0) -> StandardMaterial3D:
@@ -83,38 +84,39 @@ func lamp(at: Vector3,color:Color,power:float) -> void:
     box(at,Vector3(0.52,0.11,0.18),paint("#ffe1a3"))
 
 func _ready() -> void:
-    var env := Environment.new()
-    var weather := ProceduralSkyMaterial.new()
-    weather.sky_top_color = Color("#576869")
-    weather.sky_horizon_color = Color("#adb6b1")
-    weather.ground_horizon_color = weather.sky_horizon_color
-    weather.ground_bottom_color = Color("#676c63")
-    weather.sun_angle_max = 2.0
-    env.sky = Sky.new()
-    env.sky.sky_material = weather
-    env.background_mode = Environment.BG_SKY
-    env.background_color = Color("#99a6a4")
-    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color("#c4cbc5")
-    env.ambient_light_energy = 0.42
-    env.fog_enabled = true
-    env.fog_light_color = Color("#aab8b4")
-    env.fog_density = 0.007
-    shift_sky = env
-    if not district:
-        var sky := WorldEnvironment.new()
-        sky.environment = env
-        add_child(sky)
-    var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-31,-41,0)
-    sun.light_color = Color("#e7dcc6")
-    sun.light_energy = 0.86
-    # All playable architecture fits in one directional shadow split.
-    if not district: RenderingServer.directional_shadow_atlas_set_size(1024,true)
-    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-    sun.directional_shadow_max_distance = 30.0
-    sun.shadow_enabled = true
-    add_child(sun)
+    if not connected:
+        var env := Environment.new()
+        var weather := ProceduralSkyMaterial.new()
+        weather.sky_top_color = Color("#576869")
+        weather.sky_horizon_color = Color("#adb6b1")
+        weather.ground_horizon_color = weather.sky_horizon_color
+        weather.ground_bottom_color = Color("#676c63")
+        weather.sun_angle_max = 2.0
+        env.sky = Sky.new()
+        env.sky.sky_material = weather
+        env.background_mode = Environment.BG_SKY
+        env.background_color = Color("#99a6a4")
+        env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+        env.ambient_light_color = Color("#c4cbc5")
+        env.ambient_light_energy = 0.42
+        env.fog_enabled = true
+        env.fog_light_color = Color("#aab8b4")
+        env.fog_density = 0.007
+        shift_sky = env
+        if not district:
+            var sky := WorldEnvironment.new()
+            sky.environment = env
+            add_child(sky)
+        var sun := DirectionalLight3D.new()
+        sun.rotation_degrees = Vector3(-31,-41,0)
+        sun.light_color = Color("#e7dcc6")
+        sun.light_energy = 0.86
+        # All playable architecture fits in one directional shadow split.
+        if not district: RenderingServer.directional_shadow_atlas_set_size(1024,true)
+        sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+        sun.directional_shadow_max_distance = 30.0
+        sun.shadow_enabled = true
+        add_child(sun)
     var wall := paint("#efddc1",Brick,0.86)
     var tin := paint("#ccd0b8",Sheet,0.48)
     var iron := paint("#424c45")
@@ -125,7 +127,8 @@ func _ready() -> void:
         box(Vector3(x,1,1),Vector3(0.4,2,24),wall,true)
         box(Vector3(x,3,-4.5),Vector3(0.4,4,12.6),wall,true)
     box(Vector3(0,2.4,-10.7),Vector3(15,4.8,0.4),wall,true)
-    var seawall := box(Vector3(0,1.1,13),Vector3(15,2.2,0.4),wall,true)
+    var seawall: MeshInstance3D
+    if not connected: seawall = box(Vector3(0,1.1,13),Vector3(15,2.2,0.4),wall,true)
     # Divided loading doors, clerestory glazing and exposed tied rafters.
     for x in [-5.0,5.0]:
         box(Vector3(x,2.15,1.8),Vector3(4.5,4.3,0.32),wall,true)
@@ -251,6 +254,13 @@ func _ready() -> void:
     for foot in [Vector3(-7,0,3.7),Vector3(8,0,4.7)]:
         pipe(foot,foot+Vector3.UP*7.7,0.11,iron)
         pipe(foot+Vector3.UP*7.35,foot+Vector3.UP*7.56,0.19,tank)
+    if connected:
+        # Collision for the wells, loose-stock pallets and service consoles.
+        for x in [-3.6,3.8]:
+            box(Vector3(x,1.34,-8.6),Vector3(1.66,2.68,1.66),iron,true)
+        for pos in [Vector3(5.6,.42,-2.4),Vector3(-4.9,.21,3.15)]:
+            box(pos,Vector3(1.7,pos.y*2,.54),iron,true)
+        box(Vector3(5.5,.39,4.6),Vector3(1.44,.78,.62),iron,true)
     if district:
         loading_slip(seawall, iron, rust)
     preload("res://static_mesh_batches.gd").build(self)
@@ -258,25 +268,26 @@ func _ready() -> void:
 func loading_slip(seawall: MeshInstance3D, iron: Material, rust: Material) -> void:
     var salt := paint("#e0daba",Concrete,1.4)
     var enamel := paint("#487167",Concrete,1.6)
-    # Detach the static body in place before lowering the masonry under the railing.
-    seawall.get_child(0).reparent(self)
-    (seawall.mesh as BoxMesh).size.y = .32
-    seawall.position.y = .16
-    for i in range(-3,4):
-        var foot := Vector3(i*2.35,.32,13)
-        pipe(foot,foot+Vector3.UP*1.88,.055,rust)
-        pipe(foot,foot+Vector3.UP*.18,.12,salt)
-    for y in [.34,.96,2.15]:
-        box(Vector3(0,y,13),Vector3(14.4,.08,.42 if y<.5 else .09),salt if y<.5 else iron)
+    if not connected:
+        # Detach the static body in place before lowering the masonry under the railing.
+        seawall.get_child(0).reparent(self)
+        (seawall.mesh as BoxMesh).size.y = .32
+        seawall.position.y = .16
+        for i in range(-3,4):
+            var foot := Vector3(i*2.35,.32,13)
+            pipe(foot,foot+Vector3.UP*1.88,.055,rust)
+            pipe(foot,foot+Vector3.UP*.18,.12,salt)
+        for y in [.34,.96,2.15]:
+            box(Vector3(0,y,13),Vector3(14.4,.08,.42 if y<.5 else .09),salt if y<.5 else iron)
 
-    # Distant wharf. The current leaves a high tide band on the opposite wall.
-    box(Vector3(0,-.52,18),Vector3(40,.2,10),paint("#366568",Concrete,.32))
-    box(Vector3(0,.02,23),Vector3(40,1.4,.72),iron)
-    box(Vector3(0,-.1,22.62),Vector3(40,.16,.07),salt)
-    for i in range(-4,5):
-        var x := i*3.1
-        pipe(Vector3(x,-.45,22.2),Vector3(x,1.12,22.2),.23,rust)
-        box(Vector3(x,-.41,19.5+sin(i)*2),Vector3(1.3+cos(i),.01,.07),paint("#8ea59c"))
+        # Distant wharf. The current leaves a high tide band on the opposite wall.
+        box(Vector3(0,-.52,18),Vector3(40,.2,10),paint("#366568",Concrete,.32))
+        box(Vector3(0,.02,23),Vector3(40,1.4,.72),iron)
+        box(Vector3(0,-.1,22.62),Vector3(40,.16,.07),salt)
+        for i in range(-4,5):
+            var x := i*3.1
+            pipe(Vector3(x,-.45,22.2),Vector3(x,1.12,22.2),.23,rust)
+            box(Vector3(x,-.41,19.5+sin(i)*2),Vector3(1.3+cos(i),.01,.07),paint("#8ea59c"))
 
     # Flanged delivery main and a lit lintel above the hanging East Quay sign.
     for side in [-1,1]:

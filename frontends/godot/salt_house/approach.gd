@@ -25,6 +25,9 @@ func build(host: Node3D, shift: Dictionary, landing: Vector3) -> void:
     label.reparent(self)
     label.pixel_size = .0048
 
+    if yard.connected:
+        bake()
+        return
     var door := landing + Vector3(0,1.36,-1.03)
     box(door,Vector3(3.8,2.82,.15),"steel",true)
     for side in [-1,1]:

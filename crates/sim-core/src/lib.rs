@@ -18,8 +18,8 @@ mod cooperative;
 mod district;
 mod encounter;
 pub use encounter::{
-    EncounterAction, EncounterDefinition, EncounterId, EncounterView, ShiftReport, ShiftSites,
-    SignalRules, SignalScore,
+    EncounterAction, EncounterDefinition, EncounterId, EncounterView, ShiftReport, ShiftScenery,
+    ShiftSites, SignalRules, SignalScore,
 };
 mod exertion;
 pub use exertion::{ActivityContact, CharacterCondition, ConditionPolicy, ExertionStations};
