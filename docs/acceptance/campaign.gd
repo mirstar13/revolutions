@@ -1,0 +1,58 @@
+extends "res://consequences_smoke.gd"
+## Keep the Yard and clinic in the same actor history as the rescue and both findings.
+
+func approach(with_companion := false) -> void:
+    out = "" # Keep this longer history separate from the canonical aftermath exports.
+    check(game.yard.block.status_sign.text.begins_with("LIMITED"), "Visible clinic shortage")
+    await walk(2,23.2)
+    await key(KEY_E)
+    check(game.state.district.briefed, "Intake briefing")
+    await walk(2,5.2)
+    await walk(0,-6.9)
+    await walk(2,4.65)
+    await key(KEY_E)
+    await key(KEY_ENTER)
+    check(game.state.yard.route=="Console", "Authorized noncombat route")
+    await walk(0,0)
+    await walk(2,-1.5)
+    await key(KEY_E)
+    await walk(2,-4.5)
+    await walk(0,-4.5)
+    await key(KEY_E)
+    check(game.state.yard.cartridge=="Carried", "Physical cartridge")
+    await walk(0,0)
+    await key(KEY_E)
+    await key(KEY_ENTER)
+    check(game.state.yard.relay_restored and game.yard.block.crate_model.visible, "Relay installed")
+    await walk(0,3.8)
+    await key(KEY_E)
+    check(game.state.district.carrying==8, "Parcel collected")
+    await walk(0,0)
+    await walk(2,12)
+    await walk(0,-2.75)
+    await walk(2,24.8)
+    await key(KEY_X)
+    check(game.state.space=="clinic.intake", "Clinic entrance")
+    await walk(2,25.9)
+    await key(KEY_E)
+    check(game.state.district.clinic_stock==8 and game.state.district.carrying==0, "Indoor delivery")
+    await walk(2,27.75)
+    await key(KEY_X)
+    await walk(2,12)
+    await walk(0,0)
+    if not failures: await super.approach(with_companion)
+
+func complete_batch(balance: int) -> void:
+    var payroll: int = game.state.workshop.payroll
+    checkpoint("reserved")
+    await restore("reserved")
+    check(game.state.workshop.status=="PackBatch" and game.state.shift.phase=="Escaped", "Job and rescue survive reload")
+    await walk(2,10.1)
+    await walk(0,6.6)
+    await super.complete_batch(balance)
+    check(game.state.workshop.payroll==payroll-6, "One wage from Works")
+
+func restore(stage: String) -> void:
+    await super.restore(stage)
+    check(game.state.yard.relay_restored and game.state.district.relief=="HandDelivery", "Services survive "+stage)
+    check(game.yard.industrial.ambience.target_db==-20, "Restored relay coil")
