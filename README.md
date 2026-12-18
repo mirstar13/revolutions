@@ -6,7 +6,7 @@ M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 inst
 
 ## Living Velin
 
-[Velin by sight and sound](docs/M2.7G.md) · [Watch the 49-second walk with audio](docs/atmosphere/walk.mp4) · [Compare the approaches](docs/M2.7G.md#matched-views)
+[Integrated review and playtest](docs/M2.7H.md) · [Velin by sight and sound](docs/M2.7G.md) · [Watch the 49-second walk with audio](docs/atmosphere/walk.mp4) · [Compare the approaches](docs/M2.7G.md#matched-views)
 
 Follow the pipes and painted lane to the clinic cross. Listen for rollers by the green Works doors, the fan at reception and kitchen sounds at Workers’ Court. Beyond the market, loading stripes follow the water to Salt House. At the quay pump, zero, one or three lit windows show offline, standby or full service. Return to the Workers’ Assembly after the lamp vote to see what the district funded.
 
@@ -64,17 +64,21 @@ Ren uses the extended humanoid rig. Mara and Orra retain their original fittings
 
 ## Windows launch
 
-The normal launch starts in Velin as Mira. Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive and put its console executable on PATH. From the root of your local `living-velin-atmosphere` checkout, run the following in a new PowerShell window.
+The normal launch starts in Velin as Mira. Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive to `C:\Godot`. From the root of the checkout under review (`living-velin-acceptance` for M2.7H), use **x64 Developer PowerShell**. Check that `cl.exe` and `link.exe` resolve to MSVC with `Get-Command cl.exe, link.exe`.
 
 ```powershell
 rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
 cargo +1.100.1-x86_64-pc-windows-msvc build --locked -p godot-extension
-$godot = (Get-Command Godot_v4.7.2-stable_win64_console.exe).Source
+$godot = 'C:\Godot\Godot_v4.7.2-stable_win64_console.exe'
 py -3 tools/prepare-godot.py --godot $godot
 & $godot --path frontends/godot
 ```
 
-For a [short timing review](docs/M2.7G.md#windows-review), close the game and competing GPU workloads and run `py -3 tools/review-atmosphere.py`. The two routes run with silent audio. Use the normal launch above for listening.
+For the [M2.7H review](docs/M2.7H.md#owner-review), close the game and competing GPU workloads. With the toolchain installed, this command builds and imports from a clean checkout, then runs the incident, district day and doorway probes with Dummy audio. Keep the printed ZIP even on failure. Omit `--integrated` for the previous two routes. Use the normal launch above for listening.
+
+```powershell
+py -3 tools/review-atmosphere.py --integrated --godot 'C:\Godot\Godot_v4.7.2-stable_win64_console.exe'
+```
 
 For the guided morning, close the game and run the first command below. The second gives you control upstairs. The optional inspector needs the debug build and opens with **F1**. **F2** cycles residents.
 

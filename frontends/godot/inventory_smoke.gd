@@ -29,6 +29,7 @@ func _run() -> void:
     var first_case: Node3D = inventory.placement.items[1]
     check(first_case is PhysicalProp and first_case.instance_id == &"item/1" and first_case.collision_layer == 0, "Held Velin tool uses the shared physical definition and stable identity")
     check(first_case.get_parent() == pawn.head and scene.state.inventory.containers[0].items.size() == 1, "The borrowed case moves into hand")
+    check(scene.state.inventory.carried.get("organization_owner") == 3, "Loan keeps communal title")
     await _capture("carried")
     pawn.rotation.y = 0
 
@@ -40,6 +41,7 @@ func _run() -> void:
     await key(KEY_E)
     var stored: Array = scene.state.inventory.containers[1].items
     check(scene.state.inventory.carried == null and stored.size() == 1 and int(stored[0].id) == 1, "Tool case stored in the home locker")
+    check(stored[0].get("organization_owner") == 3, "Private storage does not transfer title")
     check(first_case.collision_layer == 4 and first_case.freeze, "Stored tool has its physical collider back")
     check(first_case.get_parent() == inventory.cabinets[2], "The same rendered case is in the locker")
     pawn.rotation.y = -PI / 2.0
@@ -53,6 +55,7 @@ func _run() -> void:
     check(scene.state.inventory.carried != null and int(scene.state.inventory.carried.id) == 1, "The original tool is still available in the locker")
     saved = JSON.parse_string(scene.bridge.save_campaign(path))
     check(saved.ok and scene._receive(scene.bridge.load_campaign(path)), "Hand-carried tool custody survives reload")
+    check(scene.state.inventory.carried.get("organization_owner") == 3, "Loan owner survives reload")
     check(first_case.get_parent() == pawn.head, "Reload keeps the carried tool in hand")
 
     await move_axis(pawn, 0, -22.1)
@@ -65,6 +68,7 @@ func _run() -> void:
     await move_axis(pawn, 0, -29.5)
     check(inventory.interaction(scene.yard).get("hint", "").contains("18 credits"), "The counter offers actual stock at its posted price")
     await _capture("repair-counter")
+    check(scene.state.inventory.containers.back().items[0].get("owner") == 2, "Merchant owns the offered case")
     var before_buy: int = scene.state.own_balance
     await key(KEY_E)
     check(scene.state.inventory.carried != null and int(scene.state.inventory.carried.id) == 3, "The purchased case moves into hand")
@@ -72,6 +76,7 @@ func _run() -> void:
     saved = JSON.parse_string(scene.bridge.save_campaign(path))
     check(saved.ok and scene._receive(scene.bridge.load_campaign(path)), "The purchase saves for replay")
     check(scene.state.inventory.carried != null and int(scene.state.inventory.carried.id) == 3 and scene.state.own_balance == before_buy - 18, "Reload keeps the paid-for tool and balance")
+    check(scene.state.inventory.carried.get("owner") == scene.state.actor, "Paid case belongs to Mira after reload")
     var legacy := OS.get_environment("REVOLUTION_INVENTORY_LEGACY_SAVE")
     if not legacy.is_empty():
         check(scene._receive(scene.bridge.load_campaign(legacy)), "Earlier quarter campaign loads")

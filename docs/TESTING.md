@@ -441,3 +441,24 @@ See [M2.7E](M2.7E.md) for the route, benchmark method and exact commands. Both n
 * `consequences_smoke.gd` extends the ordinary rescue route. It returns to work, waits on the campaign clock, walks back to the Hall, reads the board with F, submits the optional statement and repeats the pending-to-published transition silently after reload. It then talks to Neri. With the optional V6 fixture it also restores the previous game and clears the reader. Keep `VELIN_AFTERMATH_DIR` separate from `VELIN_INCIDENT_DIR` so exports never overlap.
 * `tools/verify-aftermath.py` replays each new checkpoint, checks a bystander’s projection and follows the exact causal chain and memory links in the developer report. It also checks that a temporary copy with altered testimony and a fresh checksum cannot be replayed or overwritten. With `--godot`, the [live rollback probe](aftermath/rollback.gd) keeps the original actor projection after a failed load and advances the pending case to exactly one publication.
 * The native millennium paths above compare V5, V6 and V7 with their respective Rust and CLI fixtures. The reviewed V6 digest remains `e1b42efef45dc4cd778b71e624b4845631da9ed9216a5a874e45552fc80ea3cf`. Bound Mira, seed 42, 1,000 days without a shift, V7 produces `7fb75fa488b9c32b6338d7dcb24ecb0c6bfb58f2eb5dff2224b580b78d3eab1b`.
+
+## Integrated Velin v7 acceptance
+
+Run the [Population review](#population-review) block first. Preserve all 25 suites and the native exports. The Linux native job in [core.yml](../.github/workflows/core.yml) adds the 8 Hz replay, other district exports and v4 restoration. With the same toolchain, run these additional checks from the root.
+
+```bash
+python3 docs/acceptance/runner-failure.py
+godot --headless --path frontends/godot --fixed-fps 60 --script "$PWD/docs/acceptance/campaign.gd"
+godot --headless --path frontends/godot --fixed-fps 60 --script "$PWD/docs/atmosphere/checkpoint_probe.gd"
+```
+
+Require exit zero, no ERROR or SCRIPT ERROR, Civic aftermath passed, ten checkpoints including reserved and both publication paths, and zero then four writes. The longer route uses disposable saves. Run in a new shell without optional legacy or capture variables. Use the [matrix](M2.7H.md#acceptance-matrix) to distinguish continuous input from fixture setup.
+
+With a display, run each command alone. The first is a real-clock walk. The second runs the measured 60 Hz incident, 20 Hz day and three 20 Hz walks, each in a new process. Verify the actual resolution and adapter. The output folder and ZIP include raw logs and a summary. For comparison with M2.7G, use its unmodified two-route runner and the same external transitions.gd at fixed 20 Hz three times. Keep all capture variables unset.
+
+```bash
+godot --path frontends/godot --rendering-method gl_compatibility --resolution 640x400 --disable-vsync --audio-driver Dummy --script "$PWD/docs/acceptance/transitions.gd"
+python3 tools/review-atmosphere.py --resolution 640x400 --integrated
+```
+
+[Windows review and normal-audio checklist](M2.7H.md#owner-review) · [Separate capture commands](M2.7G.md#reproduction)

@@ -218,3 +218,9 @@ Keep local opinion separate from control and office ownership. A single limited 
 In [the v7 presentation](M2.7G.md) the street headline, service windows and assembly lights use the existing actor projection. A close reader renders the permitted page at viewport resolution. Leaving the reader clears the private preview. Only Mira’s own journal can retain her filed receipt. A successful load replaces transient guidance along with the projected state.
 
 Scene ownership also governs sound. Rooms own their loops, the street releases playback while hidden, and the listener can change cameras without creating another set. Interaction cues follow an accepted change. Restoring a snapshot sets the service level directly without replaying the action. None of these presentation choices creates an event in the Rust campaign.
+
+## M2.7H · Separate route correctness, first draws and owner play
+
+Keep the native v7 campaign and its save format. The integrated walk extends existing input tests and uses private temporary checkpoints. Normal incident review writes four checkpoints. Timing explicitly skips their writes while retaining the markers. Keep stills, movies and listening outside timing runs.
+
+[Review evidence](M2.7H.md) pairs each fresh process with a second visit to the same doors. Report synchronous input, core, mount, physics and renderer callback spans with their nesting intact. Preserve the full day’s initial upstairs interval in the ordinary sample. A long draw callback span alone cannot justify changing gameplay, residency, caching or render quality. Keep hardware timing and player acceptance separate from software rendering.

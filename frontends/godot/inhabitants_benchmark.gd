@@ -3,6 +3,8 @@ extends "res://inhabitants_smoke.gd"
 ## through settlement. Render times include doors, LOD switches and mounts.
 
 var last_time := 0
+var pre_draw_us := 0
+var initial_interval := {}
 var last_execution := 0
 var last_path := 0
 var last_build := 0
@@ -18,9 +20,14 @@ var transitions := []
 
 func _run() -> void:
     rendered = DisplayServer.get_name() != "headless"
-    if rendered: RenderingServer.frame_post_draw.connect(sample)
+    if rendered:
+        RenderingServer.frame_pre_draw.connect(before_draw)
+        RenderingServer.frame_post_draw.connect(sample)
     else: process_frame.connect(sample)
     await super._run()
+
+func before_draw() -> void:
+    pre_draw_us = Time.get_ticks_usec()
 
 func record(key: String, value: float) -> void:
     if not samples.has(key): samples[key] = []
@@ -42,15 +49,20 @@ func sample() -> void:
             record(space+".draws",draws)
             # Keep one peak per floor, including the first draws after a
             # crossing. Timing every frame must not entail logging every frame.
+            # Keep the initial upstairs interval in the ordinary distribution.
+            # The draw callback span includes renderer and synchronization work.
+            if measured_frames == 1:
+                initial_interval = {"space":space,"first_frame_ms":elapsed,
+                    "pre_to_post_us":now-pre_draw_us}
             if space != last_space:
                 mount_frame = measured_frames
                 transitions.append({"from":last_space,"to":space,"first_frame_ms":elapsed,
-                    "mount_us":game.spaces.last_mount_us})
+                    "mount_us":game.spaces.last_mount_us,"pre_to_post_us":now-pre_draw_us})
             else:
                 record("ordinary_frame_ms",elapsed)
             if not slowest.has(space) or slowest[space].ms < elapsed:
                 slowest[space] = {"ms":elapsed,"frame":measured_frames,
-                    "stage":stage,"space":space,"draws":draws,
+                    "stage":stage,"space":space,"draws":draws,"pre_to_post_us":now-pre_draw_us,
                     "frames_since_mount":measured_frames-mount_frame,
                     "mount_us":game.spaces.last_mount_us if space!=last_space else 0,
                     "execution_us":p.execution_us-last_execution,
@@ -98,13 +110,15 @@ func finish_review() -> void:
     if rendered:
         # Measure complete frames, including drawing the settlement update.
         if last_batch != game.population.transaction_us: await RenderingServer.frame_post_draw
+        RenderingServer.frame_pre_draw.disconnect(before_draw)
         RenderingServer.frame_post_draw.disconnect(sample)
         check(transitions.any(func(t): return t.to=="clinic.intake"),"Rendered clinic reception")
         check(samples.ordinary_frame_ms.size()+transitions.size()==measured_frames,
             "Every draw interval classified once")
         print("RESIDENT_ROUTE ",JSON.stringify({"renderer":RenderingServer.get_video_adapter_name(),
             "method":RenderingServer.get_current_rendering_method(),"scale":root.scaling_3d_scale,
-            "audio":AudioServer.get_driver_name(),"resolution":str(root.size),"transitions":transitions}))
+            "audio":AudioServer.get_driver_name(),"resolution":str(root.size),
+            "initial_interval":initial_interval,"transitions":transitions}))
     else:
         # Headless process_frame can precede the final clock update.
         if last_batch != game.population.transaction_us: sample()
