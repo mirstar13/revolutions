@@ -1,0 +1,78 @@
+73dd801dfc91f500465d3f1c31767eb455444bcb · Linux · Godot 4.7.2 ed1daf0bf · Rust 1.100.1
+Selected results from the integrated block. Reproduce with TESTING.md and M2.7H.md.
+Rust workspace 146 passed, 0 failed or ignored
+189 skinned parts checked
+Godot headless, fixed 60 Hz
+smoke.gd  T16 passed: native state, validated command, rejection, knowledge, and presentation
+yard_smoke.gd  M1 passed: first/third person, collision, both encounter routes, injury, and SQLite
+district_smoke.gd  M2 passed: resident routines, street, both delivery routes, courier, clinic state, and SQLite
+workshop_smoke.gd  M2 workshop passed: physical shift, cancellation, payroll, stock, and SQLite
+companion_smoke.gd  M2 companion passed: following, waiting, parcel handoff, shared delivery, and SQLite
+civic_smoke.gd  M2 civic passed: plaza access, registry, stewardship, reserve, control, and SQLite
+quay_smoke.gd  East Quay passed: pump and freight routes, fall recovery, crew, welfare, and SQLite
+quarter_smoke.gd  Workers' Quarter passed: homes, paid shift, local ballot, NPC votes, reserve, and SQLite
+inventory_smoke.gd  Inventory passed: shared cabinet, private locker, carried model, return, and SQLite
+lending_smoke.gd  Lending office passed: qualifying shift, appointed term, deputy, visitor access, expiry, and SQLite
+cooperative_smoke.gd  Cooperative passed: registration, NPC enrollment, founder exit, dissolution, and SQLite
+fixture_smoke.gd  Fixture integration passed: material damage, collision opening, stable identity, SQLite and legacy removal
+foundry_smoke.gd  Foundry 01 passed: isolation, reset, stepping, views, condition, traversal, objects, storage, door and exact native replay
+motion_smoke.gd  Physical motion suite finished with 0 failures
+echo_smoke.gd  Echo court passed: two perspectives, equipment, charge, opponent, overload and replay
+salt_house_smoke.gd  Salt House finished; phase Escaped digest 2f9d6b8d8c779b686548d5f019b542817b43243b58da2ee7f0b34ea269cb3cb9
+living_smoke.gd  Living Velin passed
+population_smoke.gd  Population passed
+architecture_smoke.gd  Connected Velin passed
+inhabitants_smoke.gd  t=138.00  workshop.office  Shift finished    /    returning home  Oren walked 157.074557997286 m, descent 3.26402282714844 m, observed { "Breakfast": true, "Packing": true, "Break": true, "Bed": true }  Living inhabitants passed
+continuity_smoke.gd  Resident continuity passed
+recovery_smoke.gd  Resident clock recovery passed
+incident_smoke.gd  Velin incident passed ["opening", "notice", "issued", "seal", "escape", "work"]
+incident_continuity_smoke.gd  Velin incident passed ["active", "overrun", "departure"]
+consequences_smoke.gd  Civic aftermath passed  Velin incident passed ["notice", "issued", "seal", "escape", "filed", "pending", "account", "corroborated", "published"]
+
+CLI replay (tick, events, digest)
+incident/opening 0 3 89fb96fce14b72dc420a901bc5a558375083c6c21b8c8139b9911e623609d595
+incident/notice 0 4 81aef4a01f3091bcf316dafc6091e085b6b677799483699ddf443dc3b1c5857f
+incident/issued 0 7 6207442c533d0f6a9f9aeee64a333d0a942e797a72c6bc503b8d642ce4a37bdb
+incident/active 0 9 eeb51d0e275592b01715e127d12d80e6bb693018c2da667211e514bf384211dd
+incident/seal 0 9 07271de66c8ae893e183362b0bad0af57d804bd5d546b5a3ad75d5b2cafa29e3
+incident/escape 0 10 4c9453d2abe34b68cba0c5b943d5e74eecb506ac8948a605a54570ef88ed01b7
+incident/work 0 14 c75b404903fb054ff02ce512e9a1a6f7a34386a26b005e701aae24ca07a8205e
+incident/overrun 1 27 d6a01f1cb6cbeb774e2c51b74e159b116c4541910ac52dba5ef7303706c56021
+incident/departure 1 29 0c8fab6e17d977ff7fdfea4c069000f14f1e03e99291b827239de507ed194186
+aftermath/filed 1 33 dc7b9e4d144a2705236b16e6e57bf61dbe58f20763015a0edb0ab6c2ff58fa66
+aftermath/pending 2 43 7979127f4577269a34badf582621d7efae3238a22b8d423d9c3e1f52e9b2f456
+aftermath/account 2 44 b938294c7c971ff818c845e2ddbb6ab7360c05f98089d782f18e7ca7d76d670c
+aftermath/corroborated 3 65 6b704ae64e8bc6984964dbdc0ca991942bc98eb009d4e70fc1d7277347d7d77a
+aftermath/published 3 64 ad0f1760b20ec1914ef773c1744127c4d503b1503c1b85834a7a35fef7b2b62d
+morning 0 25 b6d6006bd05ace202d1e4d8f783d0972613080422a210fb6dc5f24fb967d3544
+borrowed 2 33 f67a0a244dbaf9d7ac0269ec379e135cb2d58c199089fe0b3246e677a69078ee
+yard 0 6 036b2f571e87fc6ea8d415c28a790e350085989eb424fa1835aea55df835bf81
+quay 1 22 0e5b71607b8d16c006b372cd3f28eee08caebddaf14dfc3ec0d1b4c116b5467b
+quarter 6 102 9c1b1fd9f7a6836cb40b436ecb26e6f2e89a08c1802ecd5abbec810850e01a92
+inventory 0 9 4b7c256958c4a5ec1682ccc5a94b56e473b4408dcb09b23e44584b15f64c2a66
+lending 6 105 6ea99d1b60246a37e94e59e3d7084a5da369173e064c72def72d8e7d91fd361d
+cooperative 9 212 1e54cc237282a7d7afe0900df04a1099ff3b284327eb93df114c3c39ed84c388
+8 Hz 0 25 0872f916b96fa2d7d0c9bceddf67f63a78be3187f2bf9661145dd4549ce58f79
+v4 1 9 eaf6abfd1db963775b9b97116bc268508c8e56258554a13026c899a39338c7ad
+day 60 60 245 ccfee296d5e4f8017757e3ac6f93189ec219b8176ce46ac4c513142d2fda3934
+Day 60 JSON SHA-256 db7b3c2539402695d625e8da0a21266d6a69ade0f4bdb29ee9aeecd4771dff95
+
+Native and continuity checks
+All nine incident replays and actor projections matched.
+Pending review survived a rejected load and settled once
+Civic receipts, assignment, decision, report, memories and support verified.
+test v3_velin_1000_day_digest ... ok
+test v4_velin_1000_day_digest ... ok
+test historical_v5_velin_1000_day_digest ... ok
+test historical_v6_velin_1000_day_digest ... ok
+test current_v7_velin_1000_day_digest ... ok
+RESIDENT_DAY {"accepted_batches":80,"accepted_local_player":11,"accepted_total":92.0,"activity":{"completions":8,"crossings":12,"failures":0,"interruptions":2,"resumptions":1},"activity_events":11,"bridge_total_us":200291,"execution_total_us":379742,"frames":1921,"grid_total_us":8089,"journal_events":28.0,"path_total_us":6697,"paths":20,"physical_crossings":7,"rejected":0,"rendered":false,"resolution":"(64, 64)"}
+Closed the inspector for the journal and legacy load
+Civic aftermath passed
+Velin incident passed ["notice", "issued", "seal", "escape", "reserved", "filed", "pending", "account", "corroborated", "published"]
+Checkpoint mode skipped=true writes=0
+Checkpoint mode skipped=false writes=4
+Velin incident passed ["notice", "issued", "seal", "escape"]
+Real-clock walk, no fixed frame rate
+(640, 400) resident batches 8 rejections 0
+opening_to_street → clinic.intake → clinic.street → clinic.intake → clinic.street → court.1 → clinic.street → court.1 → clinic.street

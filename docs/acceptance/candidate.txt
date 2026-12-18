@@ -1,6 +1,6 @@
 llvmpipe (LLVM 19.1.7, 256 bits) gl_compatibility Dummy (640, 400) 0.75
 Incident batches 20 rejected 0 checkpoint mode skipped
-District outcome and totals {"accepted_batches": 80, "accepted_local_player": 11, "accepted_total": 92.0, "activity": {"completions": 8, "crossings": 12, "failures": 0, "interruptions": 2, "resumptions": 1}, "activity_events": 11, "bridge_total_us": 153242, "execution_total_us": 769962, "frames": 4800, "grid_total_us": 6578, "journal_events": 28.0, "path_total_us": 5621, "paths": 20, "physical_crossings": 7, "rejected": 0, "rendered": true, "resolution": "(640, 400)"}
+District outcome and totals {"accepted_batches": 80, "accepted_local_player": 11, "accepted_total": 92.0, "activity": {"completions": 8, "crossings": 12, "failures": 0, "interruptions": 2, "resumptions": 1}, "activity_events": 11, "bridge_total_us": 232814, "execution_total_us": 713372, "frames": 4800, "grid_total_us": 19012, "journal_events": 28.0, "path_total_us": 6161, "paths": 20, "physical_crossings": 7, "rejected": 0, "rendered": true, "resolution": "(640, 400)"}
 Distributions [count, median, P95, maximum]. Frame times in ms. Native and resident timings in us.
 Incident action.draws [409, 218.0, 252.0, 254.0]
 Incident action.physical [409, 2.0, 2.0, 2.0]
@@ -8,27 +8,27 @@ Incident aftermath.draws [657, 55.0, 119.0, 131.0]
 Incident aftermath.physical [657, 2.0, 2.0, 2.0]
 Incident back.draws [120, 240.0, 243.0, 243.0]
 Incident back.physical [120, 1.0, 1.0, 1.0]
-Incident native_us.outbound_residents [6, 1271.0, 1786.0, 1786.0]
-Incident native_us.player [8, 1454.5, 1771.0, 1771.0]
-Incident native_us.residents [20, 1402.0, 1773.0, 1786.0]
+Incident native_us.outbound_residents [6, 1786.5, 6042.0, 6042.0]
+Incident native_us.player [8, 1452.0, 2355.0, 2355.0]
+Incident native_us.residents [20, 1566.5, 8652.0, 8854.0]
 Incident opening.draws [120, 240.0, 241.0, 241.0]
 Incident opening.physical [120, 3.0, 3.0, 3.0]
-Incident ordinary_frame_ms [3666, 32.635, 64.272, 129.32]
+Incident ordinary_frame_ms [3666, 31.732, 60.939, 148.095]
 Incident return.draws [1144, 481.5, 625.0, 680.0]
 Incident return.physical [1144, 1.0, 1.0, 1.0]
 Incident slip.draws [123, 201.0, 201.0, 201.0]
 Incident slip.physical [123, 2.0, 2.0, 2.0]
 Incident street.draws [1098, 264.0, 820.0, 862.0]
 Incident street.physical [1098, 1.0, 3.0, 3.0]
-District ordinary_frame_ms [4792, 27.0845, 77.124, 156.795]
-District bridge_us [80, 1876.5, 2283.0, 2344.0]
-District execution_us [4800, 127.0, 325.0, 7232.0]
-District projection_us [90, 29.0, 2243.0, 3778.0]
-District path_us_per_active_frame [18, 142.0, 1805.0, 1805.0]
-District grid_build_us [9, 253.0, 1838.0, 1838.0]
-District core_residents_us [80, 1459.0, 1709.0, 1890.0]
-District core_player_us [11, 1439.0, 3591.0, 3591.0]
-District core_settlement_us [1, 1550.0, 1550.0, 1550.0]
+District ordinary_frame_ms [4792, 25.6155, 74.665, 183.109]
+District bridge_us [80, 1906.0, 10338.0, 17447.0]
+District execution_us [4800, 121.0, 284.0, 18766.0]
+District projection_us [90, 30.0, 2560.0, 4269.0]
+District path_us_per_active_frame [18, 149.0, 1641.0, 1641.0]
+District grid_build_us [9, 299.0, 13725.0, 13725.0]
+District core_residents_us [80, 1481.5, 7357.0, 11705.0]
+District core_player_us [11, 1624.0, 5162.0, 5162.0]
+District core_settlement_us [1, 1256.0, 1256.0, 1256.0]
 District clinic.street.draws [1764, 498.0, 639.0, 705.0]
 District clinic.street.physical [1764, 4.0, 5.0, 5.0]
 District court.1.draws [351, 160.0, 232.0, 266.0]
@@ -40,59 +40,59 @@ District clinic.intake.physical [122, 3.0, 3.0, 3.0]
 District workshop.office.draws [1545, 107.0, 204.0, 230.0]
 District workshop.office.physical [1545, 2.0, 3.0, 3.0]
 Route transitions [ms, mount us]
-Incident clinic.street 61.834 1582
-Incident opening_to_street 360.085 -
-Incident salt.house 91.401 17242
-District court.2 court.1 51.421 11297
-District court.1 clinic.street 127.983 1637
-District clinic.street clinic.intake 96.629 9693
-District clinic.intake clinic.street 127.301 1125
-District clinic.street workshop.office 109.418 9699
-District workshop.office clinic.street 155.078 1039
-District clinic.street court.1 82.009 16758
-District court.1 court.2 97.487 11045
-Initial interval {'first_frame_ms': 53.834, 'pre_to_post_us': 52132, 'space': 'court.2'}
-District pre_to_post_us in transition order [26988, 100680, 72703, 109108, 83329, 133721, 44985, 71716]
-RESIDENT_PEAK {"bridge_us":0,"draws":134.0,"execution_us":1720,"frame":41,"frames_since_mount":41,"grid_us":0,"mount_us":0,"ms":104.479,"path_us":0,"pre_to_post_us":87431,"projection_us":0,"space":"court.2","stage":"Workers’ Court    /    Oren Hale"}
-RESIDENT_PEAK {"bridge_us":0,"draws":170.0,"execution_us":1918,"frame":3965,"frames_since_mount":0,"grid_us":253,"mount_us":16758,"ms":82.009,"path_us":108,"pre_to_post_us":44985,"projection_us":2430,"space":"court.1","stage":"Workers’ Court    /    homeward"}
-RESIDENT_PEAK {"bridge_us":0,"draws":554.0,"execution_us":240,"frame":2901,"frames_since_mount":5,"grid_us":0,"mount_us":0,"ms":156.795,"path_us":0,"pre_to_post_us":153715,"projection_us":0,"space":"clinic.street","stage":"Shift finished    /    returning home"}
-RESIDENT_PEAK {"bridge_us":0,"draws":188.0,"execution_us":2437,"frame":894,"frames_since_mount":0,"grid_us":209,"mount_us":9693,"ms":96.629,"path_us":228,"pre_to_post_us":72703,"projection_us":2243,"space":"clinic.intake","stage":"Canal Clinic    /    Mira and Neri"}
-RESIDENT_PEAK {"bridge_us":0,"draws":201.0,"execution_us":4368,"frame":1351,"frames_since_mount":0,"grid_us":172,"mount_us":9699,"ms":109.418,"path_us":250,"pre_to_post_us":83329,"projection_us":3172,"space":"workshop.office","stage":"Velin Works    /    upstairs to packing"}
+Incident clinic.street 76.695 4996
+Incident opening_to_street 246.728 -
+Incident salt.house 104.12 20240
+District court.2 court.1 56.802 13020
+District court.1 clinic.street 176.363 1596
+District clinic.street clinic.intake 89.846 9703
+District clinic.intake clinic.street 209.975 1230
+District clinic.street workshop.office 77.252 12710
+District workshop.office clinic.street 200.673 1030
+District clinic.street court.1 80.005 21507
+District court.1 court.2 49.087 9325
+Initial interval {'first_frame_ms': 76.49, 'pre_to_post_us': 74992, 'space': 'court.2'}
+District pre_to_post_us in transition order [26226, 149809, 66202, 185974, 43883, 164398, 43846, 27058]
+RESIDENT_PEAK {"bridge_us":0,"draws":341.0,"execution_us":135,"frame":308,"frames_since_mount":308,"grid_us":0,"mount_us":0,"ms":91.151,"path_us":0,"pre_to_post_us":89917,"projection_us":0,"space":"court.2","stage":"Workers’ Court    /    Oren Hale"}
+RESIDENT_PEAK {"bridge_us":0,"draws":170.0,"execution_us":2168,"frame":3965,"frames_since_mount":0,"grid_us":261,"mount_us":21507,"ms":80.005,"path_us":115,"pre_to_post_us":43846,"projection_us":1941,"space":"court.1","stage":"Workers’ Court    /    homeward"}
+RESIDENT_PEAK {"bridge_us":0,"draws":597.0,"execution_us":3364,"frame":1016,"frames_since_mount":0,"grid_us":1546,"mount_us":1230,"ms":209.975,"path_us":592,"pre_to_post_us":185974,"projection_us":2199,"space":"clinic.street","stage":"Reception    /    Sela Thorn and Ada Kest"}
+RESIDENT_PEAK {"bridge_us":0,"draws":188.0,"execution_us":2762,"frame":894,"frames_since_mount":0,"grid_us":188,"mount_us":9703,"ms":89.846,"path_us":280,"pre_to_post_us":66202,"projection_us":2560,"space":"clinic.intake","stage":"Canal Clinic    /    Mira and Neri"}
+RESIDENT_PEAK {"bridge_us":0,"draws":153.0,"execution_us":149,"frame":2805,"frames_since_mount":1454,"grid_us":0,"mount_us":0,"ms":92.293,"path_us":0,"pre_to_post_us":90896,"projection_us":0,"space":"workshop.office","stage":"Shift finished    /    returning home"}
 Probe process, visit, from, to, elapsed_ms, pre_to_post_us, physics_span_us, input_us, core_us, mount_us, bridge_us, execution_us, projection_us, path_us, grid_us, draws
-1,first,clinic.street,opening_to_street,264.087,261494,1821,0,0,0,0,330,0,0,0,860.0
-1,first,clinic.street,clinic.intake,55.429,31598,23507,18820,1346,9974,0,471,538,0,272,136.0
-1,first,clinic.intake,clinic.street,107.571,87009,19260,10206,1716,1434,0,5383,3001,223,1859,519.0
-1,warm,clinic.street,clinic.intake,36.725,13985,22405,19090,1351,10834,0,354,469,0,236,136.0
-1,warm,clinic.intake,clinic.street,111.711,91599,18775,9916,1504,986,0,5386,3124,83,2010,525.0
-1,first,clinic.street,court.1,55.562,25480,29650,23093,1437,14453,0,3950,3257,38,262,151.0
-1,first,court.1,clinic.street,64.749,45693,17944,12114,1573,1367,0,2166,1017,0,2042,489.0
-1,warm,clinic.street,court.1,48.157,21991,25437,20617,1373,12642,0,1485,1118,38,251,151.0
-1,warm,court.1,clinic.street,64.067,46625,16318,10792,1499,1191,0,1940,991,0,1924,489.0
-2,first,clinic.street,opening_to_street,248.681,246040,1879,0,0,0,0,371,0,0,0,860.0
-2,first,clinic.street,clinic.intake,51.198,29679,21224,17102,1233,9668,0,404,469,0,218,136.0
-2,first,clinic.intake,clinic.street,141.893,121724,19070,9861,1776,1073,0,5770,3199,176,2088,519.0
-2,warm,clinic.street,clinic.intake,36.45,16585,19583,16673,1260,9208,0,326,438,0,208,136.0
-2,warm,clinic.intake,clinic.street,90.022,72899,16003,8685,1325,884,0,4547,2500,50,1860,525.0
-2,first,clinic.street,court.1,57.767,29442,27911,21819,1460,13597,0,3475,2830,39,295,151.0
-2,first,court.1,clinic.street,60.36,42095,17128,11001,1414,1115,0,2169,1307,0,2038,489.0
-2,warm,clinic.street,court.1,48.035,21186,26401,21304,1533,12966,0,1727,1357,38,252,151.0
-2,warm,court.1,clinic.street,60.567,43728,15797,10589,1365,1106,0,1855,995,0,1826,489.0
-3,first,clinic.street,opening_to_street,248.716,246372,1683,0,0,0,0,323,0,0,0,860.0
-3,first,clinic.street,clinic.intake,53.39,29698,23310,18596,1484,10430,0,524,567,0,241,136.0
-3,first,clinic.intake,clinic.street,122.78,102634,18961,9528,1490,1135,0,5682,3190,217,1967,519.0
-3,warm,clinic.street,clinic.intake,35.559,13835,21442,18200,1304,9891,0,416,521,0,298,136.0
-3,warm,clinic.intake,clinic.street,131.762,111888,18430,9419,1436,966,0,5205,2989,56,1940,525.0
-3,first,clinic.street,court.1,51.941,22710,28686,22061,1497,13397,0,3947,3241,75,268,151.0
-3,first,court.1,clinic.street,65.913,48558,16165,10443,1633,977,0,2098,963,0,1982,489.0
-3,warm,clinic.street,court.1,51.536,24436,26587,21778,1553,13379,0,1549,1171,39,260,151.0
-3,warm,court.1,clinic.street,76.34,58071,17139,11693,1648,1155,0,2004,1076,0,1988,489.0
+1,first,clinic.street,opening_to_street,282.455,280321,1489,0,0,0,0,367,0,0,0,860.0
+1,first,clinic.street,clinic.intake,48.459,26953,21174,17171,1282,9674,0,405,433,0,206,136.0
+1,first,clinic.intake,clinic.street,135.589,117792,16763,8252,1253,899,0,5379,3330,150,1577,519.0
+1,warm,clinic.street,clinic.intake,32.009,12030,19662,16692,1296,9172,0,317,434,0,206,136.0
+1,warm,clinic.intake,clinic.street,88.33,72008,15222,8505,1299,886,0,4220,2454,49,1585,525.0
+1,first,clinic.street,court.1,47.334,21851,25108,19697,1407,11953,0,3105,2536,36,231,151.0
+1,first,court.1,clinic.street,64.447,47898,15531,10348,1394,1011,0,1853,888,0,1727,489.0
+1,warm,clinic.street,court.1,41.003,18185,22396,18469,1269,11172,0,1364,1054,34,206,151.0
+1,warm,court.1,clinic.street,58.9,42406,15504,10665,1365,1023,0,1757,972,0,1744,489.0
+2,first,clinic.street,opening_to_street,211.02,208892,1505,0,0,0,0,281,0,0,0,860.0
+2,first,clinic.street,clinic.intake,46.275,25714,20282,16419,1309,8972,0,385,450,0,207,136.0
+2,first,clinic.intake,clinic.street,114.85,98749,15163,8040,1206,897,0,4302,2323,175,1546,519.0
+2,warm,clinic.street,clinic.intake,33.028,12561,20154,17087,1366,9423,0,314,438,0,202,136.0
+2,warm,clinic.intake,clinic.street,101.556,86184,14387,8079,1258,795,0,3892,2235,48,1441,525.0
+2,first,clinic.street,court.1,46.834,21866,24549,19103,1337,11698,0,3185,2608,35,242,151.0
+2,first,court.1,clinic.street,61.188,45040,15069,10239,1297,1273,0,1753,848,0,1650,489.0
+2,warm,clinic.street,court.1,44.385,18694,25193,21086,2671,12034,0,1339,974,35,259,151.0
+2,warm,court.1,clinic.street,62.558,43170,18294,11983,1749,1180,0,2311,1053,0,2292,489.0
+3,first,clinic.street,opening_to_street,195.615,193115,1875,0,0,0,0,452,0,0,0,860.0
+3,first,clinic.street,clinic.intake,58.355,32276,25745,21366,2018,10689,0,482,622,0,302,136.0
+3,first,clinic.intake,clinic.street,139.087,112123,25748,14757,1299,1696,0,7123,3649,202,2973,519.0
+3,warm,clinic.street,clinic.intake,35.312,14560,20491,17646,1491,9725,0,322,423,0,211,136.0
+3,warm,clinic.intake,clinic.street,102.76,85231,16375,8929,1340,918,0,4720,2689,55,1776,525.0
+3,first,clinic.street,court.1,50.106,21402,28287,22124,1477,13635,0,3552,2826,35,361,151.0
+3,first,court.1,clinic.street,62.378,46736,14673,9565,1345,950,0,2185,878,0,2085,489.0
+3,warm,clinic.street,court.1,51.994,23988,24651,20379,1388,12676,0,1456,999,36,306,151.0
+3,warm,court.1,clinic.street,54.038,38765,14308,9613,1287,985,0,1732,876,0,1720,489.0
 Probe spread [min, median, max] in ms
-first clinic.street opening_to_street 248.681 248.716 264.087
-first clinic.street clinic.intake 51.198 53.39 55.429
-first clinic.intake clinic.street 107.571 122.78 141.893
-warm clinic.street clinic.intake 35.559 36.45 36.725
-warm clinic.intake clinic.street 90.022 111.711 131.762
-first clinic.street court.1 51.941 55.562 57.767
-first court.1 clinic.street 60.36 64.749 65.913
-warm clinic.street court.1 48.035 48.157 51.536
-warm court.1 clinic.street 60.567 64.067 76.34
+first clinic.street opening_to_street 195.615 211.02 282.455
+first clinic.street clinic.intake 46.275 48.459 58.355
+first clinic.intake clinic.street 114.85 135.589 139.087
+warm clinic.street clinic.intake 32.009 33.028 35.312
+warm clinic.intake clinic.street 88.33 101.556 102.76
+first clinic.street court.1 46.834 47.334 50.106
+first court.1 clinic.street 61.188 62.378 64.447
+warm clinic.street court.1 41.003 44.385 51.994
+warm court.1 clinic.street 54.038 58.9 62.558
