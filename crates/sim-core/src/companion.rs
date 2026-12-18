@@ -123,7 +123,11 @@ fn inside_district(point: YardPoint, scenario: &Scenario) -> bool {
 }
 
 impl CompanionState {
-    fn update_order(
+    pub(crate) fn follows(&self, actor: PersonId) -> bool {
+        self.leader == Some(actor) && self.order == CompanionOrder::Following
+    }
+
+    pub(crate) fn update_order(
         &mut self,
         action: CompanionAction,
         actor: PersonId,
@@ -163,7 +167,11 @@ impl CompanionState {
                 };
                 if *resident != layout.resident
                     || *leader == *resident
-                    || !inside_district(at, &world.scenario)
+                    || !(inside_district(at, &world.scenario)
+                        || world.spatial_layout().is_some_and(|map| {
+                            map.geometry.is_some()
+                                && map.rooms.iter().any(|room| map.contains(&room.id, at))
+                        }))
                 {
                     return Err("invalid companion history".into());
                 }
@@ -188,9 +196,7 @@ impl CompanionState {
 impl World {
     pub(crate) fn follower(&self, leader: PersonId) -> Option<PersonId> {
         let state = self.companion.as_ref()?;
-        (self.routines.is_some()
-            && state.leader == Some(leader)
-            && state.order == CompanionOrder::Following)
+        (self.routines.is_some() && state.follows(leader))
             .then_some(self.scenario.companion.as_ref()?.resident)
     }
 
@@ -250,6 +256,18 @@ impl World {
         let state = self.companion.as_ref().ok_or("companion unavailable")?;
         let yard_layout = self.scenario.yard.as_ref().ok_or("yard unavailable")?;
         let yard = self.yard.as_ref().ok_or("yard unavailable")?;
+        let connected = self.spatial_layout().filter(|map| map.geometry.is_some());
+        if connected.is_some() && self.space(actor.id) != self.space(companion.id) {
+            return Err("meet your companion on the same floor".into());
+        }
+        let indoors = connected.zip(self.interiors.get(&actor.id));
+        let in_reach = |point| match indoors {
+            Some((map, room)) => map.contains(room, point),
+            None => {
+                inside_district(point, &self.scenario)
+                    && (yard.gate_open() || point.z >= yard_layout.gate.z)
+            }
+        };
         if actor.id == companion.id
             || self.routine(companion.id).is_some()
             || !actor.active
@@ -257,10 +275,9 @@ impl World {
             || actor.location != companion.location
             || yard.health(actor.id) == 0
             || yard.health(companion.id) == 0
-            || !inside_district(at, &self.scenario)
-            || !inside_district(peer, &self.scenario)
+            || !in_reach(at)
+            || !in_reach(peer)
             || !at.near(peer, reach)
-            || !yard.gate_open() && (at.z < yard_layout.gate.z || peer.z < yard_layout.gate.z)
         {
             return Err("meet the companion nearby before interacting".into());
         }
@@ -282,7 +299,11 @@ impl World {
         at: YardPoint,
         peer: YardPoint,
     ) -> Result<DialogueLine> {
-        if self.interiors.contains_key(&listener) {
+        if self.interiors.contains_key(&listener)
+            && self
+                .spatial_layout()
+                .is_none_or(|map| map.geometry.is_none())
+        {
             return Err("companion outside".into());
         }
         let actor = self.people.get(&listener).ok_or("listener unavailable")?;

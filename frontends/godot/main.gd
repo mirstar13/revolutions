@@ -17,6 +17,7 @@ var controller_caption: Label3D
 var support_caption: Label3D
 const FactionAppearance = preload("res://faction_appearance.gd")
 const Yard = preload("res://service_yard.gd")
+const Continuation = preload("court/continuation.gd")
 
 @export var district_enabled := true
 
@@ -165,6 +166,8 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     var skipped: bool = state.has("routines") and (response.value.tick > previous_day+1 or (
         response.value.tick != previous_day and state.routines.interval < state.routines.intervals))
     state = response.value
+    var resume: Dictionary = state.get("resume",{})
+    state.erase("resume")
     if restored:
         yard.notice_time = 0.0
         yard.notice_text = ""
@@ -178,7 +181,7 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     if restored or previous_day != state.tick:
         district_elapsed = state.routines.interval * state.routines.seconds if state.has("routines") else 0.0
     if previous != state.get("space", "") or restored:
-        spaces.mount(self,restored)
+        spaces.mount(self,restored,not resume.is_empty())
     var actor: Dictionary = active_person()
     status.text = "Day %d   ·   %s" % [state.tick, actor.name] + ("   ·   Observing" if observe else "")
     local_condition = actor.get("condition", {})
@@ -213,12 +216,15 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         fixtures = fixtures.filter(func(f): return f.get("space","") != "salt.house") if spaces.walk else []
     yard.sync_furniture(fixtures, scatter, restored, height, spaces.walk)
     if yard.block != null:
-        yard.block.update_neighborhood(state.get("neighborhood", {}), looks)
+        var staff := {}
+        if spaces.walk:
+            for row in state.routines.local: staff[int(row.id)] = true
+        yard.block.update_neighborhood(state.get("neighborhood", {}), looks,staff)
         yard.block.update_workshop(yard, state.get("workshop", {}))
         yard.block.update_civic(yard, state.get("civic", {}), state.organizations, actor.memberships)
         if yard.block.plaza:
             var id := int(state.civic.steward)
-            var elsewhere := id == int(state.actor) or yard.block.street_residents.has(id)
+            var elsewhere := id == int(state.actor) or yard.block.street_residents.has(id) or staff.has(id)
             yard.block.plaza.show_steward({} if elsewhere else looks.get(str(id),{}))
         yard.block.update_waterfront(yard, state.get("waterfront", {}))
         yard.block.update_quarter(yard, state.get("quarter", {}))
@@ -226,6 +232,7 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
             yard.block.quarter.update_lending(yard, state.get("lending_office", {}))
             yard.block.quarter.update_cooperative(yard, state.get("cooperative", {}))
     population.project(self, restored or skipped)
+    if not resume.is_empty(): Continuation.restore(self,resume)
     if restored or previous == "" or (not spaces.walk and previous != state.get("space", "")) or yard.paused:
         _sync_local_audio(restored)
     legacy_join.visible = not state.has("civic")
@@ -429,14 +436,23 @@ func _set_journal(open: bool) -> void:
 func _save_path() -> String:
     return ProjectSettings.globalize_path("user://clinic-district.db" if district_enabled else "user://service-yard.db")
 
+func save_to(path: String) -> bool:
+    var encoded: String = bridge.save_walk(path,Continuation.capture(self)) if spaces.walk else bridge.save_campaign(path)
+    if not _receive(encoded): return false
+    status.text = "Campaign saved"
+    return true
+
 func _save() -> void:
-    if _receive(bridge.save_campaign(_save_path())):
-        status.text = "Campaign saved"
+    save_to(_save_path())
+
+func load_from(path: String) -> bool:
+    if not _receive(bridge.load_campaign(path), false, true): return false
+    activity_sampler.reset()
+    status.text = "Campaign loaded · " + (spaces.room.title if spaces.room else "Velin district" if spaces.walk else "entrance checkpoint")
+    return true
 
 func _load() -> void:
-    if _receive(bridge.load_campaign(_save_path()), false, true):
-        activity_sampler.reset()
-        status.text = "Campaign loaded · " + (spaces.room.title if spaces.room else "entrance checkpoint")
+    load_from(_save_path())
 
 func _show_dialogue(encoded: String) -> void:
     var answer: Dictionary = JSON.parse_string(encoded)

@@ -261,7 +261,10 @@ func clinic(_state: Dictionary, _room: Dictionary) -> void:
             box(Vector3(x,2.13-i*.17,23.25),Vector3(.65-i*.054,.063,.02),"red" if i==0 else "blue")
     sites["intake.staff"]=Vector3(0,0,23.8)
     furniture("bench",Vector3(0,0,24.7),Vector3(1.95,.93,.8),"intake")
-    model("monitor",Vector3(.57,.94,24.7),-.3)
+    if connected:
+        model("monitor",Vector3(.67,.94,24.71),-.41).scale=Vector3.ONE*.62
+    else:
+        model("monitor",Vector3(.57,.94,24.7),-.3)
     box(Vector3(0,.44,25.12),Vector3(1.89,.88,.09),"teal")
     strip(Vector3(0,2.96,24.4),1.9,false)
     signboard(Vector3(0,2.33,23.3),"INTAKE",1.77)

@@ -192,3 +192,61 @@ fn the_slip_needs_an_explicit_wait_and_the_inside_desk_needs_a_separate_issue() 
     send(&mut w, order(CompanionAction::Follow, at)).unwrap();
     assert_eq!(w, w.replay().unwrap());
 }
+
+#[test]
+fn a_follower_can_lag_and_wait_but_cannot_be_called_through_a_wall() {
+    let mut w = campaign::velin(42).unwrap();
+    let mira = PersonId(1);
+    let neri = PersonId(7);
+    let contact = |action, at| Command::Companion {
+        action,
+        at,
+        peer: at,
+    };
+    let post = YardPoint { x: -590, z: 2220 };
+    let reception = YardPoint { x: 0, z: 2580 };
+    let follower = |enter| {
+        let (a, b) = ([-275, 0, 2590], [-275, 0, 2610]);
+        Command::Passage(Passage {
+            connection: "clinic.entry".into(),
+            before: if enter { a } else { b },
+            after: if enter { b } else { a },
+            follower: true,
+        })
+    };
+    reject(&mut w, follower(true));
+    send(&mut w, contact(CompanionAction::Invite, post)).unwrap();
+    send(&mut w, clinic([-275, 0, 2590], [-275, 0, 2610])).unwrap();
+    assert_eq!(w.space(mira), Some("clinic.intake"));
+    assert_eq!(w.space(neri), Some("clinic.street"));
+    reject(&mut w, contact(CompanionAction::Wait, reception));
+    assert!(w.companion_dialogue(mira, reception, reception).is_err());
+    send(&mut w, follower(true)).unwrap();
+    reject(&mut w, follower(true));
+    assert!(w.companion_dialogue(mira, reception, reception).is_ok());
+    send(&mut w, contact(CompanionAction::Wait, reception)).unwrap();
+    reject(&mut w, follower(false));
+    send(&mut w, clinic([-275, 0, 2610], [-275, 0, 2590])).unwrap();
+    reject(&mut w, contact(CompanionAction::Follow, reception));
+    assert_eq!(w.space(neri), Some("clinic.intake"));
+    assert_eq!(w, w.replay().unwrap());
+    // An order arriving after the recorded follower sweep does not
+    // retroactively authorize that sweep, even with valid final presence.
+    let mut snapshot: serde_json::Value =
+        serde_json::from_slice(&w.canonical_bytes().unwrap()).unwrap();
+    let commands = snapshot["accepted"].as_array_mut().unwrap();
+    commands.swap(3, 4);
+    for (i, c) in commands.iter_mut().enumerate() {
+        c["envelope"]["id"] = (i + 1).into();
+    }
+    assert!(World::from_snapshot(&serde_json::to_vec(&snapshot).unwrap()).is_err());
+}
+
+#[test]
+fn narrow_band_sidestep_still_requires_both_feet_inside_the_aperture() {
+    let mut w = campaign::velin(42).unwrap();
+    reject(&mut w, clinic([-375, 0, 2597], [-200, 0, 2603]));
+    reject(&mut w, clinic([-350, 0, 2570], [-200, 0, 2620]));
+    send(&mut w, clinic([-345, 0, 2597], [-205, 0, 2604])).unwrap();
+    assert_eq!(w, w.replay().unwrap());
+}

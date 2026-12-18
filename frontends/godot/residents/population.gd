@@ -6,6 +6,7 @@ const Navigation = preload("navigation.gd")
 var navigation := Navigation.new()
 var grids := {}
 var bodies := {}
+var resume := {}
 var space := ""
 var pending := false
 var accepted := 0
@@ -30,6 +31,7 @@ func discard_bodies() -> void:
     for actor in bodies.values():
         actor.free()
     bodies.clear()
+    resume.clear()
     pending = true
 
 func project(game: Node3D, restored: bool) -> void:
@@ -53,6 +55,10 @@ func project(game: Node3D, restored: bool) -> void:
             game.add_child(body)
             body.mount(row, grid, neighbours(game,body))
             bodies[id] = body
+        if game.spaces.walk and bodies.has(id):
+            var route: Dictionary = game.yard.block.courtyard.get(id,{})
+            bodies[id].courtyard(route,grid)
+            if not route.is_empty(): game.yard.block.walkers[id] = bodies[id]
     for id in bodies.keys():
         if not observed.has(id):
             bodies[id].free()
@@ -74,6 +80,10 @@ func execute(game: Node3D, delta: float) -> void:
             navigation.build(game)
         pending = false
         project(game, false)
+        for id in resume:
+            var actor = bodies.get(int(id))
+            if actor: preload("../court/continuation.gd").restore_resident(actor,resume[id])
+        resume.clear()
     var planned := false
     for actor: Body in bodies.values():
         if not planned and actor.status == "Planning":

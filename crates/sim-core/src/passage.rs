@@ -155,7 +155,10 @@ impl SpatialLayout {
         if entry < 3
             || exit < 3
             || entry + exit > 90
-            || (ax - bx).abs() > 90
+            // Someone may sidestep along the jamb while within the band.
+            // In that case both endpoints must still fit the aperture.
+            || ((ax-bx).abs()>90 && (entry > 15 || exit > 15
+                || (ax-x).abs().max((bx-x).abs())*2 > i64::from(aperture.width)-50))
             || (ay - by).abs() > 90
             || !(floor(az) - 20..=floor(az) + 100).contains(&ay)
             || !(floor(bz) - 20..=floor(bz) + 100).contains(&by)

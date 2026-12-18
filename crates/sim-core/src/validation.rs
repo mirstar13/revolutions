@@ -635,6 +635,10 @@ impl World {
         let mut previous_tick = 0;
         let mut bound_character = None;
         let mut interiors = BTreeMap::new();
+        let connected = self
+            .spatial_layout()
+            .is_some_and(|map| map.geometry.is_some());
+        let mut orders = companion::CompanionState::default();
         let mut crossings = self
             .events
             .iter()
@@ -653,6 +657,18 @@ impl World {
             }
             self.check_space(&interiors, &a.envelope, &a.resident_spaces)?;
             match a.envelope.command {
+                Command::Companion { action, peer, .. }
+                    if connected
+                        && matches!(
+                            action,
+                            CompanionAction::Invite
+                                | CompanionAction::Wait
+                                | CompanionAction::Follow
+                                | CompanionAction::Dismiss
+                        ) =>
+                {
+                    orders.update_order(action, a.envelope.actor, peer)?;
+                }
                 Command::Passage(ref sample) => {
                     let leader = a.envelope.actor;
                     if a.origin != Origin::External || bound_character != Some(leader) {
@@ -661,6 +677,11 @@ impl World {
                     let mover = self.passage_mover(leader, sample)?;
                     let map = self.spatial_layout().ok_or("missing district")?;
                     let end = map.pass(&mut interiors, mover, sample)?;
+                    if (sample.follower && !orders.follows(leader))
+                        || (map.site(&end.space) != Some(map.district) && orders.follows(leader))
+                    {
+                        return Err("invalid companion permission at passage".into());
+                    }
                     let mut party = vec![leader];
                     if sample.follower {
                         party.push(mover);
@@ -797,6 +818,9 @@ impl World {
                 _ => {}
             }
             previous_tick = a.tick;
+        }
+        if connected && self.companion.as_ref() != Some(&orders) {
+            return Err("companion orders disagree with accepted inputs".into());
         }
         if interiors != self.interiors || crossings.next().is_some() {
             return Err("presence disagrees with crossing history".into());

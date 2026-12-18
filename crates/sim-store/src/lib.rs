@@ -1,9 +1,33 @@
 //! Transactional SQLite adapter. The simulation core has no SQLite dependency.
 use rusqlite::{Connection, params};
+use sha2::{Digest, Sha256};
 use sim_core::{Result, SCHEMA, World};
 use std::path::Path;
 
 pub fn save(path: impl AsRef<Path>, world: &World) -> Result<()> {
+    save_with_presentation(path, world, None)
+}
+
+// Optional local frontend state has its own checksum, bound to the exact
+// strategic snapshot. It is never a replay input or part of World::digest.
+fn checksum(digest: &str, data: &str) -> String {
+    format!(
+        "{:x}",
+        Sha256::new()
+            .chain_update(digest)
+            .chain_update(data)
+            .finalize()
+    )
+}
+
+pub fn save_with_presentation(
+    path: impl AsRef<Path>,
+    world: &World,
+    presentation: Option<&str>,
+) -> Result<()> {
+    if presentation.is_some_and(|data| data.len() > 65536) {
+        return Err("local state too large".into());
+    }
     world.validate()?;
     let bytes = world.canonical_bytes()?;
     let digest = world.digest()?;
@@ -75,11 +99,33 @@ pub fn save(path: impl AsRef<Path>, world: &World) -> Result<()> {
         )
         .map_err(|e| e.to_string())?;
     }
+    if presentation.is_some() {
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS presentation (id INTEGER PRIMARY KEY CHECK(id=1), checksum TEXT NOT NULL, data TEXT NOT NULL);").map_err(|e|e.to_string())?;
+    }
+    if let Some(data) = presentation {
+        tx.execute(
+            "INSERT OR REPLACE INTO presentation VALUES (1,?1,?2)",
+            params![checksum(&digest, data), data],
+        )
+        .map_err(|e| e.to_string())?;
+    } else if tx
+        .table_exists(None, "presentation")
+        .map_err(|e| e.to_string())?
+    {
+        // A subsequent CLI save has no physical continuation.
+        tx.execute("DELETE FROM presentation", [])
+            .map_err(|e| e.to_string())?;
+    }
     tx.pragma_update(None, "user_version", SCHEMA)
         .map_err(|e| e.to_string())?;
     tx.commit().map_err(|e| e.to_string())
 }
 pub fn load(path: impl AsRef<Path>) -> Result<World> {
+    load_with_presentation(path).map(|(world, _)| world)
+}
+
+pub fn load_with_presentation(path: impl AsRef<Path>) -> Result<(World, Option<String>)> {
+    use rusqlite::OptionalExtension;
     let mut connection =
         Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
             .map_err(|e| format!("open save: {e}"))?;
@@ -153,5 +199,24 @@ pub fn load(path: impl AsRef<Path>) -> Result<World> {
     {
         return Err("command index mismatch".into());
     }
-    Ok(world)
+    let local: Option<(String, String)> = if db
+        .table_exists(None, "presentation")
+        .map_err(|e| e.to_string())?
+    {
+        db.query_row(
+            "SELECT checksum,data FROM presentation WHERE id=1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+    } else {
+        None
+    };
+    if let Some((sum, data)) = &local
+        && (data.len() > 65536 || *sum != checksum(&digest, data))
+    {
+        return Err("local state checksum mismatch".into());
+    }
+    Ok((world, local.map(|(_, data)| data)))
 }

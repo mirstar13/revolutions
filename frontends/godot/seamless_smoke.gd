@@ -20,6 +20,13 @@ var previous_space := ""
 var last_aim := Vector2.ZERO
 var last_velocity := Vector3.ZERO
 var held
+var peer_id: int
+var previous_peer: Vector3
+var partner_space := ""
+var followed := 0
+var lagged := false
+var mounted := {}
+var case_id := 0
 
 func _initialize() -> void:
     call_deferred("_run")
@@ -49,12 +56,21 @@ func begin_measurement() -> void:
     for id in game.population.bodies:
         people[id] = game.population.bodies[id].get_instance_id()
     held = game.state.inventory.carried
+    peer_id = game.yard.companion.get_instance_id()
+    previous_peer = game.yard.companion.position
+    partner_space = game.state.companion.space
+    followed = game.spaces.walk.followed
+    mounted.clear()
+    for id in game.spaces.walk.rooms:
+        mounted[id] = game.spaces.walk.rooms[id].get_instance_id()
     measured = true
 
 func monitor() -> void:
     if not measured: return
     steps += 1
-    var camera := root.get_camera_3d()
+    var camera: Camera3D = actor.chase if view=="third" else actor.eyes
+    var console: bool = game.yard.console_focused and not game.spaces.room and actor.position.z < 6
+    check(camera == root.get_camera_3d() or console,"Player camera active outside the service-yard terminal")
     var displacement := previous.distance_to(actor.global_position)
     peak = maxf(peak,displacement)
     var motion := previous_camera.distance_to(camera.global_position)
@@ -62,11 +78,26 @@ func monitor() -> void:
     check(motion < .36,"Camera jumped %.3f m at %s (step %d, yaw %.3f, pitch %.3f, arm %.2f)"%[motion,actor.position,steps,actor.rotation.y,actor.head.rotation.x,actor.chase_arm.get_hit_length()])
     check(game.yard.pawn.get_instance_id()==pawn_id and actor.reset_count==resets, "Same pawn without resets")
     check(displacement < .16 and actor.is_on_floor(), "Continuous support at %s after %s" % [actor.position,previous])
-    check(camera.get_instance_id()==camera_id and actor.movement_enabled, "Continuous camera and controls")
+    check(camera.get_instance_id()==camera_id and (actor.movement_enabled or console), "Continuous camera and controls")
     check(game.spaces.street.visible and game.yard.block.visible, "Street stays live")
     check(not game.population.halted,game.population.last_error)
     for id in people:
         check(game.population.bodies.has(id) and game.population.bodies[id].get_instance_id()==people[id], "Resident %d replaced"%id)
+    check(mounted.size()==5 and game.spaces.walk.links.size()==5, "Complete district mounted")
+    for id in mounted:
+        var floor = game.spaces.walk.rooms[id]
+        check(floor.visible and floor.get_instance_id()==mounted[id],"Floor replaced or unloaded "+id)
+    var peer = game.yard.companion
+    check(peer.visible and peer_id==peer.get_instance_id() and peer.position.distance_to(previous_peer)<.155,"Neri discontinuity %s to %s"%[previous_peer,peer.position])
+    if partner_space != game.state.companion.space:
+        followed += 1
+        partner_space = game.state.companion.space
+    if peer.mode()=="Following" and partner_space != game.state.space: lagged = true
+    previous_peer = peer.position
+    if game.state.inventory.carried:
+        var item = game.yard.inventory.placement.items[int(game.state.inventory.carried.id)]
+        if case_id: check(item.get_instance_id()==case_id,"Case identity")
+        case_id = item.get_instance_id()
     var aim := Vector2(actor.rotation.y,actor.head.rotation.x)
     if game.state.space != previous_space:
         spaces.append(game.state.space)
@@ -163,14 +194,14 @@ func finish(route: String) -> void:
     measured = false
     check(not game.population.halted and game.population.rejected==0, "Resident batches accepted")
     check(game.spaces.walk.accepted==spaces.size() and game.spaces.walk.rejected==0,"One observation per crossing")
+    check(followed==game.spaces.walk.followed,"One observation per companion crossing")
     var dir := OS.get_environment("REVOLUTIONS_SEAMLESS_DIR")
     if not dir.is_empty():
         var path := dir.path_join(route+"-"+view+".db")
-        var saved: Dictionary = JSON.parse_string(game.bridge.save_campaign(path))
-        check(saved.ok,"Export "+path+" "+str(saved.get("error","")))
+        check(game.save_to(path),"Export "+path+" "+game.status.text)
     for body in game.population.bodies.values():
         print("RESIDENT ",body.id," ",body.row.position.space," ",body.position," ",body.status," ",body.error," goal=",body.target)
-    print("WALK RESULT ",route," ",view," pawn=",pawn_id," steps=",steps," peak_m=",peak," camera_peak_m=",lens_peak," crossings=",spaces," residents=",game.population.crossings," batches=",game.population.accepted," failures=",failures)
+    print("WALK RESULT ",route," ",view," pawn=",pawn_id," steps=",steps," peak_m=",peak," camera_peak_m=",lens_peak," crossings=",spaces," follower=",followed," lag=",lagged," residents=",game.population.crossings," batches=",game.population.accepted," failures=",failures)
     game.queue_free()
     await process_frame
     quit(1 if failures else 0)

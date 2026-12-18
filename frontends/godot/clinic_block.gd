@@ -14,6 +14,8 @@ var back_wall := StaticBody3D.new()
 var workshop: WorkshopStations
 var street_residents: Dictionary = {}
 var street_paused := false
+var courtyard := {}
+var walkers := {}
 
 var model: Dictionary
 var status_sign: Label3D
@@ -69,10 +71,15 @@ func update_model(snapshot: Dictionary) -> void:
     status_sign.text = "INTAKE OPEN · %d UNITS" % model.clinic_stock if model.service_ready else "LIMITED SERVICE · SUPPLY SHORTAGE"
     crate_model.visible = model.parcel_available
 
-func update_neighborhood(view: Dictionary, looks := {}) -> void:
+func update_neighborhood(view: Dictionary, looks := {}, staff := {}) -> void:
     var observed := {}
+    courtyard.clear()
+    walkers.clear()
     for resident in view.get("street", []):
         var id := int(resident.id)
+        if staff.has(id):
+            if resident.has("talk_cm"): courtyard[id] = resident
+            continue
         observed[id] = true
         var node := street_residents.get(id) as StreetResident
         var look: Dictionary = looks.get(str(id),{})
@@ -99,12 +106,12 @@ func set_street_paused(value: bool) -> void:
     for node in street_residents.values():
         node.paused = value
 
-func courtyard_contact(yard: Node3D) -> StreetResident:
+func courtyard_contact(yard: Node3D) -> Node3D:
     if quarter == null or not quarter.contains(yard.pawn.position):
         return null
-    var closest: StreetResident
+    var closest: Node3D
     var best := INF
-    for candidate in street_residents.values():
+    for candidate in street_residents.values()+walkers.values():
         if candidate.talk_radius <= 0.0 or not yard._near(candidate.global_position, candidate.talk_radius):
             continue
         var distance: float = yard.pawn.global_position.distance_squared_to(candidate.global_position)

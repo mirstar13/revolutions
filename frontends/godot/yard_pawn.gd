@@ -27,6 +27,7 @@ var landing := 0.0
 var third_person := false
 var movement_enabled := true
 var reset_count := 0
+var pose_paused := false
 var carrying_parcel := false
 var carrying_cartridge := false
 var carrying_case := false
@@ -135,6 +136,7 @@ func reset_at(spawn: Vector3) -> void:
     step_distance = 0.0
 
 func _physics_process(delta: float) -> void:
+    if pose_paused: return
     if full_body_first_person:
         _update_stance(delta)
     var direction := Vector2.ZERO

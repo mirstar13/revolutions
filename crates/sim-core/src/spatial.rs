@@ -422,7 +422,16 @@ impl World {
                 {
                     return Err("meet your companion at the same site".into());
                 }
-                if action == CompanionAction::DeliverTogether {
+                if here.is_some()
+                    && matches!(
+                        action,
+                        CompanionAction::Wait
+                            | CompanionAction::Follow
+                            | CompanionAction::HandParcel
+                            | CompanionAction::TakeParcelBack
+                            | CompanionAction::DeliverTogether
+                    )
+                {
                     return Ok(());
                 }
             }

@@ -86,3 +86,39 @@ fn t15_unrelated_database_and_checksum_corruption_are_not_overwritten() {
     drop(db);
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn local_state_and_indexes_roll_back_together_on_an_interrupted_write() {
+    let path = path();
+    let w = campaign::velin(42).unwrap();
+    let before = r#"{"version":1,"feet":[0,0,690]}"#;
+    sim_store::save_with_presentation(&path, &w, Some(before)).unwrap();
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch("CREATE TRIGGER stop_local BEFORE INSERT ON presentation BEGIN SELECT RAISE(ABORT, 'cut power'); END;").unwrap();
+    let mut later = w.clone();
+    later.advance(1).unwrap();
+    assert!(
+        sim_store::save_with_presentation(&path, &later, Some("{}"))
+            .unwrap_err()
+            .contains("cut power")
+    );
+    let (again, local) = sim_store::load_with_presentation(&path).unwrap();
+    assert_eq!(again.replay().unwrap(), w);
+    assert_eq!(local.as_deref(), Some(before));
+    db.execute_batch("DROP TRIGGER stop_local;").unwrap();
+    sim_store::save(&path, &later).unwrap();
+    assert_eq!(
+        sim_store::load_with_presentation(&path).unwrap(),
+        (later, None)
+    );
+    sim_store::save_with_presentation(&path, &w, Some(before)).unwrap();
+    db.execute("UPDATE presentation SET data='{}'", []).unwrap();
+    assert!(
+        sim_store::load(&path)
+            .unwrap_err()
+            .contains("local state checksum")
+    );
+    assert!(sim_store::save(&path, &w).is_err());
+    drop(db);
+    std::fs::remove_file(path).unwrap();
+}

@@ -5,7 +5,10 @@ var rooms := {}
 var links := {}
 var last := [{}, {}]
 var accepted := 0
+var followed := 0
 var rejected := 0
+var retried := 0
+var stops := {}
 var last_feet := Vector3.INF
 var last_look := Vector2.ZERO
 var probe := PhysicsShapeQueryParameters3D.new()
@@ -51,6 +54,7 @@ func access(game: Node3D) -> void:
     slip_bar.collision_layer = 1 if leaf.locked else 0
 
 func clear() -> void:
+    for index in stops.keys(): remove_stop(index)
     for floor in rooms.values():
         floor.free()
     rooms.clear()
@@ -134,12 +138,53 @@ func handle_door(game: Node3D, key := 0) -> String:
     if d.moving: return "Sliding…"
     return "E   Close door" if d.open else "E   Slide open"
 
+# A rejected contact never relocates a body. Backing up clears the
+# one-way collision stop and arms a new sample. The escort rail above is
+# the normal physical permission check, before the sampling plane.
+func remove_stop(index: int) -> void:
+    var stop: Dictionary = stops[index]
+    stop.body.collision_mask = stop.mask
+    stop.bar.free()
+    stops.erase(index)
+
+func refuse(game: Node3D, body: CharacterBody3D, index: int, link: Dictionary, sign_z: int) -> void:
+    rejected += 1
+    var bar := StaticBody3D.new()
+    bar.collision_layer = 16 << index
+    bar.collision_mask = 0
+    stops[index] = {"body":body,"mask":body.collision_mask,"bar":bar,"at":link.at,"sign":sign_z}
+    body.collision_mask |= bar.collision_layer
+    game.add_child(bar)
+    bar.global_position = link.at + Vector3(0,1.3,sign_z*.56)
+    game.yard._collision_box(bar,Vector3.ZERO,Vector3(link.half*2+.6,3.8,.04))
+    if index==1:
+        body.footsteps.push_front(link.at-Vector3.BACK*sign_z*.64)
+    game.yard.flash_notice("Passage refused · back up to retry")
+
+func submit(game: Node3D, id: String, before: Vector3i, sample: Vector3i, follower: bool) -> bool:
+    var revision := int(game.state.routines.revision)
+    if game._receive(game.bridge.observe_passage(id,before,sample,follower,revision)): return true
+    # Refresh once only if an unrelated accepted input advanced this same
+    # actor's revision. Never rebase a sweep onto another floor or order.
+    var response: Dictionary = JSON.parse_string(game.bridge.snapshot())
+    if not response.ok: return false
+    var fresh: Dictionary = response.value
+    if fresh.actor!=game.state.actor or fresh.space!=game.state.space or fresh.get("companion")!=game.state.get("companion") or fresh.routines.revision<=revision:
+        return false
+    retried += 1
+    return game._receive(game.bridge.observe_passage(id,before,sample,follower,int(fresh.routines.revision)))
+
 # Keep a sample on the last unambiguous side of the jamb. The 3 cm band
 # is smaller than one normal walking step. Turning in it is not passage.
 func observe(game: Node3D, body: CharacterBody3D, follower: bool) -> void:
     var space: String = game.state.companion.space if follower else game.state.space
-    var history: Dictionary = last[int(follower)]
+    var index := int(follower)
+    var history: Dictionary = last[index]
     var pos := body.global_position
+    if stops.has(index):
+        var stop: Dictionary = stops[index]
+        if (pos.z-stop.at.z)*stop.sign > -.03: return
+        remove_stop(index)
     for id in links:
         var link: Dictionary = links[id]
         if space != link.a and space != link.b: continue
@@ -155,11 +200,10 @@ func observe(game: Node3D, body: CharacterBody3D, follower: bool) -> void:
         elif side >= 3 and history.has(id):
             var before: Vector3i = history[id]
             history.clear()
-            var revision := int(game.state.routines.revision)
-            if game._receive(game.bridge.observe_passage(id, before, sample, follower, revision)):
-                accepted += 1
+            if submit(game,id,before,sample,follower):
+                if follower: followed += 1
+                else: accepted += 1
                 history[id] = sample
             else:
-                rejected += 1
-                game.yard.flash_notice("Passage refused · back up to retry")
+                refuse(game,body,index,link,sign_z)
             return

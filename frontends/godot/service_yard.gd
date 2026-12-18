@@ -367,6 +367,7 @@ func update_model(snapshot: Dictionary) -> void:
 func set_paused(value: bool) -> void:
     close_console()
     paused = value
+    pawn.pose_paused = value and connected
     if block != null:
         block.set_street_paused(value)
     pawn.movement_enabled = not paused and not console_focused and model.own_health > 0
@@ -437,6 +438,10 @@ func update_companion(view: Dictionary, look := {}) -> void:
     pawn.carrying_parcel = district_model.get("carrying", 0) > 0
 
 func _near_companion() -> bool:
+    if walk and companion:
+        if not interior and walk.rooms.has(companion.model.space): return false
+        if companion.mode()=="AtPost" and not companion.footsteps.is_empty(): return false
+        if absf(pawn.position.y-companion.position.y)>1.3: return false
     return companion != null and companion.model.available_to_actor and _near(companion.position, companion.model.use_cm * 0.01) and _visible_target(companion.position)
 
 func update_inventory(view: Dictionary) -> void:

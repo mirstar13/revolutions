@@ -208,6 +208,13 @@ func toggle(d: Dictionary, occupants: Array = []) -> void:
     tween.tween_property(d.panel,"position",d.at+Vector3.LEFT*(1.63 if d.open else 0.0),.43)
     tween.finished.connect(func(): d.moving = false)
 
+func restore_door(d: Dictionary, opened: bool, fraction: float) -> void:
+    d.open = opened
+    d.fraction = clampf(fraction,0,1)
+    d.moving = not is_equal_approx(d.fraction,1.0 if opened else 0.0)
+    d.panel.position = d.at + Vector3.RIGHT*((d.width+.03)*d.fraction*d.towards)
+    if d.moving: set_physics_process(true)
+
 func _physics_process(delta: float) -> void:
     if not yard or not yard.connected:
         set_physics_process(false)

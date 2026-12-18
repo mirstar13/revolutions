@@ -23,6 +23,9 @@ func _run() -> void:
             var point: Dictionary = link.from.at
             check(game._receive(game.bridge.cross_connection(link.id,link.to.space,int(point.x),int(point.z))),"Enter "+link.to.space)
             break
+    await observe(game,space,days,path)
+
+func observe(game: Node3D, space: String, days: int, path: String) -> void:
     check(game.state.space==space and game.state.actor==1,"Observer in place")
     await frames(6)
     var population = game.population

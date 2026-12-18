@@ -18,7 +18,7 @@ func point(site: Dictionary) -> Vector3:
 func local_point(world: Vector3) -> Vector3:
     return room.to_local(world) if walk and room else world
 
-func mount(game: Node3D, restored: bool) -> void:
+func mount(game: Node3D, restored: bool, resume := false) -> void:
     var start := Time.get_ticks_usec()
     var yard = game.yard
     var state: Dictionary = game.state
@@ -35,12 +35,16 @@ func mount(game: Node3D, restored: bool) -> void:
         yard.connected = connected
         if street: street.free()
         if approach: approach.free()
+        street = null
+        approach = null
+        yard.shift_notice = null
         if yard.block:
             yard.block.free()
             yard.block = yard.ClinicBlock.new()
             yard.add_child(yard.block)
             yard.block.build(yard,state.district)
         if yard.inventory: yard.inventory.free()
+        yard.inventory = null
         yard.sync_furniture([])
     shift = null
     if room:
@@ -69,7 +73,7 @@ func mount(game: Node3D, restored: bool) -> void:
                 game.add_child(approach)
                 approach.build(yard,state.shift,point(link.ends[0]))
     exits.clear()
-    if restored: yard.reset_position()
+    if restored and not resume: yard.reset_position()
     yard.walk = null
     yard.interior = false
     if connected:
@@ -84,7 +88,7 @@ func mount(game: Node3D, restored: bool) -> void:
         yard.set_physics_process(true)
         yard.atmosphere.sunlight.visible = true
         for camera in [yard.pawn.eyes,yard.pawn.chase]: camera.far = 125
-        if room:
+        if room and not resume:
             var arrival := {"clinic.intake":Vector3(2.75,.02,27.8),"court.1":Vector3(-28.2,.02,44.55),
                 "court.2":Vector3(-28.2,.02,38),"workshop.office":Vector3(4.25,.02,10.45),
                 "salt.house":Vector3(0,.02,11.8)}
@@ -187,6 +191,16 @@ func interact(game: Node3D, key := 0) -> String:
     var state: Dictionary = game.state
     var at: Vector3 = pawn.position
     if on_shift(): return shift.interact(key)
+    if walk and yard.companion and state.companion.space == state.space and yard._near_companion():
+        if key == KEY_F:
+            game._yard_action("TalkToCompanion",at)
+            return ""
+        if key == KEY_C:
+            game._yard_action("Follow" if yard.companion.mode()=="Waiting" else "Wait",at)
+            return ""
+        if key == KEY_H and (state.companion.carrying or state.district.carrying>0):
+            game._yard_action("TakeParcelBack" if state.companion.carrying else "HandParcel",at)
+            return ""
     if walk:
         var hint := walk.handle_door(game,key)
         if hint != "": return hint
@@ -245,6 +259,11 @@ func update(game: Node3D, delta: float) -> void:
         yard.hud.text = "%s   /   Day %d\n%s" % [room.title,game.state.tick,detail]
         yard.notice_time=maxf(0,yard.notice_time-delta)
         yard.prompt.text = yard.notice_text if yard.notice_time>0 else interact(game)
+        if walk and yard.companion and yard.notice_time<=0 and game.state.companion.space==game.state.space and yard._near_companion():
+            var hint := "C  Follow" if yard.companion.mode()=="Waiting" else "C  Wait"
+            if game.state.companion.carrying: hint += "   H  Take parcel"
+            elif game.state.district.carrying>0: hint += "   H  Hand over parcel"
+            yard.prompt.text += ("\n" if yard.prompt.text else "") + hint+"   F  Talk to Neri"
     elif walk and yard.notice_time <= 0:
         var hint := walk.handle_door(game)
         if hint != "": yard.prompt.text = hint

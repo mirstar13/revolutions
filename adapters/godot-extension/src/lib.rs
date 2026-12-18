@@ -7,6 +7,7 @@ use sim_core::{
 };
 
 mod foundry;
+mod walking_save;
 
 struct RevolutionExtension;
 // SAFETY: all engine interaction uses godot-rust's generated bindings on Godot's main thread.
@@ -120,13 +121,16 @@ impl SimBridge {
         let clock = world.routines().ok_or("no resident clock")?;
         let actor = world.player_controller().character;
         let space = world.space(actor);
+        let connected = world
+            .spatial_layout()
+            .is_some_and(|map| map.geometry.is_some());
         let mut local = Vec::new();
         for (&id, a) in &clock.agents {
             if !world
                 .spatial_layout()
                 .zip(space)
                 .is_some_and(|(map, here)| map.same_scene(here, &a.position.space))
-                || a.courtyard_day
+                || (a.courtyard_day && !connected)
                 || id == actor
             {
                 continue;
@@ -618,9 +622,20 @@ impl SimBridge {
     }
 
     #[func]
+    fn save_walk(&self, path: GString, local: GString) -> GString {
+        response((|| {
+            let world = self.world.as_ref().ok_or("simulation not initialized")?;
+            let data = local.to_string();
+            walking_save::check(world, &data)?;
+            sim_store::save_with_presentation(path.to_string(), world, Some(&data))?;
+            self.view()
+        })())
+    }
+
+    #[func]
     fn load_campaign(&mut self, path: GString) -> GString {
         response((|| {
-            let mut world = sim_store::load(path.to_string())?;
+            let (mut world, local) = sim_store::load_with_presentation(path.to_string())?;
             let view = world.snapshot(ViewContext::Actor(world.player_controller().character))?;
             let expected = yard_layout()?;
             let mut legacy_yard = expected.clone();
@@ -647,9 +662,22 @@ impl SimBridge {
                 return Err("save does not match the current district mode".into());
             }
             world.bind_local_player()?;
-
-            self.world = Some(world);
-            self.view()
+            let local = local
+                .as_deref()
+                .map(|text| walking_save::check(&world, text))
+                .transpose()?;
+            let old = self.world.replace(world);
+            let mut view = match self.view() {
+                Ok(view) => view,
+                Err(err) => {
+                    self.world = old;
+                    return Err(err);
+                }
+            };
+            if let Some(data) = local {
+                view["resume"] = data;
+            }
+            Ok(view)
         })())
     }
 

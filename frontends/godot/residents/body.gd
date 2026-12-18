@@ -27,10 +27,24 @@ var distance_walked := 0.0
 var error := ""
 var lod_time := 0.0
 var advance_on_mount := 0.0
+var stroll := PackedVector3Array()
+var talk_radius := 0.0
+var resident_name := ""
+
+func courtyard(route: Dictionary, nav: Navigation) -> void:
+    if route.is_empty():
+        stroll.clear()
+        talk_radius = 0.0
+    elif stroll.is_empty():
+        resident_name = route.name
+        talk_radius = route.talk_cm*.01
+        stroll.append(nav.point(route.start))
+        stroll.append(nav.point(route.end))
 
 func mount(data: Dictionary, nav: Navigation, neighbours: PackedVector3Array) -> void:
     id = int(data.id)
     name = "Resident%d" % id
+    set_meta("person_id",id)
     position = nav.point(data.position.at) + Vector3.UP * .03
     if data.target and not data.performing:
         position = nav.landing(position,nav.point(data.target.at),neighbours)
@@ -85,7 +99,9 @@ func plan(nav: Navigation, neighbours: PackedVector3Array) -> void:
     if obstruction.is_finite(): neighbours.append(obstruction)
     path = nav.route(position, target, neighbours)
     if not path.is_empty() and not passage.is_empty():
-        path.append(target + Vector3.BACK*(direction_z*.42))
+        # Keep walking clear of the doorway while the next strategic
+        # interval is pending. The crossing itself uses two actual steps.
+        path.append(target + Vector3.BACK*(direction_z*clearance()))
     cursor = 0
     if advance_on_mount > 0:
         # Consume off-screen distance once, before the rig is visible. Never
@@ -128,19 +144,25 @@ func use_door(room, next: Vector3) -> bool:
             actions.reach(center + Vector3(.61,.95,.1*signf(global_position.z-center.z)))
     return true
 
+func clearance() -> float:
+    return 1.63 if passage.run==0 else .48
+
 func walk(room, delta: float) -> Vector3:
+    if status == "Idle" and not stroll.is_empty():
+        if flat(position-stroll[0]).length() < .04: stroll.reverse()
+        return flat(stroll[0]-position).normalized()*.73
     if status == "Retry":
         wait -= delta
         if wait <= 0: status = "Planning"
     var threshold := .68 if row.connection else .14
-    if status == "Arrived" and position.distance_to(target) > maxf(.36,threshold):
+    if status == "Arrived" and not after.is_finite() and position.distance_to(target) > maxf(.36,threshold):
         status = "Planning"
     if status != "Walking": return Vector3.ZERO
     # Aim for the portal itself. At an occupied threshold the second
     # person can use the same validated crossing from just alongside.
     var reached := position.distance_to(target) < .14 or (stalled>.22 and position.distance_to(target)<threshold)
     if not passage.is_empty():
-        reached = after.is_finite() and (position.z-target.z)*direction_z > .36
+        reached = after.is_finite() and ((position.z-target.z)*direction_z > clearance()-.07 or stalled>.35)
     if reached:
         status = "Arrived"
         error = ""
@@ -159,7 +181,8 @@ func walk(room, delta: float) -> Vector3:
         retry("Passage obstructed")
         return Vector3.ZERO
     if use_door(room, next): return Vector3.ZERO
-    return direction * (1.72 * float(row.mobility) / 100.0)
+    var speed := 1.04 if after.is_finite() else 1.72
+    return direction * (speed * float(row.mobility) / 100.0)
 
 func execute(room, delta: float) -> void:
     var desired := Vector3.ZERO if actions.sit > 0 and not row.performing else walk(room, delta)
@@ -175,7 +198,7 @@ func execute(room, delta: float) -> void:
         if side <= -.03:
             before = position
             after = Vector3.INF
-        elif side >= .03 and before.is_finite() and is_on_floor():
+        elif side >= .03 and before.is_finite() and not after.is_finite() and is_on_floor():
             after = position
     var speed := 0.0 if desired.is_zero_approx() else flat(get_real_velocity()).length()
     distance_walked += speed * delta
@@ -194,7 +217,7 @@ func sample() -> Dictionary:
     if status == "Arrived" and position.distance_to(target) < (.69 if row.connection else .4) and is_on_floor():
         contact = {"Cross":row.connection} if row.connection else "Arrived"
     var foot := position
-    if not passage.is_empty() and before.is_finite() and position.distance_to(before) < .9:
+    if not passage.is_empty() and before.is_finite() and (after.is_finite() or position.distance_to(before) < .9):
         # Report the last point on the source side with the actual sweep.
         # Only the authority advances the itinerary to the receiving floor.
         foot = before

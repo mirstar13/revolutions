@@ -72,6 +72,11 @@ func update_model(snapshot: Dictionary) -> void:
         footsteps.clear()
         if yard.connected and mode()=="Waiting":
             velocity = Vector3.ZERO
+        elif yard.connected and mode()=="AtPost":
+            var nav := preload("residents/navigation.gd").new()
+            nav.build(yard.get_parent(),model.space,true)
+            footsteps.assign(Array(nav.route(position,point(model.layout.post),[])))
+            if footsteps.is_empty(): footsteps.append(point(model.layout.post))
         elif mode() != "Following":
             reset_at_checkpoint()
         else:
@@ -99,7 +104,8 @@ func update_appearance() -> void:
         figure.pose_movement(0.0, true, model.carrying)
 
 func _physics_process(delta: float) -> void:
-    if paused or mode() != "Following":
+    var returning := mode()=="AtPost" and not footsteps.is_empty()
+    if paused or (mode() != "Following" and not returning):
         if figure != null:
             figure.pose_movement(0.0, true, model.carrying)
         return
@@ -107,11 +113,14 @@ func _physics_process(delta: float) -> void:
     var basin = yard.block.quay.freight if yard.block != null and yard.block.quay != null else null
     if player.y < 20 and basin != null and not basin.deck.visible and player.x > basin.WALKWAY_START - 0.65:
         player = last_step
-    if last_step.distance_to(player) >= STEP and footsteps.size() < MAX_STEPS:
+    if not returning and last_step.distance_to(player) >= STEP and footsteps.size() < MAX_STEPS:
         footsteps.push_back(player)
         last_step = player
-    while not footsteps.is_empty() and _flat_distance(footsteps[0]) < 0.35:
+    while not footsteps.is_empty() and _flat_distance(footsteps[0]) < (.14 if returning else .35):
         footsteps.pop_front()
+    if returning and footsteps.is_empty():
+        velocity = Vector3.ZERO
+        return
     var target := player if footsteps.is_empty() else footsteps[0]
     var direction := Vector3(target.x - position.x, 0, target.z - position.z)
     var keep_distance := footsteps.is_empty() and direction.length() < GAP
@@ -125,7 +134,7 @@ func _physics_process(delta: float) -> void:
             if not door.moving: room.toggle(door)
             keep_distance = true
     if not keep_distance and not avoid_automaton:
-        motion = direction.normalized() * 5.3
+        motion = direction.normalized() * (2.1 if returning else 5.3)
         if motion.length_squared() > 0.01:
             rotation.y = atan2(-motion.x, -motion.z)
     velocity.x = motion.x

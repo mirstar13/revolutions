@@ -14,7 +14,7 @@ var doors := []
 var frame := Transform3D.IDENTITY
 var walk
 
-func build(game: Node3D, id := "") -> void:
+func build(game: Node3D, id := "", homeward := false) -> void:
     var start := Time.get_ticks_usec()
     walk = game.spaces.walk
     space = id if walk else game.state.space
@@ -26,6 +26,9 @@ func build(game: Node3D, id := "") -> void:
     # Connected exterior pavement, excluding the quay, yard and open water.
     var lo := Vector2(-34.75, 8.75)
     var hi := Vector2(16.5, 56)
+    if homeward:
+        lo.y = -7.5
+        hi.x = 78
     if room:
         for record in game.state.spatial.rooms:
             if record.id == space:
