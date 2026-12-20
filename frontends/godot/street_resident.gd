@@ -41,7 +41,7 @@ func _ready() -> void:
 func _point(point: Dictionary) -> Vector3:
     return Vector3(point.x * 0.01, 0, point.z * 0.01)
 
-func assign(resident: Dictionary) -> void:
+func assign(resident: Dictionary, entry := {}) -> void:
     resident_name = resident.name
     talk_radius = float(resident.get("talk_cm", 0)) * 0.01
     label.text = "%s\n%s" % [resident_name, PUBLIC_ACTIVITY[resident.activity]]
@@ -51,6 +51,16 @@ func assign(resident: Dictionary) -> void:
     var offset := (float(resident.slot) - (float(resident.slots) - 1.0) * 0.5) * 0.60
     var lane_start := new_start + lateral * offset
     var lane_end := new_finish + lateral * offset
+    # Leave the physical approach for people actually walking through
+    # intake. Keep both pairs of lanes outside the jambs and leave one
+    # chase-arm length clear at the door. Preserve path length and phase.
+    if resident.activity=="ClinicShift" and not entry.is_empty():
+        var x: float = entry.at.x + signf(offset*lateral.x)*(entry.half+.55+absf(offset))
+        lane_start.x = x
+        lane_end.x = x
+        var setback := maxf(0,lane_end.z-(entry.at.z-3.25))
+        lane_start.z -= setback
+        lane_end.z -= setback
     if start == lane_start and finish == lane_end:
         return
     start = lane_start

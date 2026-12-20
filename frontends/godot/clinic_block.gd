@@ -71,7 +71,7 @@ func update_model(snapshot: Dictionary) -> void:
     status_sign.text = "INTAKE OPEN · %d UNITS" % model.clinic_stock if model.service_ready else "LIMITED SERVICE · SUPPLY SHORTAGE"
     crate_model.visible = model.parcel_available
 
-func update_neighborhood(view: Dictionary, looks := {}, staff := {}) -> void:
+func update_neighborhood(view: Dictionary, looks := {}, staff := {}, entry := {}) -> void:
     var observed := {}
     courtyard.clear()
     walkers.clear()
@@ -93,7 +93,7 @@ func update_neighborhood(view: Dictionary, looks := {}, staff := {}) -> void:
             node.paused = street_paused
             add_child(node)
             street_residents[id] = node
-        node.assign(resident)
+        node.assign(resident,entry)
     for id in street_residents.keys():
         if not observed.has(id):
             var node := street_residents[id] as StreetResident

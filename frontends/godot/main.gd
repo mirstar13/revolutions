@@ -221,7 +221,8 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         var staff := {}
         if spaces.walk:
             for row in state.routines.local: staff[int(row.id)] = true
-        yard.block.update_neighborhood(state.get("neighborhood", {}), looks,staff)
+        var entry: Dictionary = spaces.walk.links["clinic.entry"] if spaces.walk else {}
+        yard.block.update_neighborhood(state.get("neighborhood", {}),looks,staff,entry)
         yard.block.update_workshop(yard, state.get("workshop", {}))
         yard.block.update_civic(yard, state.get("civic", {}), state.organizations, actor.memberships)
         if yard.block.plaza:

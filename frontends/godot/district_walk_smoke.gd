@@ -2,12 +2,25 @@ extends "res://window_smoke.gd"
 ## One pawn, one camera, unpaused from the Yard to the quay. Also used
 ## for Movie Maker. The clock, workers and encounters follow normal play.
 
+var at_clinic := false
+var crowd_gap := INF
+
+func monitor() -> void:
+    super()
+    if not measured or not at_clinic: return
+    var eye := root.get_camera_3d().global_position
+    for person in game.yard.block.street_residents.values():
+        var feet: Vector3 = person.global_position
+        var nearest := Geometry3D.get_closest_point_to_segment(eye,feet,feet+Vector3.UP*1.82)
+        crowd_gap = minf(crowd_gap,eye.distance_to(nearest))
+
 func from_court() -> void:
     await walk(-17.7,48.15)
     await walk(-4.75,48.15,true)
     await walk(-4.75,36.73,true)
     await walk(-6.4,35.87)
     await walk(-6.4,23.44,true)
+    at_clinic = true
     await walk(-2.75,23.44)
     await face(-2.75,26.8,.22)
     await frames(44)
@@ -31,6 +44,9 @@ func from_court() -> void:
     await walk(-2.75,27.48)
     await walk(-2.75,24.6)
     await walk(-2.75,17.05)
+    at_clinic = false
+    print("PAVEMENT ",view," clearance_m=",crowd_gap)
+    check(is_finite(crowd_gap) and crowd_gap>.38,"Camera clear of the street queue")
 
 func to_quay() -> void:
     await walk(5.38,21.05)
