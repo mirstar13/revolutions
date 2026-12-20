@@ -41,11 +41,13 @@ func enter(host: Node3D) -> void:
     setup_action(state.appearances)
     var slip := point(definition.desk)
     room.box(slip + Vector3(0,.01,0), Vector3(2.6,.02,.16), room.paint("#cc9955"))
-    var sign_at := slip + Vector3(0,2.75,1.3)
+    # The longer district chase arm passes over the desk. Hang the board
+    # above its sightline and keep both hangers on the same pipe.
+    var sign_at := slip + Vector3(0,3.68 if connected else 2.75,1.3)
     var metal := room.paint("#375955")
     for x in [-1.25,1.25]:
-        room.pipe(sign_at+Vector3(x,.23,0),sign_at+Vector3(x,1.8,0),.035,metal)
-    room.box(sign_at,Vector3(3.0,.48,.1),metal)
+        room.pipe(sign_at+Vector3(x,.23,0),Vector3(sign_at.x+x,4.55,sign_at.z),.035,metal)
+    room.box(sign_at,Vector3(3.0,.48,.1),metal,connected)
     var exit_sign := room.lettering("EAST QUAY   ↓" if connected else "EAST QUAY   /   X",sign_at+Vector3.FORWARD*.06,.004,Color("#f8ecd5"))
     exit_sign.rotation.y = PI
     if connected:

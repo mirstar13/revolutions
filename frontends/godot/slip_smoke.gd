@@ -48,6 +48,9 @@ func approach(escorted: bool) -> void:
     await walk(33,39.58)
     check(game.state.space=="salt.house" and game.state.shift.has("local"),"Enter the loading slip")
     check(game.state.shift.phase in [null,"Discover"] and not shift.equipped and game.state.inventory.get("issued",[]).is_empty(),"No issue on entry")
+    var sign := Vector3(33,3.68,36.9)
+    check(solid(sign+Vector3.FORWARD,sign+Vector3.BACK),"Solid Issue 41 board")
+    check(not solid(sign+Vector3.FORWARD-Vector3.UP*.8,sign+Vector3.BACK-Vector3.UP*.8),"Clear chase sightline under Issue 41")
     await walk(33,35.6)
 
 func aim(point: Vector3) -> void:
