@@ -183,4 +183,4 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then
             engine="$RUNNER_TEMP/godot-engine/Godot_v4.7.2-stable_win64_console.exe"
           fi
-          python tools/verify-seamless.py --mode walk --prepared --days 1 --godot "$engine"
+          python tools/verify-seamless.py --mode quick --prepared --godot "$engine"

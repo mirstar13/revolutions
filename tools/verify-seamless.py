@@ -47,6 +47,13 @@ ROUTES = {
     "loops": "passage_loops_smoke",
 }
 FILMS = ["watch-street", "watch-inside", "court", "works", "quiet"]
+CHECKPOINTS = {
+    "restore-clinic": ("outside", "opening", "threshold", "intake"),
+    "restore-court": ("flight", "landing"),
+    "restore-works": ("works-flight", "office"),
+    "aftercare": ("warning",),
+}
+LINKS = ("clinic.entry", "court.entry", "court.stairs", "workshop.stairs", "quay.slip")
 ERROR = re.compile(r"(^|\s)(SCRIPT )?ERROR:", re.M)
 
 
@@ -65,7 +72,7 @@ class Review:
         self.saves.mkdir()
         self.env = {k: v for k, v in os.environ.items()
                     if not k.startswith(("VELIN_", "REVOLUTION_", "REVOLUTIONS_SEAMLESS_", "WATCH_"))
-                    and k not in ("V4_SAVE", "CROWD", "PEOPLE", "RESIDENT_SHOTS")}
+                    and k not in ("V4_SAVE", "CROWD", "PEOPLE", "RESIDENT_SHOTS", "SALT_TEST_SAVE")}
         self.godot = str(Path(args.godot).resolve()) if Path(args.godot).is_file() else args.godot
         self.summary = []
         print("Isolated outputs", self.out, flush=True)
@@ -100,12 +107,17 @@ class Review:
                                "--fixed-fps", str(hz), "--script", script, "--", *args],
                         env=env, success=success)
 
-    def replay(self, path):
+    def replay(self, path, version=None):
+        require(path.is_file() and path.stat().st_size, f"Missing export {path}")
         output = self.run("replay-" + path.stem, [CLI, "replay", "--save", path],
                           success="Replay matched:")
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
-            digest, = db.execute("SELECT digest FROM metadata WHERE id=1").fetchone()
-        require(f"digest={digest}" in output, f"Replay digest mismatch for {path.name}")
+            (digest,) = db.execute("SELECT digest FROM metadata WHERE id=1").fetchone() or (None,)
+            if version is not None:
+                saved = db.execute("SELECT data FROM snapshots WHERE id=1").fetchone()
+                require(saved and json.loads(saved[0]).get("scenario", {}).get("campaign", {}).get("version")
+                        == version, f"Expected a genuine v{version} save at {path}")
+        require(digest and f"digest={digest}" in output, f"Replay digest mismatch for {path.name}")
         return digest
 
     def snapshots(self):
@@ -114,41 +126,81 @@ class Review:
             dest = self.out / f"v{v}-start.db"
             self.run(f"start-v{v}", [CLI, "run", "--campaign", f"velin-v{v}", "--days", "0",
                                      "--save", dest])
+            self.replay(dest, v)
             originals[v] = dest
         return originals
 
+    def play(self, route, view, archives=None, *, film=False):
+        name = f"{route}-{view}"
+        export = self.saves / name
+        export.mkdir()
+        if archives:
+            script, flags = "archive_walk_smoke", list(archives.values())
+        else:
+            script, *flags = ROUTES[route].split()
+        if view == "third":
+            flags.append("--third")
+        env = {"REVOLUTIONS_SEAMLESS_DIR": str(export)}
+        marker = f"WALK RESULT {route} {view} "
+        if film:
+            movie = self.out / (name + ".avi")
+            log = self.run(name, [self.godot, "--path", GODOT_PROJECT, "--rendering-method",
+                            "gl_compatibility", "--resolution", "1280x800", "--disable-vsync",
+                            "--audio-driver", "Dummy", "--write-movie", movie, "--fixed-fps", "24",
+                            "--script", script + ".gd", "--", *flags],
+                           env=env, success=marker, timeout=5400)
+            require(movie.is_file() and movie.stat().st_size > 1024 and "Movie Maker mode" in log,
+                    f"Missing recording for {name}")
+        else:
+            log = self.headless(name, script + ".gd", *flags, env=env, success=marker)
+        results = [s for s in log.splitlines() if s.startswith("WALK RESULT ")]
+        require(len(results) == 1 and results[0].startswith(marker) and results[0].endswith(" failures=0")
+                and re.search(r" steps=[1-9]\d* ", results[0]), f"Invalid result for {name}")
+        if archives:
+            versions = re.findall(r"^ARCHIVE .+ version=(\d+)(?:\.0)? floor=", log, re.M)
+            require(versions == ["5", "6", "7"], f"Missing historical loads for {name}")
+        if route == "loops":
+            require(all(log.count(f"LOOPS {link} {view} trips=3 ") == 1 for link in LINKS),
+                    "Incomplete multi-link circuits")
+        if route == "district-walk":
+            require(log.count(f"WALK {view} ") == 10, "Expected both directions on all five links")
+        if route in ("boundary", "slip-case"):
+            require(log.count(f"BOUNDARY {view} ") == (6 if route == "boundary" else 3),
+                    f"Missing input checks for {name}")
+        saves = {name} | {f"save-{key}-{view}" for key in CHECKPOINTS.get(route, ())}
+        require({p.stem for p in export.glob("*.db")} == saves, f"Wrong exports for {name}, expected {saves}")
+        self.note(results[0])
+        return {key: self.replay(export / (key + ".db"), 8) for key in sorted(saves)}
+
     def walk(self, archives):
-        env = {"REVOLUTIONS_SEAMLESS_DIR": str(self.saves)}
-        archived = self.headless("archive-switch", "archive_walk_smoke.gd", *archives.values(),
-                      env=env, success="WALK RESULT archives first")
-        require(archived.count("ARCHIVE ") == len(archives) and
-                all(f"version={v}" in archived for v in archives), "Incomplete historical loads")
-        for route, spec in ROUTES.items():
-            script, *flags = spec.split()
-            for view in ("first", "third"):
-                name = route + "-" + view
-                extra = ["--third"] if view == "third" else []
-                log = self.headless(name, script + ".gd", *flags, *extra, env=env,
-                                    success=f"WALK RESULT {route} {view} ")
-                require("failures=0" in log and (self.saves / (name + ".db")).is_file(),
-                        f"Missing proof for {name}")
-                if route == "loops":
-                    require(log.count("trips=3") == 5, "Incomplete multi-link circuits")
-                self.note(next(s for s in log.splitlines() if s.startswith("WALK RESULT ")))
-        self.headless("resident-watch", "district_watch.gd", "--inspect-residents",
-                      env={"WATCH_SAVE": str(self.saves / "district.db"),
-                           "WATCH_DAYS": str(self.args.days),
-                           "VELIN_V8_MILLENNIUM_SAVE": str(self.saves / "millennium.db")},
-                      success="Unattended district passed")
+        digests = {}
+        for view in self.args.views:
+            digests.update(self.play("archives", view, archives))
+            for route in ROUTES:
+                digests.update(self.play(route, view))
+        watch = self.saves / "watch"
+        watch.mkdir()
+        native = {"VELIN_V8_MILLENNIUM_SAVE": str(watch / "millennium.db")}
+        log = self.headless("resident-watch", "district_watch.gd", "--inspect-residents",
+                            env={**native, "WATCH_SAVE": str(watch / "district.db"),
+                                 "WATCH_DAYS": str(self.args.days)},
+                            success="Unattended district passed")
+        days = [json.loads(s.split(" ", 1)[1]) for s in log.splitlines() if s.startswith("RESIDENT_WATCH ")]
+        require([d.get("day") for d in days] == list(range(1, self.args.days + 1)) and
+                all(d.get("floor") == "clinic.street" and d.get("batches") == 80 and
+                    d.get("failed_to_date") == d.get("rejected") == 0 for d in days) and
+                re.search(r"^RESIDENT_CAST active=6 .* identities=4$", log, re.M), "Incomplete resident watch")
+        self.note(f"Unattended days {len(days)}, {sum(d['crossings'] for d in days)} crossings, "
+                  f"{days[-1]['completions_to_date']} activities")
         self.run("native-digest", ["cargo", "test", "--locked", "-p", "sim-cli", "--test",
                                    "cli", "seamless_velin_1000_day_digest"],
-                 env={"VELIN_V8_MILLENNIUM_SAVE": str(self.saves / "millennium.db")},
-                 success="1 passed")
-        digests = {p.stem: self.replay(p) for p in sorted(self.saves.glob("*.db"))}
-        require(digests["loops-first"] == digests["loops-third"], "View changed the repeated walk")
-        require("district" in digests and "millennium" in digests and "archives-first" in digests,
-                "Missing observer, millennium or archive save")
-        self.note(f"{len(digests)} native saves replayed and compared")
+                 env=native, success="1 passed")
+        for key in ("district", "millennium"):
+            digests[key] = self.replay(watch / (key + ".db"), 8)
+        for route in ("loops", "district-walk"):
+            require(digests[route + "-first"] == digests[route + "-third"],
+                    f"View changed the repeated {route} walk")
+        self.note(f"{len(digests)} native v8 saves replayed and compared")
         (self.out / "digests.json").write_text(json.dumps(digests, indent=2) + "\n", encoding="utf-8")
 
     def history(self, archives):
@@ -167,16 +219,21 @@ class Review:
             env["REVOLUTION_" + name.upper() + "_SMOKE_SAVE"] = str(path / (name + ".db"))
         test = ["cargo", "test", "--locked", "-p", "sim-cli", "--test", "cli"]
         self.run("resident-fixtures", [*test, "resident_"], env=env)
+        completion = {"motion_smoke": "Physical motion suite finished with 0 failures",
+                      "salt_house_smoke": "Salt House finished; phase Escaped digest "}
         for suite in LEGACY:
-            self.headless(suite, suite + ".gd", env=env)
-        self.run("incident", [sys.executable, "tools/verify-incident.py", path])
+            self.headless(suite, suite + ".gd", env=env, success=completion.get(suite, "passed"))
+        for v in (5, 6, 7):
+            self.replay(path / f"v{v}.db", v)
+        self.run("incident", [sys.executable, "tools/verify-incident.py", path],
+                 success="All nine incident replays and actor projections matched.")
         self.run("aftermath", [sys.executable, "tools/verify-aftermath.py", path / "aftermath",
-                               "--godot", self.godot])
+                               "--godot", self.godot], success="memories and support verified.")
         self.run("fixture-digests", [*test, "velin_1000_day_digest"], env=env)
         for name in [*exports, "borrowed.db.after"]:
             self.replay(path / (name + ".db"))
         env["REVOLUTION_INHABITANTS_SMOKE_SAVE"] = str(path / "slow.db")
-        self.headless("slow", "inhabitants_benchmark.gd", env=env, hz=8)
+        self.headless("slow", "inhabitants_benchmark.gd", env=env, hz=8, success="Living inhabitants passed")
         self.run("check-slow", [sys.executable, "docs/inhabitants/benchmarks/report-day.py",
                                 self.out / "slow.log"])
         self.replay(path / "slow.db")
@@ -200,22 +257,9 @@ class Review:
 
     def capture(self):
         for route in self.args.route or FILMS:
-            script, *flags = ROUTES[route].split()
             for view in self.args.views:
-                name = route + "-" + view
-                movie = self.out / (name + ".avi")
-                export = self.saves / name
-                export.mkdir()
-                extra = ["--third"] if view == "third" else []
-                self.run(name, [self.godot, "--path", GODOT_PROJECT, "--rendering-method",
-                                "gl_compatibility", "--resolution", "1280x800", "--disable-vsync",
-                                "--audio-driver", "Dummy", "--write-movie", movie, "--fixed-fps", "24",
-                                "--script", script + ".gd", "--", *flags, *extra],
-                         env={"REVOLUTIONS_SEAMLESS_DIR": str(export)},
-                         success=f"WALK RESULT {route} {view} ", timeout=5400)
-                require(movie.stat().st_size > 0, "Empty movie")
-                self.replay(export / (name + ".db"))
-                self.note(f"Recorded {movie.name} at 24 fps with the production {view}-person camera")
+                self.play(route, view, film=True)
+                self.note(f"Recorded {route}-{view}.avi at 24 fps with the production {view}-person camera")
 
     def benchmark(self):
         projects = []
@@ -274,10 +318,10 @@ class Review:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default="godot", help="Path to Godot 4.7.2 console executable")
-    parser.add_argument("--mode", choices=["full", "walk", "capture", "benchmark"], default="full")
+    parser.add_argument("--mode", choices=["full", "quick", "walk", "capture", "benchmark"], default="full")
     parser.add_argument("--prepared", action="store_true", help="Reuse built extension, CLI and import")
     parser.add_argument("--out", type=Path, help="Parent for a fresh output directory (default OS temp)")
-    parser.add_argument("--days", type=int, default=7, choices=range(1, 8), help="Unattended district days")
+    parser.add_argument("--days", type=int, choices=range(1, 8), help="Unattended days (quick defaults to 1, full requires 7)")
     parser.add_argument("--view", choices=["both", "first", "third"], default="both",
                         help="Capture or benchmark views. Verification always uses both")
     parser.add_argument("--route", choices=FILMS + ["clinic-case", "district-walk", "window", "glass", "boundary"], action="append", help="Capture just these routes")
@@ -286,6 +330,11 @@ def main():
     parser.add_argument("--resolution", default="640x400", help="Real-time benchmark window")
     args = parser.parse_args()
     args.views = ("first", "third") if args.view == "both" else (args.view,)
+    if args.mode == "full" and (args.prepared or args.days not in (None, 7)):
+        parser.error("Full verification builds the extension, imports assets and watches all seven days")
+    if args.mode not in ("capture", "benchmark") and args.view != "both":
+        parser.error("Verification always runs both views")
+    args.days = args.days or (1 if args.mode == "quick" else 7)
     if args.route and args.mode != "capture":
         parser.error("--route requires --mode capture")
     if args.baseline and args.mode != "benchmark":

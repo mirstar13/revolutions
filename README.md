@@ -75,7 +75,7 @@ py -3 tools/prepare-godot.py --godot $godot
 For [M2.8A verification, recordings and matched benchmarks](docs/M2.8A.md#windows-powershell), close the game. This check uses new temporary saves and exits nonzero on failure.
 
 ```powershell
-py -3 tools/verify-seamless.py --mode walk --godot 'C:\Godot\Godot_v4.7.2-stable_win64_console.exe'
+py -3 tools/verify-seamless.py --mode quick --godot 'C:\Godot\Godot_v4.7.2-stable_win64_console.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Seamless walk failed' }
 ```
 
