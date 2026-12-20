@@ -75,7 +75,7 @@ func mount(game: Node3D, restored: bool, resume := false) -> void:
                 game.add_child(approach)
                 approach.build(yard,state.shift,point(link.ends[0]))
     exits.clear()
-    if restored and not resume: yard.reset_position()
+    if restored and not resume: yard.reset_position(not connected)
     yard.walk = null
     yard.interior = false
     if connected:
@@ -91,10 +91,7 @@ func mount(game: Node3D, restored: bool, resume := false) -> void:
         yard.atmosphere.sunlight.visible = true
         for camera in [yard.pawn.eyes,yard.pawn.chase]: camera.far = 125
         if room and not resume:
-            var arrival := {"clinic.intake":Vector3(2.75,.02,27.8),"court.1":Vector3(-28.2,.02,44.55),
-                "court.2":Vector3(-28.2,.02,38),"workshop.office":Vector3(4.25,.02,10.45),
-                "salt.house":Vector3(0,.02,11.8)}
-            yard.pawn.reset_at(room.to_global(arrival[state.space]))
+            yard.pawn.reset_at(walk.arrival(state.space))
     else:
         _mount_archive(game,yard,state)
     last_mount_us = Time.get_ticks_usec()-start

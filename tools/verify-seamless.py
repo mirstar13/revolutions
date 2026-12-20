@@ -107,9 +107,9 @@ class Review:
                                "--fixed-fps", str(hz), "--script", script, "--", *args],
                         env=env, success=success)
 
-    def replay(self, path, version=None):
+    def replay(self, path, version=None, prefix=""):
         require(path.is_file() and path.stat().st_size, f"Missing export {path}")
-        output = self.run("replay-" + path.stem, [CLI, "replay", "--save", path],
+        output = self.run("replay-" + prefix + path.stem, [CLI, "replay", "--save", path],
                           success="Replay matched:")
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
             (digest,) = db.execute("SELECT digest FROM metadata WHERE id=1").fetchone() or (None,)
@@ -172,12 +172,38 @@ class Review:
         self.note(results[0])
         return {key: self.replay(export / (key + ".db"), 8) for key in sorted(saves)}
 
+    def strategic(self, view):
+        # A CLI advance deliberately discards the frame-local pose. Make a
+        # fresh save from each resumed world and compare the two digests.
+        target = self.saves / ("strategic-" + view)
+        source = target / "cli"
+        source.mkdir(parents=True)
+        snapshots = {}
+        for route, keys in CHECKPOINTS.items():
+            for key in keys:
+                name = f"day-{key}-{view}"
+                original = self.saves / f"{route}-{view}" / f"save-{key}-{view}.db"
+                db = source / (name + ".db")
+                self.run(name, [CLI, "resume", "--save", original, "--days", "1", "--out", db])
+                snapshots[name] = self.replay(db, 8)
+        files = sorted(source.glob("*.db"))
+        args = ["--third"] if view == "third" else []
+        log = self.headless(f"strategic-{view}", ROOT / "docs/seamless/strategic.gd", *files, *args,
+                            env={"REVOLUTIONS_SEAMLESS_DIR": str(target)},
+                            success=f"STRATEGIC RESULT {view} failures=0")
+        require(log.count(f"STRATEGIC {view} ") == len(snapshots), "Missing strategic loads")
+        for db in files:
+            require(self.replay(target / db.name, 8, "restored-") == snapshots[db.stem], f"Changed state at {db.name}")
+        self.note(f"{view} re-saved {len(snapshots)} CLI resumes without changing world digests")
+        return {**snapshots, **{"restored-" + k: v for k, v in snapshots.items()}}
+
     def walk(self, archives):
         digests = {}
         for view in self.args.views:
             digests.update(self.play("archives", view, archives))
             for route in ROUTES:
                 digests.update(self.play(route, view))
+            digests.update(self.strategic(view))
         watch = self.saves / "watch"
         watch.mkdir()
         native = {"VELIN_V8_MILLENNIUM_SAVE": str(watch / "millennium.db")}

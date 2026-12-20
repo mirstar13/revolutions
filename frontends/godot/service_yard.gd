@@ -382,10 +382,10 @@ func set_paused(value: bool) -> void:
     if paused:
         pending_action = ""
 
-func reset_position() -> void:
+func reset_position(reset_peer := true) -> void:
     close_console()
     pawn.reset_at(_position("entrance"))
-    if companion != null:
+    if reset_peer and companion != null:
         companion.reset_at_checkpoint()
     encounter.reset(model.hazard_cm * 0.01)
     pending_action = ""

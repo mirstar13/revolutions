@@ -75,11 +75,7 @@ func point(cm: Dictionary) -> Vector3:
 func height(at: Vector3) -> float:
     # Same continuous support plane as the flight in court/kit.gd.
     if walk:
-        for link in walk.links.values():
-            if link.a == space and link.run > 0 and absf(at.x-link.at.x)<=link.half:
-                var height: float = link.at.y
-                return height*clampf(1.0-(at.z-link.at.z)/link.run,0,1)
-        return base
+        return walk.height(space,at)
     if space == "court.1" and absf(at.x + 28.2) < 1:
         return base + clampf((43.6 - at.z) / 4.8, 0, 1) * 3.2
     return base

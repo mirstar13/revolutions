@@ -200,6 +200,8 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
         var follows: bool = state.get("campaign", {}).get("version", 0) >= 5 and yard.companion.mode() == "Following"
         if spaces.walk:
             yard.companion.show_in_space(true, false, spaces.walk)
+            if restored and resume.is_empty():
+                yard.companion.reset_at_checkpoint(spaces.walk,state.space)
         else:
             yard.companion.show_in_space(not spaces.room or follows, previous != state.get("space", "") or restored, spaces.room)
     yard.update_model(state.yard)

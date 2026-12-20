@@ -86,13 +86,28 @@ func update_model(snapshot: Dictionary) -> void:
 func point(data: Dictionary) -> Vector3:
     return Vector3(data.x * 0.01, 0, data.z * 0.01)
 
-func reset_at_checkpoint() -> void:
+func reset_at_checkpoint(walk = null, leader_space := "") -> void:
     footsteps.clear()
     last_step = yard.pawn.position
     match mode():
         "AtPost": position = point(model.layout.post)
-        "Waiting": position = point(model.order.Waiting.at)
-        "Following": position = yard.pawn.position + Vector3(0.85, 0, -0.75)
+        "Waiting":
+            position = point(model.order.Waiting.at)
+            if walk:
+                position = walk.district(model.space,position)
+                position.y = walk.height(model.space,position)
+        "Following":
+            if not walk:
+                position = yard.pawn.position + Vector3(.85,0,-.75)
+            elif model.space == leader_space:
+                position = yard.pawn.position + Vector3.RIGHT*.58
+            elif walk.rooms.has(model.space):
+                position = walk.arrival(model.space)
+            else:
+                position = point(model.layout.post)
+                for link in walk.links.values():
+                    if link.a==model.space and link.b==leader_space:
+                        position = Vector3(link.at.x,0,link.at.z-link.sign*(link.run+1.25))
     velocity = Vector3.ZERO
     update_appearance()
 

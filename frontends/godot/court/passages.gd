@@ -63,6 +63,20 @@ func clear() -> void:
 func district(space: String, local: Vector3) -> Vector3:
     return rooms[space].to_global(local) if rooms.has(space) else local
 
+# Only an explicit load of a strategic save without a journal pose needs
+# these fallback positions. Both actors keep Rust's own floor assignment.
+func arrival(space: String) -> Vector3:
+    var at := {"clinic.intake":Vector3(2.75,.02,27.8),"court.1":Vector3(-28.2,.02,44.55),
+        "court.2":Vector3(-28.2,.02,38),"workshop.office":Vector3(4.25,.02,10.45),
+        "salt.house":Vector3(0,.02,11.8)}
+    return district(space,at[space])
+
+func height(space: String, at: Vector3) -> float:
+    for link in links.values():
+        if link.a == space and link.run > 0 and absf(at.x-link.at.x)<=link.half:
+            return link.at.y*clampf(1.0-(at.z-link.at.z)/link.run,0,1)
+    return rooms[space].base if rooms.has(space) else 0.0
+
 func local_point(space: String, world: Vector3) -> Vector3:
     return rooms[space].to_local(world) if rooms.has(space) else world
 
