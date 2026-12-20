@@ -46,12 +46,14 @@ func enter(host: Node3D) -> void:
     for x in [-1.25,1.25]:
         room.pipe(sign_at+Vector3(x,.23,0),sign_at+Vector3(x,1.8,0),.035,metal)
     room.box(sign_at,Vector3(3.0,.48,.1),metal)
-    room.lettering("EAST QUAY   ↓" if connected else "EAST QUAY   /   X",sign_at+Vector3.FORWARD*.06,.004,Color("#f8ecd5")).rotation.y = PI
+    var exit_sign := room.lettering("EAST QUAY   ↓" if connected else "EAST QUAY   /   X",sign_at+Vector3.FORWARD*.06,.004,Color("#f8ecd5"))
+    exit_sign.rotation.y = PI
+    if connected:
+        exit_sign.double_sided = false
+        room.lettering("ISSUE   /   41   ↓",sign_at+Vector3.BACK*.06,.004,Color("#f8ecd5")).double_sided = false
     var locker := slip+Vector3(-1.6,0,-.8)
     room.prop("industrial/models/steel_locker",locker,.58)
     game.yard._collision_box(room,locker+Vector3.UP*.41,Vector3(1,.82,.64))
-    if connected:
-        room.lettering("ISSUE     /     41",locker+Vector3.UP*1.35,.004,Color("#f8ecd5"))
     project()
     restore_cast()
     if connected: return
@@ -109,6 +111,20 @@ func say(text: String, seconds := 4.0) -> void:
 
 func update_caption() -> void:
     if message_time <= 0: line = ""
+
+func use_issue() -> void:
+    if handling.held:
+        game.yard.flash_notice("Tool case in hand · F to set it down")
+    elif stowed:
+        game.yard.flash_notice("Kestrel stowed · G at the Salt House issue desk to draw")
+    elif equipped and not game.spaces.on_shift():
+        game.yard.flash_notice("Kestrel unavailable outside Salt House · Return through the slip")
+    elif equipped:
+        fire()
+    elif phase == null or phase == "Discover":
+        game.yard.flash_notice("No Kestrel issued · E at the Salt House desk")
+    else:
+        game.yard.flash_notice("Kestrel unavailable · Check the shift at Salt House")
 
 func interact(key: int) -> String:
     if pause_open or pawn.fall_time > 0: return ""

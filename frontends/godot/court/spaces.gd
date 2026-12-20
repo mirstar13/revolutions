@@ -33,6 +33,7 @@ func mount(game: Node3D, restored: bool, resume := false) -> void:
         room = null
     if yard.connected != connected:
         yard.connected = connected
+        yard.note.text = yard.WALK_CONTROLS if connected else yard.YARD_CONTROLS
         game.get_viewport().use_occlusion_culling = connected
         if street: street.free()
         if approach: approach.free()
@@ -136,6 +137,21 @@ func _mount_archive(game: Node3D, yard: Node3D, state: Dictionary) -> void:
 
 func on_shift() -> bool:
     return shift != null and room != null and room.plan.builder=="shift"
+
+func primary_action(yard: Node3D) -> void:
+    if not walk:
+        if on_shift(): shift.fire()
+        elif not room: yard.pending_action = "pulse"
+        return
+    # A mounted issue still belongs to Mira on the quay. Never turn a
+    # refused trigger pull into a separate action in the Service Yard.
+    if on_shift() or shift.equipped or shift.handling.held:
+        shift.use_issue()
+    elif not room:
+        if yard.on_service_floor():
+            yard.pending_action = "pulse"
+        elif shift.stowed or yard.block.quay.contains(yard.pawn.position):
+            shift.use_issue()
 
 func project(game: Node3D) -> void:
     if approach:
@@ -252,9 +268,16 @@ func interact(game: Node3D, key := 0) -> String:
 func update(game: Node3D, delta: float) -> void:
     var yard = game.yard
     var link := contact(yard.pawn)
+    if walk:
+        var pulse: bool = not room and not shift.equipped and yard.on_service_floor()
+        yard.note.text = yard.YARD_CONTROLS if pulse else yard.WALK_CONTROLS
     if room:
         var detail := ""
-        if on_shift(): detail = "Loading slip  /  East Quay" if not shift.equipped else "Kestrel   ·   " + game.state.shift.local.definition.task
+        if on_shift():
+            detail = "Loading slip  /  East Quay"
+            if shift.handling.held: detail = "Tool case   ·   F  Set down"
+            elif shift.stowed: detail = "Kestrel stowed   ·   G at the issue desk"
+            elif shift.equipped: detail = "Kestrel   ·   Click to fire   ·   " + game.state.shift.local.definition.task
         if room.sites.has("shift.desk"): detail=yard.block.workshop.desk_status.text
         if room.sites.has("intake"): detail=yard.block.status_sign.text
         yard.hud.text = "%s   /   Day %d\n%s" % [room.title,game.state.tick,detail]

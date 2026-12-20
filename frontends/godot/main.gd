@@ -657,5 +657,4 @@ func _input(event: InputEvent) -> void:
         if event is InputEventMouseMotion:
             yard.pawn.look_motion(event.relative)
         if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-            if spaces.on_shift(): spaces.shift.fire()
-            elif not spaces.room: yard.pending_action = "pulse"
+            spaces.primary_action(yard)

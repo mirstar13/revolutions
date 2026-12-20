@@ -1,4 +1,4 @@
-extends "res://slip_smoke.gd"
+extends "res://slip_boundary_smoke.gd"
 ## Use a physical (non-inventory) case to obstruct the leaf, then carry
 ## it through both ways and check that the same grip and load survived.
 
@@ -29,9 +29,13 @@ func _run() -> void:
     check(not room.in_passage(door,actor) and room.obstructed(door),"Case alone obstructs the doorway")
     await key(KEY_E)
     check(door.open and not door.moving,"Moving leaf cannot trap the tool case")
+    await test_click("held",true)
     await walk(33,42.85)
     await frames(47)
     check(shift.handling.held==item and item.global_position.z>42 and game.state.space=="clinic.street","Still carrying outside")
+    await test_click("held",false)
+    await walk(33,40.46)
+    await test_click("held",true)
     await walk(33,39.12)
     await frames(40)
     check(shift.handling.held==item and item.global_position.z<39 and game.state.space=="salt.house","Return holding the same case")

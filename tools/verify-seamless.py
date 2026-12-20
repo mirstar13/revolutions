@@ -33,6 +33,7 @@ ROUTES = {
     "court": "flights_smoke",
     "works": "flights_smoke --works",
     "quiet": "slip_smoke",
+    "boundary": "slip_boundary_smoke",
     "withdraw": "slip_smoke --withdraw",
     "rescue": "slip_smoke --rescue",
     "slip-case": "slip_case_smoke",

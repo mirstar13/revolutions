@@ -10,6 +10,9 @@ const TerminalController = preload("res://terminal_controller.gd")
 const CartridgeModel := preload("res://assets/industrial/models/relay_cartridge.glb")
 const CarryPresentation = preload("res://carry_presentation.gd")
 const Monitor := preload("res://assets/industrial/models/terminal_monitor.glb")
+const SERVICE_FLOOR := Rect2(-10.4,-7.9,20.8,16.3)
+const YARD_CONTROLS := "WASD Move  ·  Mouse Look  ·  V View  ·  E Use  ·  Click Pulse  ·  Tab Journal"
+const WALK_CONTROLS := "WASD Move  ·  Mouse Look  ·  V View  ·  E Use  ·  Tab Journal"
 const PulseEncounter = preload("res://pulse_encounter.gd")
 const LocalInventory = preload("res://local_inventory.gd")
 const DistrictAtmosphere = preload("res://district_atmosphere.gd")
@@ -121,7 +124,9 @@ func _ready() -> void:
         "UseAid": _position("aid"),
     }
     add_child(industrial)
-    var floor_mesh := _box(self, Vector3(0, -0.25, 0.25), Vector3(20.8, 0.5, 16.3), "#3a4143", true)
+    var center := SERVICE_FLOOR.get_center()
+    var floor_mesh := _box(self, Vector3(center.x, -0.25, center.y),
+        Vector3(SERVICE_FLOOR.size.x, 0.5, SERVICE_FLOOR.size.y), "#3a4143", true)
     floor_mesh.material_override = industrial.concrete
     for x in [-10.2, 10.2]:
         var wall := _box(self, Vector3(x, 1.8, 0.25), Vector3(0.45, 3.6, 16.3), "#495052", true)
@@ -301,7 +306,7 @@ func _build_hud() -> void:
     note.offset_left = 26
     note.offset_top = -42
     note.add_theme_constant_override("outline_size", 5)
-    note.text = "WASD Move  ·  Mouse Look  ·  V View  ·  E Use  ·  Click Pulse  ·  Tab Journal"
+    note.text = YARD_CONTROLS
     canvas.add_child(note)
 
 func _position_prompt(at_bottom: bool, bottom_offset := -54.0) -> void:
@@ -408,6 +413,9 @@ func _near(target: Vector3, radius: float) -> bool:
 
 func _visible_target(target: Vector3) -> bool:
     return DistrictInteractions.visible(pawn.head.global_position, target, pawn)
+
+func on_service_floor() -> bool:
+    return SERVICE_FLOOR.has_point(Vector2(pawn.position.x,pawn.position.z))
 
 func _can_pulse() -> bool:
     var target := encounter.global_position
