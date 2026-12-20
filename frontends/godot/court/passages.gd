@@ -85,7 +85,8 @@ func follow(pawn: CharacterBody3D, delta: float) -> void:
     var boom: SpringArm3D = pawn.chase_arm
     # Beside a stringer the full 27 cm shoulder offset starts the arm's
     # 16 cm probe inside the rail. Ease inward before reaching the flight.
-    boom.position.x = lerpf(.12,.27,smoothstep(1.6,3.8,flight_clearance))
+    var along := smoothstep(.5,.9,absf(cos(pawn.rotation.y)))
+    boom.position.x = lerpf(.27,.12,along*(1.0-smoothstep(1.15,2.1,flight_clearance)))
     boom.rotation.x = lerpf(-.065,-.22,open)
     boom.position.y = lerpf(.18,.30,open)
     var desired := lerpf(1.48,3.2,open)

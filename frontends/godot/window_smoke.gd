@@ -20,13 +20,18 @@ func monitor() -> void:
     check(camera.global_position.z < pane.global_position.z-.04,"Upper camera stays inside at the pane and on the turn")
     if not watching: return
     var worker = game.population.bodies[2]
-    var target: Vector3 = worker.global_position+Vector3.UP*1.41
+    var target: Vector3 = worker.global_position+Vector3.UP*1.15
     if worker.status != "Walking" or not worker.is_visible_in_tree() or not camera.is_position_in_frustum(target): return
     if not pane_ray(camera.global_position,target,pane): return
+    # The projected coordinates are canvas pixels, even on a headless
+    # 64-pixel surface. Keep Oren's torso clear of Mira and the mullion.
+    var eye := camera.global_position
+    var through := eye.lerp(target,(pane.global_position.z-eye.z)/(target.z-eye.z))
+    if absf(through.x+22.29)<.09 or absf(through.x-pane.global_position.x)>1.21: return
     if view=="third":
         var at := camera.unproject_position(target)
         var head := camera.unproject_position(actor.head.global_position)
-        if absf(at.x-head.x)<root.size.x*.13: return
+        if absf(at.x-head.x)<root.get_visible_rect().size.x*.13: return
     if not visible_steps: first_seen = target
     last_seen = target
     visible_steps += 1
@@ -35,6 +40,7 @@ func passage() -> void:
     var leaf: Dictionary = game.spaces.walk.door_at(actor.position)
     check(not leaf.is_empty(),"Reached a sliding door")
     if leaf.is_empty(): return
+    if leaf.open and not leaf.moving: return
     if not leaf.open: await key(KEY_E)
     await frames(30)
 
@@ -45,17 +51,16 @@ func see_street() -> void:
     await walk(-4.75,36.73,true)
     await walk(-4.75,48.15,true)
     # Keep right to pass Oren coming down the same flight.
-    await walk(-27.64,48.15,true)
     await walk(-27.64,45.68,true)
+    await face(-27.64,43.2)
     await passage()
     await walk(-27.64,36.62,true)
-    await walk(-23.56,36.79,true)
     await walk(-23.56,38.67,true)
     await passage()
     await walk(-23.56,40.86,true)
-    await walk(-21.23,41.06,true)
+    await walk(-21.28,41.44,true)
     await walk(-21.28,44.17,true)
-    await face(-21.84,46.2,-.91)
+    await face(-20.3,46.2,-1.05)
     var pane: StaticBody3D = game.spaces.walk.rooms["court.2"].glazing
     var mid := pane.global_position + Vector3.RIGHT*.5
     check(pane_ray(mid+Vector3.FORWARD,mid+Vector3.BACK,pane) and pane_ray(mid+Vector3.BACK,mid+Vector3.FORWARD,pane),"Single solid pane from either side")
@@ -63,7 +68,7 @@ func see_street() -> void:
         var wall: Vector3 = pane.global_position+Vector3.RIGHT*x
         check(solid(wall+Vector3.FORWARD,wall+Vector3.BACK) and not pane_ray(wall+Vector3.FORWARD,wall+Vector3.BACK,pane),"Opaque jamb")
     watching = true
-    while steps < 2190: await physics_frame
+    while steps < 1790: await physics_frame
     watching = false
     print("SIGHT ",view," resident=2 steps=",visible_steps," metres=",last_seen.distance_to(first_seen)," from=",first_seen," to=",last_seen)
     check(visible_steps>30 and first_seen.distance_to(last_seen)>1,"Oren walks below the window")

@@ -183,7 +183,7 @@ func kitchen_front(left: float, right: float, z: float, h: float) -> void:
             box(jamb+Vector3((.02+fold*.09)*side,0,-.2-.04*(fold%2)),Vector3(.11,2.18,.075),"linen")
     pipe(Vector3(X-1.6,HEAD,z-.22),Vector3(X+1.6,HEAD,z-.22),.03,"steel")
     box(Vector3(X,HEAD,z),Vector3(2.84,.13,.33),"lime")
-    box(Vector3(X,SILL,z+.05),Vector3(2.84,.11,.4),"stone")
+    box(Vector3(X,SILL,z+.01),Vector3(2.84,.11,.22),"stone",true)
     box(Vector3(X,2.09,z),Vector3(HALF*2,.056,.11),"steel")
     box(Vector3(X-.39,MID,z),Vector3(.055,HEAD-SILL,.11),"steel")
 
