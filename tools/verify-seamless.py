@@ -130,9 +130,10 @@ class Review:
             originals[v] = dest
         return originals
 
-    def play(self, route, view, archives=None, *, film=False):
+    def play(self, route, view, archives=None, *, film=False, hz=60):
         name = f"{route}-{view}"
-        export = self.saves / name
+        prefix = "" if hz == 60 else f"hz{hz}-"
+        export = self.saves / (prefix + name)
         export.mkdir()
         if archives:
             script, flags = "archive_walk_smoke", list(archives.values())
@@ -152,7 +153,7 @@ class Review:
             require(movie.is_file() and movie.stat().st_size > 1024 and "Movie Maker mode" in log,
                     f"Missing recording for {name}")
         else:
-            log = self.headless(name, script + ".gd", *flags, env=env, success=marker)
+            log = self.headless(prefix + name, script + ".gd", *flags, env=env, hz=hz, success=marker)
         results = [s for s in log.splitlines() if s.startswith("WALK RESULT ")]
         require(len(results) == 1 and results[0].startswith(marker) and results[0].endswith(" failures=0")
                 and re.search(r" steps=[1-9]\d* ", results[0]), f"Invalid result for {name}")
@@ -169,8 +170,8 @@ class Review:
                     f"Missing input checks for {name}")
         saves = {name} | {f"save-{key}-{view}" for key in CHECKPOINTS.get(route, ())}
         require({p.stem for p in export.glob("*.db")} == saves, f"Wrong exports for {name}, expected {saves}")
-        self.note(results[0])
-        return {key: self.replay(export / (key + ".db"), 8) for key in sorted(saves)}
+        self.note(results[0] + f" at {24 if film else hz} fps")
+        return {prefix + key: self.replay(export / (key + ".db"), 8, prefix) for key in sorted(saves)}
 
     def strategic(self, view):
         # A CLI advance deliberately discards the frame-local pose. Make a
@@ -203,6 +204,9 @@ class Review:
             digests.update(self.play("archives", view, archives))
             for route in ROUTES:
                 digests.update(self.play(route, view))
+            digests.update(self.play("district-walk", view, hz=24))
+            require(digests[f"district-walk-{view}"] == digests[f"hz24-district-walk-{view}"],
+                    f"Draw rate changed the {view}-person district walk")
             digests.update(self.strategic(view))
         watch = self.saves / "watch"
         watch.mkdir()

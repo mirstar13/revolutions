@@ -565,6 +565,9 @@ func _physics_process(delta: float) -> void:
             if yard.companion and yard.companion.mode() == "Following":
                 spaces.walk.observe(self, yard.companion, true)
         population.execute(self, delta)
+        # Sample the same completed physics tick at every draw rate.
+        # Historical frontends retain their original render clock.
+        if spaces.walk and not population.halted: _advance_district(delta)
     if yard and not yard.paused and not yard.console_focused:
         spaces.update(self,delta)
     if local_condition.is_empty() or yard == null or not yard.pawn.movement_enabled:
@@ -588,6 +591,14 @@ func _process(delta: float) -> void:
     if resident_inspector and state.has("routines"):
         resident_inspector.update(self,delta)
     if population.halted: return
+    if not spaces.walk: _advance_district(delta)
+    if observe and journal.visible:
+        observe_elapsed += delta
+        if observe_elapsed >= 1.0:
+            observe_elapsed = 0.0
+            _receive(bridge.advance_days(1))
+
+func _advance_district(delta: float) -> void:
     if district_enabled and not journal.visible and state.tick < 10_000:
         district_elapsed += delta
         if state.has("routines"):
@@ -605,11 +616,6 @@ func _process(delta: float) -> void:
                 if not population.halted and state.routines.interval == beat.intervals:
                     _receive(bridge.advance_days(1))
         elif district_elapsed >= 60.0:
-            _receive(bridge.advance_days(1))
-    if observe and journal.visible:
-        observe_elapsed += delta
-        if observe_elapsed >= 1.0:
-            observe_elapsed = 0.0
             _receive(bridge.advance_days(1))
 
 func _input(event: InputEvent) -> void:
