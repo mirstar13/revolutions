@@ -125,7 +125,7 @@ func monitor() -> void:
         for id in street_people:
             check(street.has(id) and street[id].get_instance_id()==street_people[id] and street[id].is_visible_in_tree() and not street[id].paused,"Street resident %d lost or paused"%id)
         spaces.append(game.state.space)
-        print("WALK ",view," ",previous_space," -> ",game.state.space," feet=",actor.position," velocity=",actor.velocity," aim=",aim," step=",displacement," camera=",motion)
+        print("WALK ",view," ",previous_space," -> ",game.state.space," tick=",steps," feet=",actor.position," velocity=",actor.velocity," aim=",aim," step=",displacement," camera=",motion)
         check(actor.velocity.distance_to(last_velocity)<1.4 and last_aim.distance_to(aim)<.02, "Preserved momentum and aim")
         check(held == game.state.inventory.carried,"Held item crosses intact")
         previous_space = game.state.space

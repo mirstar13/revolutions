@@ -64,6 +64,9 @@ func build(host: Node3D) -> void:
     if yard.connected:
         strip(Vector3(0,2.43,25.59),2.25,false)
         box(Vector3(-.2,1.97,25.75),Vector3(2.84,.42,.13),"enamel")
+        box(Vector3(-.2,1.65,25.69),Vector3(1.16,.41,.31),"steel")
+        for x in [-.91,.91]:
+            box(Vector3(x,2.43,25.76),Vector3(.09,.1,.33),"steel")
     else:
         strip(Vector3(0,2.43,24.14),2.25,false)
         box(Vector3(0,1.97,25.34),Vector3(4.12,.42,.13),"enamel")
@@ -71,6 +74,9 @@ func build(host: Node3D) -> void:
         pipe(Vector3(x*.92,3.65,24.8),Vector3(x*.92,3.65,26),.05,"steel")
         pipe(Vector3(x*.92,5.69,24.8),Vector3(x*.92,5.69,26),.05,"steel")
         signboard(Vector3(x*3.35,3.44,25.58),"PLAZA  →" if x<0 else "←  PLAZA",2.05,-1)
+        if yard.connected:
+            for dx in [-.7,.7]:
+                box(Vector3(x*3.35+dx,3.44,25.8),Vector3(.085,.12,.42),"steel")
     if yard.connected:
         model("fan",Vector3(3.96,2.75,25.78),PI).scale = Vector3.ONE*.65
     else:
@@ -113,6 +119,14 @@ func build(host: Node3D) -> void:
     for j in 8:
         box(Vector3(-18.5-j*2.15,.044,46.3),Vector3(2.12,.025,1.92),"road")
     facade(Vector3(-26.55,3.55,55.55),5,2,-1,"brick")
+    if yard.connected:
+        # The kitchen now looks down over this canopy. Seat the upper
+        # brickwork on its coping and attach the board to its leading edge.
+        box(Vector3(-26.55,3.46,55.54),Vector3(15.06,.22,.52),"stone")
+        box(Vector3(-26.6,3.29,49.8),Vector3(14.55,.29,.15),"teal")
+        signboard(Vector3(-26.6,2.93,49.79),"WORKERS’ ASSEMBLY",3.9,-1)
+        for x in [-33.7,-19.5]:
+            pipe(Vector3(x,2.24,50.1),Vector3(x,3.26,51.25),.074,"steel")
     for x in [-12,12]:
         facade(Vector3(x,0,57.4),3,3,-1,"ochre")
     for x in [-14,14]:

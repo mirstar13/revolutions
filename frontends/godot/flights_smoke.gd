@@ -10,6 +10,7 @@ func check_treads() -> void:
     check(hits>0,"Boot support at the stair stop")
 
 func works() -> void:
+    var before := spaces.size()
     var cash: int = game.state.own_balance
     var payroll: int = game.state.workshop.payroll
     var stock: int = game.state.institutions[1].stock
@@ -49,7 +50,7 @@ func works() -> void:
     await face(4.25,15.79,-.56)
     await frames(24)
     await walk(4.25,17.12)
-    check(spaces==["workshop.office","clinic.street"] and actor.position.y<.09,"Returned down the Works steps")
+    check(spaces.slice(before)==["workshop.office","clinic.street"] and actor.position.y<.09,"Returned down the Works steps")
 
 func court_approach() -> void:
     await walk(0,12.2)

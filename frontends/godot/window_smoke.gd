@@ -44,10 +44,11 @@ func see_street() -> void:
     await walk(-6.4,35.87,true)
     await walk(-4.75,36.73,true)
     await walk(-4.75,48.15,true)
-    await walk(-28.2,48.15,true)
-    await walk(-28.2,45.68,true)
+    # Keep right to pass Oren coming down the same flight.
+    await walk(-27.64,48.15,true)
+    await walk(-27.64,45.68,true)
     await passage()
-    await walk(-28.2,36.62,true)
+    await walk(-27.64,36.62,true)
     await walk(-23.56,36.79,true)
     await walk(-23.56,38.67,true)
     await passage()
@@ -62,9 +63,9 @@ func see_street() -> void:
         var wall: Vector3 = pane.global_position+Vector3.RIGHT*x
         check(solid(wall+Vector3.FORWARD,wall+Vector3.BACK) and not pane_ray(wall+Vector3.FORWARD,wall+Vector3.BACK,pane),"Opaque jamb")
     watching = true
-    while steps < 2010: await physics_frame
+    while steps < 2190: await physics_frame
     watching = false
-    print("SIGHT ",view," resident=2 steps=",visible_steps," metres=",last_seen.distance_to(first_seen))
+    print("SIGHT ",view," resident=2 steps=",visible_steps," metres=",last_seen.distance_to(first_seen)," from=",first_seen," to=",last_seen)
     check(visible_steps>30 and first_seen.distance_to(last_seen)>1,"Oren walks below the window")
     await face(-21.28,45.6)
     Input.action_press(&"yard_forward")

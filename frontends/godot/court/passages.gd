@@ -75,13 +75,17 @@ func follow(pawn: CharacterBody3D, delta: float) -> void:
             clearance = minf(clearance,(here+pawn.head.position).distance_to(floor.glazing.position))
         for door in floor.doors:
             clearance = minf(clearance,here.distance_to(door.at))
+    var flight_clearance := 5.0
     for link in links.values():
         if link.run == 0: continue
         var bottom: Vector3 = link.at + Vector3(0,-link.at.y,link.run)
         var point := Geometry3D.get_closest_point_to_segment(pawn.global_position,bottom,link.at)
-        clearance = minf(clearance,point.distance_to(pawn.global_position))
-    var open := smoothstep(1.65,4.7,clearance)
+        flight_clearance = minf(flight_clearance,point.distance_to(pawn.global_position))
+    var open := smoothstep(1.65,4.7,minf(clearance,flight_clearance))
     var boom: SpringArm3D = pawn.chase_arm
+    # Beside a stringer the full 27 cm shoulder offset starts the arm's
+    # 16 cm probe inside the rail. Ease inward before reaching the flight.
+    boom.position.x = lerpf(.12,.27,smoothstep(1.6,3.8,flight_clearance))
     boom.rotation.x = lerpf(-.065,-.22,open)
     boom.position.y = lerpf(.18,.30,open)
     var desired := lerpf(1.48,3.2,open)

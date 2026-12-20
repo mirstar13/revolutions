@@ -53,7 +53,17 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
             _build_home(yard, at)
             home_signs.push_back(_sign(yard, self, "", at + Vector3(0, 2.78, 2.97)))
     _build_assembly(yard, _point(snapshot.lamps_station), _point(snapshot.shelves_station))
-    _sign(yard, self, "CIVIC PLAZA  →", Vector3(-18.75, 2.83, 47.0))
+    if yard.connected:
+        # Fixed on the teal beam over the east passage.
+        var way := _sign(yard,self,"CIVIC PLAZA   ↑",Vector3(-17.53,4,47))
+        way.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+        way.double_sided = false
+        way.rotation.y = -PI*.5
+        way.pixel_size = .009
+        way.outline_size = 1
+        way.modulate = Color("#fff0c8")
+    else:
+        _sign(yard, self, "CIVIC PLAZA  →", Vector3(-18.75, 2.83, 47.0))
     update_model(snapshot)
 
 func _build_home(yard: Node3D, at: Vector3) -> void:
@@ -80,7 +90,8 @@ func _build_assembly(yard: Node3D, lamps_at: Vector3, shelves_at: Vector3) -> vo
     yard._box(self, Vector3(-26.6, 3.31, 52.75), Vector3(14.4, 0.26, 5.8), "#536760", true)
     for x in [-33.7, -19.5]:
         yard._box(self, Vector3(x, 1.63, 50.1), Vector3(0.36, 3.27, 0.38), "#455751", true)
-    _sign(yard, self, "WORKERS' ASSEMBLY", Vector3(-26.6, 2.95, 50.0))
+    if not yard.connected:
+        _sign(yard, self, "WORKERS' ASSEMBLY", Vector3(-26.6, 2.95, 50.0))
     for point in [lamps_at, shelves_at]:
         var table := Workbench.instantiate() as Node3D
         table.position = point + Vector3(0, 0, 0.34)

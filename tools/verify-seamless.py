@@ -30,6 +30,7 @@ ROUTES = {
     "watch-inside": "clinic_watch_smoke --inside",
     "glass": "window_smoke --clinic",
     "window": "window_smoke",
+    "district-walk": "district_walk_smoke",
     "court": "flights_smoke",
     "works": "flights_smoke --works",
     "quiet": "slip_smoke",
@@ -203,15 +204,17 @@ class Review:
             for view in self.args.views:
                 name = route + "-" + view
                 movie = self.out / (name + ".avi")
+                export = self.saves / name
+                export.mkdir()
                 extra = ["--third"] if view == "third" else []
                 self.run(name, [self.godot, "--path", GODOT_PROJECT, "--rendering-method",
                                 "gl_compatibility", "--resolution", "1280x800", "--disable-vsync",
                                 "--audio-driver", "Dummy", "--write-movie", movie, "--fixed-fps", "24",
                                 "--script", script + ".gd", "--", *flags, *extra],
-                         env={"REVOLUTIONS_SEAMLESS_DIR": str(self.saves)},
+                         env={"REVOLUTIONS_SEAMLESS_DIR": str(export)},
                          success=f"WALK RESULT {route} {view} ", timeout=5400)
                 require(movie.stat().st_size > 0, "Empty movie")
-                self.replay(self.saves / (name + ".db"))
+                self.replay(export / (name + ".db"))
                 self.note(f"Recorded {movie.name} at 24 fps with the production {view}-person camera")
 
     def benchmark(self):
@@ -277,7 +280,7 @@ def main():
     parser.add_argument("--days", type=int, default=7, choices=range(1, 8), help="Unattended district days")
     parser.add_argument("--view", choices=["both", "first", "third"], default="both",
                         help="Capture or benchmark views. Verification always uses both")
-    parser.add_argument("--route", choices=FILMS + ["clinic-case"], action="append", help="Capture just these routes")
+    parser.add_argument("--route", choices=FILMS + ["clinic-case", "district-walk", "window", "glass", "boundary"], action="append", help="Capture just these routes")
     parser.add_argument("--baseline", type=Path, help="Also time a clean checkout of reviewed c0b50fc")
     parser.add_argument("--passes", type=int, choices=range(2, 33), default=5, metavar="N")
     parser.add_argument("--resolution", default="640x400", help="Real-time benchmark window")

@@ -49,7 +49,7 @@ func build(yard: Node3D, snapshot: Dictionary) -> void:
     status_sign.reparent(self)
     status_sign.billboard = BaseMaterial3D.BILLBOARD_DISABLED
     status_sign.rotation.y = PI
-    status_sign.pixel_size = .0054
+    status_sign.pixel_size = .0046 if yard.connected else .0054
     status_sign.outline_size = 2
 
     yard._sign("WORKSHOP LOADING BAY", loading_bay + Vector3.UP * 1.85).reparent(self)
