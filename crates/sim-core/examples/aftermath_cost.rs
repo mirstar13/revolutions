@@ -77,7 +77,7 @@ fn measure(start: &World, route: &str, days: u64) -> Result<()> {
 // restore outliers. Alternate old and new saves inside the same V7 process.
 fn paired_restores() -> Result<()> {
     for days in [7, 30, 1000] {
-        let mut worlds = [campaign::velin_v6(42)?, campaign::velin(42)?];
+        let mut worlds = [campaign::velin_v6(42)?, campaign::velin_v7(42)?];
         for w in &mut worlds {
             w.advance(days)?;
         }
@@ -117,7 +117,7 @@ fn main() -> Result<()> {
         ("escaped", Some(true)),
         ("overrun", Some(false)),
     ] {
-        let mut start = campaign::velin(42)?;
+        let mut start = campaign::velin_v7(42)?;
         if let Some(escape) = outcome {
             shift::resolve(&mut start, escape)?;
             shift::submit(&mut start, shift::cross("clinic.street", shift::SLIP))?;

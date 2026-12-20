@@ -36,6 +36,14 @@ func _finalize() -> void:
     print("RESIDENT_CAST active=",peak_cast," light=",peak_light," peak_m=",peak," identities=",identities.size())
 
 func _run() -> void:
+    var path := OS.get_environment("VELIN_V8_MILLENNIUM_SAVE")
+    if not path.is_empty():
+        var fresh = ClassDB.instantiate("SimBridge")
+        var boot: Dictionary = JSON.parse_string(fresh.initialize_district(42))
+        check(boot.ok and boot.value.campaign.version==8,"Default native version")
+        check(JSON.parse_string(fresh.advance_days(1000)).ok,"Native millennium")
+        check(JSON.parse_string(fresh.save_campaign(path)).ok,"Save for exact CLI comparison")
+        print("NATIVE_MILLENNIUM ",path)
     var game = preload("main.tscn").instantiate()
     root.add_child(game)
     game_view = game

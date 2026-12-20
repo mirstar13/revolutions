@@ -15,6 +15,7 @@ var steps := 0
 var peak := 0.0
 var lens_peak := 0.0
 var people := {}
+var street_people := {}
 var spaces := []
 var previous_space := ""
 var last_aim := Vector2.ZERO
@@ -27,6 +28,8 @@ var followed := 0
 var lagged := false
 var mounted := {}
 var case_id := 0
+var ambience := []
+var camera_query := PhysicsPointQueryParameters3D.new()
 
 func _initialize() -> void:
     call_deferred("_run")
@@ -40,6 +43,9 @@ func start() -> void:
     if OS.get_cmdline_user_args().has("--third"):
         await key(KEY_V)
         view = "third"
+    else:
+        # Match the input dispatch interval in both views before measuring.
+        await frames(3)
     check(actor.third_person == (view == "third"),"Requested player camera")
     physics_frame.connect(monitor)
     begin_measurement()
@@ -55,7 +61,17 @@ func begin_measurement() -> void:
     people.clear()
     for id in game.population.bodies:
         people[id] = game.population.bodies[id].get_instance_id()
+    street_people.clear()
+    for id in game.yard.block.street_residents:
+        street_people[id] = game.yard.block.street_residents[id].get_instance_id()
     held = game.state.inventory.carried
+    ambience.clear()
+    for loop in get_nodes_in_group(&"velin_loops"):
+        if game.is_ancestor_of(loop):
+            ambience.append(loop)
+    camera_query.collision_mask = 1
+    camera_query.exclude = [actor.get_rid()]
+    check(ambience.size()>=7,"Local street and indoor ambience present")
     peer_id = game.yard.companion.get_instance_id()
     previous_peer = game.yard.companion.position
     partner_space = game.state.companion.space
@@ -79,7 +95,12 @@ func monitor() -> void:
     check(game.yard.pawn.get_instance_id()==pawn_id and actor.reset_count==resets, "Same pawn without resets")
     check(displacement < .16 and actor.is_on_floor(), "Continuous support at %s after %s" % [actor.position,previous])
     check(camera.get_instance_id()==camera_id and (actor.movement_enabled or console), "Continuous camera and controls")
-    check(game.spaces.street.visible and game.yard.block.visible, "Street stays live")
+    check(game.spaces.street.visible and game.yard.block.visible and game.yard.atmosphere.sunlight.visible, "Street stays live")
+    check(camera.environment==null and camera.far==125,"Continuous environment and projection")
+    camera_query.position = camera.global_position
+    check(actor.get_world_3d().direct_space_state.intersect_point(camera_query,1).is_empty(),"Camera inside solid at %s on step %d"%[camera.global_position,steps])
+    for loop in ambience:
+        check(is_instance_valid(loop) and loop.active and loop.is_inside_tree(),"Ambient loop stopped or replaced")
     check(not game.population.halted,game.population.last_error)
     for id in people:
         check(game.population.bodies.has(id) and game.population.bodies[id].get_instance_id()==people[id], "Resident %d replaced"%id)
@@ -100,6 +121,9 @@ func monitor() -> void:
         case_id = item.get_instance_id()
     var aim := Vector2(actor.rotation.y,actor.head.rotation.x)
     if game.state.space != previous_space:
+        var street: Dictionary = game.yard.block.street_residents
+        for id in street_people:
+            check(street.has(id) and street[id].get_instance_id()==street_people[id] and street[id].is_visible_in_tree() and not street[id].paused,"Street resident %d lost or paused"%id)
         spaces.append(game.state.space)
         print("WALK ",view," ",previous_space," -> ",game.state.space," feet=",actor.position," velocity=",actor.velocity," aim=",aim," step=",displacement," camera=",motion)
         check(actor.velocity.distance_to(last_velocity)<1.4 and last_aim.distance_to(aim)<.02, "Preserved momentum and aim")
@@ -181,6 +205,13 @@ func clinic() -> void:
     check(game.state.district.briefed,"One usable intake")
     await key(KEY_B)
     check(game.state.district.clinic_stock==0, "Empty dispensary cannot supply aid")
+    await walk(2.7,27.79)
+    var bench = game.yard.furniture[&"clinic.waiting.bench"]
+    check(not bench.broken and bench.position.distance_to(Vector3(2.7,bench.position.y,26.7))<.01,"Rotated waiting bench")
+    await key(KEY_E)
+    check(bench.broken,"Test the clinic slats at their physical location")
+    await key(KEY_E)
+    check(not bench.broken,"Replace the same slats")
     await walk(-2.75,27.55)
     await walk(-2.75,24.5)
     check(game.state.space=="clinic.street","Clinic exit")
@@ -190,10 +221,10 @@ func clinic() -> void:
     await frames(450)
     check(game.population.bodies[3].row.position.space == "clinic.intake", "Clinic worker walks in")
 
-func finish(route: String) -> void:
+func finish(route: String, expected_refusals := 0) -> void:
     measured = false
     check(not game.population.halted and game.population.rejected==0, "Resident batches accepted")
-    check(game.spaces.walk.accepted==spaces.size() and game.spaces.walk.rejected==0,"One observation per crossing")
+    check(game.spaces.walk.accepted==spaces.size() and game.spaces.walk.rejected==expected_refusals,"One observation per crossing")
     check(followed==game.spaces.walk.followed,"One observation per companion crossing")
     var dir := OS.get_environment("REVOLUTIONS_SEAMLESS_DIR")
     if not dir.is_empty():

@@ -114,6 +114,39 @@ func withdraw() -> void:
     check(actor.fall_time==0 and actor.movement_enabled,"Recover mobility")
     await walk(33,35.6)
 
+func hall() -> void:
+    # Finish the continuous route at the physical notice board. A journal
+    # time skip and reading at the terminal are deliberate pauses.
+    await walk(33,47.51)
+    await walk(17.65,47.51,true)
+    await walk(4.85,47.51,true)
+    await walk(0,47.96)
+    await face(0,50.0,.12)
+    check(not game.state.civic.has("notice"),"No decision on returning from rescue")
+    measured = false
+    for day in [1,2,3]:
+        await key(KEY_TAB)
+        check(game.journal.visible and game.time_controls.get_child(0).has_focus(),"Journal day control")
+        game.time_controls.get_child(0).pressed.emit()
+        await key(KEY_TAB)
+        await frames(8)
+        check(game.state.tick==day,"District day advanced")
+        if day==1: check(not game.state.civic.has("notice"),"Private receipt")
+        if day==2:
+            check(game.yard.prompt.text.contains("Read Salt House"),"Notice at Civic Hall")
+            await key(KEY_F)
+            check(game.yard.console_focused and game.yard.block.plaza.screen.text.contains("Decision pending"),"Read pending case")
+            await key(KEY_DOWN)
+            await key(KEY_ENTER)
+            check(not game.yard.console_focused and game.terminal.text.contains("private testimony"),"Filed once")
+    var publication: Dictionary = game.state.civic.get("notice",{}).get("publication",{})
+    check(publication.get("change_bp")==-12 and publication.get("current_bp")==1588,"Published civic result")
+    await key(KEY_F)
+    check(game.yard.console_focused and game.yard.block.plaza.screen.text.contains("Exit confirmed"),"Read published finding")
+    await key(KEY_ESCAPE)
+    check(root.get_camera_3d().get_instance_id()==camera_id and actor.movement_enabled,"Same camera after reading")
+    print("CIVIC ",view," publication=",publication)
+
 func _run() -> void:
     await start()
     var args := OS.get_cmdline_user_args()
@@ -135,9 +168,19 @@ func _run() -> void:
         check(shift.phase=="Overrun" and game.yard.companion.position==waited_at, "Curfew and order persist")
         await key(KEY_C)
         check(game.yard.companion.mode()=="Following","Rejoin by order")
+        var door: Dictionary = game.spaces.walk.door_at(actor.position)
+        check(door.open and door.locked and game.spaces.walk.slip_bar.visible,"Escort rail guards an already open slip")
+        await face(33,39.12)
+        Input.action_press(&"yard_forward")
+        await frames(41)
+        Input.action_release(&"yard_forward")
+        await frames(9)
+        check(actor.position.z>41.39 and spaces.size()==4 and game.state.space=="clinic.street","No escort bypass through an open leaf")
     else:
         check(spaces==["salt.house","clinic.street"],"Round trip")
         if order=="quiet":
             check(shift.phase==null and not shift.equipped and not shift.rail.broken,"Quiet exit")
-        else: check(shift.phase=="Escaped" and shift.rail.broken,"Rescue preserved")
+        else:
+            check(shift.phase=="Escaped" and shift.rail.broken,"Rescue preserved")
+            await hall()
     await finish(order)

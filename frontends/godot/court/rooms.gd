@@ -88,7 +88,8 @@ func furnish(host: Node3D, room: Dictionary, state: Dictionary, links := {}) -> 
             box(Vector3(x-side*.11,y,center.z),Vector3(.06,thickness,depth),skin)
             if not open_face:
                 box(Vector3(center.x,y,z-side*.11),Vector3(w,thickness,.06),skin)
-        window(Vector3(center.x+side*(w*.5-1.42),1.96,lo.z+.2),1,true)
+        if not (connected and side==-1 and room.id in ["court.2","workshop.office"]):
+            window(Vector3(center.x+side*(w*.5-1.42),1.96,lo.z+.2),1,true)
         pipe(Vector3(x-side*.27,.1,lo.z+.33),Vector3(x-side*.27,h,lo.z+.33))
         lamp(center+Vector3(0,h-.23,side*depth*.24))
     const Ambience = preload("../local_ambience.gd")
@@ -148,6 +149,12 @@ func lamp(at: Vector3) -> void:
     l.omni_range = 6.4
     l.light_color = Color(plan.light)
     l.light_energy = 1.13
+    if connected:
+        # Keep the whole approach lit and fade shadows beyond the room.
+        l.distance_fade_enabled = true
+        l.distance_fade_begin = 14
+        l.distance_fade_shadow = 9
+        l.distance_fade_length = 6
     l.shadow_enabled = at.z < 14 or (at.z>20 and at.z<24) or at.z>42
     add_child(l)
 
@@ -196,7 +203,8 @@ func works(state: Dictionary, _room: Dictionary) -> void:
             pipe(Vector3(x,3.39,14.8),Vector3(x,4.08,14.8),.025,"steel")
     sites["shift.staff"]=Vector3(6.6,0,10.3)
     furniture("bench",Vector3(6.6,0,11.3),Vector3(1.9,.95,.8),"shift.desk")
-    model("monitor",Vector3(6,.94,11.3),.32)
+    var display := model("monitor",Vector3(6,.94,11.3),.32)
+    if connected: display.scale=Vector3.ONE*.69
     signboard(Vector3(6.6,2.34,9.04),"SHIFT   /   04",2.4)
     for i in 3:
         var z: float = 10.1+i*2.4
@@ -307,9 +315,10 @@ func home(state: Dictionary,room: Dictionary) -> void:
     if not connected: yard._collision_box(self,at+Vector3.UP*.41,Vector3(1,.82,.64))
     if connected:
         if not lower:
-            lamp(Vector3(-28.2,2.87,38.5))
+            # Leave the head of the stairs clear of the chase camera.
+            lamp(Vector3(-27.01,2.97,39.32))
             signboard(Vector3(-28.2,1.63,37.22),"02   LANDING",2)
-            strip(Vector3(-28.2,2.2,37.6),.83)
+            strip(Vector3(-28.2,2.97,37.29),.83)
     elif lower:
         portal(Vector3(-28.2,0,45.79),-1,"COURT")
         stairs(Vector3(-28.2,0,43.6))
@@ -408,10 +417,14 @@ func flight(link: Dictionary, lo: Vector3, hi: Vector3) -> void:
     support.position = (foot+top)*.5-support.basis.y*.075
     yard._collision_box(support,Vector3.ZERO,Vector3(half*2,.15,foot.distance_to(top)))
     var count := roundi(rise/.2)
+    var step := Vector3(half*2,rise/count,run/count)
+    # The capsule rides the incline. The ankle solver can still place each
+    # boot on the flat tread immediately above its support ray.
+    support.set_meta("tread_rise",step.y)
     for i in count:
         var edge := foot.lerp(top,float(i)/count)
-        box(edge+Vector3(0,.1,-.15),Vector3(half*2,.2,.3),"stone")
-        box(edge+Vector3(0,.2,-.04),Vector3(half*2,.015,.08),"rust")
+        box(edge+Vector3(0,step.y*.5,-step.z*.5),step,"stone")
+        box(edge+Vector3(0,step.y,-.04),Vector3(half*2,.015,.08),"rust")
     # Enclose the stringers up to the floor, then fence the void above.
     for side in [-1,1]:
         var x: float = half*side

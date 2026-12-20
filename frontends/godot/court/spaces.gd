@@ -33,6 +33,7 @@ func mount(game: Node3D, restored: bool, resume := false) -> void:
         room = null
     if yard.connected != connected:
         yard.connected = connected
+        game.get_viewport().use_occlusion_culling = connected
         if street: street.free()
         if approach: approach.free()
         street = null

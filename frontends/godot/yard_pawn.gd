@@ -188,6 +188,11 @@ func _physics_process(delta: float) -> void:
             var hit := get_world_3d().direct_space_state.intersect_ray(ray)
             if contacts.plant_feet:
                 contacts.floor_heights[i] = hit.position.y if not hit.is_empty() and is_on_floor() else -INF
+                if not hit.is_empty() and is_on_floor() and hit.collider.has_meta("tread_rise"):
+                    var rise: float = hit.collider.get_meta("tread_rise")
+                    contacts.floor_heights[i] = ceilf(hit.position.y/rise-.0001)*rise
+                    contacts.floor_normals[i] = Vector3.UP
+                    continue
             contacts.floor_normals[i] = hit.get("normal", Vector3.UP)
     if foot_contacts_enabled and is_on_floor() and pace > 0.15:
         step_distance += pace * delta

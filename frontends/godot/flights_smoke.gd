@@ -1,5 +1,14 @@
 extends "res://seamless_smoke.gd"
 
+func check_treads() -> void:
+    var hits := 0
+    for i in 2:
+        var y: float = actor.contacts.floor_heights[i]
+        if not is_finite(y): continue
+        hits += 1
+        check(absf(y-snappedf(y,.2))<.002 and actor.contacts.floor_normals[i]==Vector3.UP,"Boot target on a flat tread")
+    check(hits>0,"Boot support at the stair stop")
+
 func works() -> void:
     var cash: int = game.state.own_balance
     var payroll: int = game.state.workshop.payroll
@@ -9,6 +18,7 @@ func works() -> void:
     await walk(4.25,16.99)
     await walk(4.25,13.4)
     check(absf(actor.position.y-1.6)<.15 and game.state.space=="clinic.street","On the Works flight")
+    check_treads()
     await walk(4.25,15.2,false,true)
     await walk(4.25,10.43)
     check(game.state.space=="workshop.office" and absf(actor.position.y-3.2)<.06,"Reached office")
@@ -75,6 +85,7 @@ func court() -> void:
     await walk(-28.2,42.98)
     await walk(-28.2,39.79)
     check(absf(actor.position.y-1.6)<.15,"Stopped on the staircase")
+    check_treads()
     await face(-28.2,43.9,-.55)
     await frames(25)
     await walk(-28.2,41.73)

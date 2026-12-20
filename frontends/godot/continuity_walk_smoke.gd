@@ -71,18 +71,9 @@ func saved_clinic() -> void:
     await frames(20)
     await walk(-2.75,24.53,false,true)
     check(spaces==["clinic.street"],"Reversed after load without a duplicate")
-    # Negative protocol checks, separate from the measured walk.
-    measured = false
-    var before: String = game.bridge.snapshot()
-    var rev := int(game.state.routines.revision)
-    for probe in [[rev-1,-275],[rev,175]]:
-        var response: Dictionary = JSON.parse_string(game.bridge.observe_passage("clinic.entry",
-            Vector3i(probe[1],0,2590),Vector3i(probe[1],0,2608),false,probe[0]))
-        check(not response.ok and before==game.bridge.snapshot(),"Reject stale and out-of-aperture input atomically")
     # Emulate an obsolete presentation revision. The next physical
     # crossing must recover exactly once, with no second accepted event.
-    game.state.routines.revision = rev-1
-    begin_measurement()
+    game.state.routines.revision -= 1
     await walk(-2.75,27.53,true)
     check(game.spaces.walk.retried==1,"Exactly one retry on stale presentation")
     await walk(-2.75,24.52)

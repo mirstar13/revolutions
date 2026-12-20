@@ -1,5 +1,20 @@
 # Testing and acceptance
 
+## Seamless Velin
+
+Run from the root with the pinned Rust 1.100.1 toolchain, rustfmt, Clippy, Python 3 with Pillow for the asset audit, and Godot 4.7.2 Compatibility. See [Windows commands](M2.8A.md#windows-powershell) and [the route and findings](M2.8A.md).
+
+```bash
+python3 tools/verify-seamless.py --mode full --godot godot
+```
+
+The runner stops with a nonzero exit on a failed subprocess, Godot script error, missing walk result, incomplete circuit or replay mismatch. It prints a new temporary directory for each run. Keep its summary, logs, saves and digest list outside Git. Set `--out` to choose their parent. Nothing uses the player's journal slot.
+
+* **Full** checks formatting, Clippy, workspace tests, population assets, native build and import, all 25 earlier smoke suites, incident and Hall exports, the 8 Hz working day, the v4 restore, the v7 integrated walk and the checkpoint probe. It then runs the new campaign checks below. Run the separate [v7 display checks](#integrated-velin-v7-acceptance) with an available desktop.
+* **Walk** runs the v8 checks with `python3 tools/verify-seamless.py --mode walk`. It loads v5–v7 and returns to a v8 journal save. It checks every door and flight in both cameras, worker sightlines, refusal and reversal, intake, aftercare, Neri's trail, pay, storage, rescue and the Hall, withdrawal, overrun and quiet travel. Three round trips per link exercise running, backing up and crouching. The monitor records the pawn, camera, floor instances, actors, displacement and accepted sides every physics tick. Deliberate journal loads and time skips are separate from measured walking. The runner replays all exported v8 databases with the CLI and compares the two loop digests. It also checks a native 1,000-day campaign and a seven-day unattended district. Both native CI platforms use `--prepared --days 1` after the existing build and import.
+* **Capture** runs a display with the player's camera, scripted controls, 24 fps Movie Maker and Dummy audio. Run `python3 tools/verify-seamless.py --mode capture --route court --view third`. Omit the route and view to record both cameras at all five links.
+* **Benchmark** uses live draws. Create a separate baseline with `git worktree add --detach ../velin-m27h c0b50fc2c0e0a7f767c08be6c7680894e509540e`. Close other GPU work and run `python3 tools/verify-seamless.py --mode benchmark --baseline ../velin-m27h --resolution 640x400 --passes 5`. The output includes `timings.csv`. The driver refuses movie capture, fixed playback or a headless display as timing sources. Record the adapter and actual resolution with the results.
+
 ## M0 required checks
 
 Use actual deterministic fixtures and assertions; document commands, seed, content/rules versions, exit status and environment. Test meaningful transitions, not only serialization or constructors.

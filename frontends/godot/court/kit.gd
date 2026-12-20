@@ -61,6 +61,17 @@ func material(key: String) -> StandardMaterial3D:
 func box(at: Vector3, size: Vector3, skin: String, solid := false, parent: Node3D = fixed) -> MeshInstance3D:
     var n: MeshInstance3D = yard._box(parent,at,size,"ffffff",solid)
     n.material_override = material(skin)
+    # Only use the opaque core of static wall and floor boxes. Never infer
+    # a blocker from a batch's bounds, which may span a window or a door.
+    if yard.connected and parent == fixed and solid and skin != "glass" and size[size.min_axis_index()] > .04:
+        var broad := int(size.x > 1.25) + int(size.y > 1.25) + int(size.z > 1.25)
+        if broad >= 2:
+            var shape := BoxOccluder3D.new()
+            shape.size = size - Vector3.ONE*.04
+            var blocker := OccluderInstance3D.new()
+            blocker.occluder = shape
+            blocker.position = at
+            fixed.add_child(blocker)
     return n
 
 func model(key: String, at: Vector3, yaw := 0.0) -> Node3D:

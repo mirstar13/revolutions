@@ -1,5 +1,7 @@
 # Living physical inhabitants · M2.7D
 
+> [Seamless Velin v8](M2.8A.md) keeps the four scheduled workers on the same three-second observation clock. They now follow district paths across apertures on foot, including while Mira is elsewhere. The [watch test](../frontends/godot/district_watch.gd) checks identity, displacement, representation and attendance over a full week.
+>
 > This page records the reviewed v5 baseline. [Velin v6](M2.7E.md) retains this cadence and adds the optional Salt House incident. The owner checks below remain open.
 
 [Continuous morning](inhabitants/morning.mp4) · [Windows setup](../README.md#windows-launch) · [Comparison](#rendering-comparison) · [Windows measurements](#windows-measurements) · [Tests](TESTING.md#living-physical-inhabitants) · [Raw results](inhabitants/benchmarks)

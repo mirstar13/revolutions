@@ -6,9 +6,9 @@ M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 inst
 
 ## Living Velin
 
-[Integrated review and playtest](docs/M2.7H.md) · [Velin by sight and sound](docs/M2.7G.md) · [Watch the 49-second walk with audio](docs/atmosphere/walk.mp4) · [Compare the approaches](docs/M2.7G.md#matched-views)
+[Seamless Velin · M2.8A](docs/M2.8A.md) · [Windows launch](#windows-launch) · [Verification](docs/TESTING.md#seamless-velin) · [Earlier v7 review](docs/M2.7H.md)
 
-Follow the pipes and painted lane to the clinic cross. Listen for rollers by the green Works doors, the fan at reception and kitchen sounds at Workers’ Court. Beyond the market, loading stripes follow the water to Salt House. At the quay pump, zero, one or three lit windows show offline, standby or full service. Return to the Workers’ Assembly after the lamp vote to see what the district funded.
+Follow the pipes and painted lane to the clinic cross. Listen for rollers near the Works stairs, the fan at reception and kitchen sounds at Workers’ Court. Beyond the market, loading stripes follow the water to Salt House. At the quay pump, zero, one or three lit windows show offline, standby or full service. Return to the Workers’ Assembly after the lamp vote to see what the district funded.
 
 At the Hall use **F** to focus the notice. In the reader and **Tab** journal use **+ / −** to resize, **PgUp / PgDn** or **Home / End** to scroll and **Esc** to return to play. The reader keeps **↑ / ↓** for pages.
 
@@ -18,24 +18,22 @@ Four existing residents use the court, workshop and clinic on the same Rust cloc
 
 [Population review, walkthrough and costs](docs/POPULATION.md) · [Rebuild the wardrobe](asset_sources/characters/population/README.md) · [Run the population checks](docs/TESTING.md#population-review)
 
-[Connected buildings, comparison views and costs](docs/BUILDINGS.md) · [Continuous campaign walk](docs/architecture/route.mp4) · [Windows launch](#windows-launch)
+[Building layout and controls](docs/BUILDINGS.md) · [Walks in both cameras](docs/M2.8A.md#player-camera-evidence)
 
-Use **S** to back out of the Service Yard, turn with the mouse and use **WASD** to walk. **V** switches perspectives. **X** at a threshold uses the signed connection. **Tab** opens the journal for saves and loads. New campaigns use Velin v7. Loading an earlier campaign preserves its edition.
+New campaigns start in **Velin v8**. Press **S** to back out of the Service Yard, turn with the mouse and walk with **WASD**. **E** operates a nearby sliding door. Walk across the opening, stop in it, or back out. **V** switches cameras. **Tab** opens the journal for saves and loads. Older saves keep their own layout and controls.
 
-* **Salt House** is on East Quay beyond the market. Read the **Quay Notice** on the clinic approach with **E**, or go straight to the loading slip. [Walkthrough, rendered route, benchmarks and owner checks](docs/M2.7E.md)
-* **Velin Works** has a brick front beside the outdoor shift desk. Press **X** at the green doors. Use **E** at the desk, turn around and pack at the far bench with **E**, then return to the desk for wages. **G** cancels a reservation there. The striped landing returns to the street.
-* **Canal Clinic** has a red cross. Enter beside intake, walk up to reception and use **E** for the briefing or delivery. **B** requests aid subject to condition and available service. **E** operates the sliding door beside reception.
-* Continue past the clinic to Civic Hall and take the west passage to the **Workers’ Quarter**. Enter the middle address under the Court sign. Turn right for Mira’s flat. Use **E** at her locker with a borrowed tool. Walk up the stairs and press **X** on the landing for the second flat. Each bedroom door slides with **E**. Step clear before closing.
-
-[Transition screenshots, architecture and Salt House migration](docs/LIVING_VELIN.md) · [Verification and transaction results](docs/TESTING.md#living-velin)
+* At **Canal Clinic**, slide open the door beneath the red cross. Walk to the reception counter for **E** briefing or delivery and **B** first aid. The treatment room has its own sliding door.
+* At **Velin Works**, climb the open stairs on the yard side of the workshop. Take a shift at the upstairs desk with **E**, pack at the far bench with **E**, then return to the desk for wages. **G** cancels a reservation there. Walk back down the same flight.
+* Continue past the clinic to Civic Hall and take the west passage to the **Workers’ Quarter**. Enter beneath the Court sign and turn right for Mira’s flat. Use **E** at her locker with a borrowed tool. Walk up the stairs to the second flat. Each bedroom door slides with **E**. Step clear before closing.
+* Reach **Salt House** from East Quay beyond the market. Read the **Quay Notice** on the clinic approach with **E**, or go straight to the loading slip.
 
 The matching offline CLI start is `cargo run --locked -p sim-cli -- run --campaign velin --seed 42 --days 0`. Existing custom scenario flags still construct historical fixtures.
 
 ## Last Shift in the ordinary campaign
 
-Leave the Service Yard as Mira. The notice stands next to the outdoor packing area. Take the east passage past Civic Hall and follow the quay market to the brick entrance marked **Salt House / Loading Slip**. If Neri is following, let her catch up and use **C** to ask her to wait. Press **X** at the stripe. You can turn around and leave without taking the shift.
+Leave the Service Yard as Mira. The notice stands near the Works stairs. Take the east passage past Civic Hall and follow the quay market to the brick entrance marked **Salt House / Loading Slip**. If Neri is following, let her catch up and use **C** to ask her to wait. Open the sliding door with **E** and walk in. You can turn around and leave without taking the shift.
 
-With free hands, press **E** on the slip to accept the Kestrel. Orra marks the floor before a discharge. Move clear or interrupt the patrol. Left-click twice on target, allowing time to recover between pulses. Break the intake seal and approach the open rail. Press **E** to call Mara through. **V** switches cameras and **F** handles a loose tool case. An overrun leaves Mara inside and Mira can seek treatment at Canal Clinic. Leave through the same slip with **X**, then ask Neri to follow again with **C**. Use **Tab** to read the outcome, save or load. You can return to work in either ending.
+With free hands, press **E** at the issue desk inside to accept the Kestrel. Use **G** there to stow or draw the existing issue during an unfinished shift. Orra marks the floor before a discharge. Move clear or interrupt the patrol. Left-click twice on target, allowing time to recover between pulses. Break the intake seal and approach the open rail. Press **E** to call Mara through. **V** switches cameras and **F** handles a loose tool case. An overrun leaves Mara inside and Mira can seek treatment at Canal Clinic. Walk out through the same slip, then ask Neri to follow again with **C**. Use **Tab** to read the outcome, save or load. You can return to work in either ending.
 
 ## Back at Civic Hall
 
@@ -43,7 +41,7 @@ Go back to work or use **Tab → Wait a day**. Mara and Orra send their own acco
 
 An escape and an overrun produce different findings. Leaving a shift unfinished keeps it available on return. The public notice omits private statements, condition and equipment. [Outcomes, screenshots and history](docs/M2.7F.md) · [Linux and Windows verification](docs/aftermath/VERIFY.md)
 
-`cargo run --locked -p sim-cli -- run --campaign velin-v6 --days 0` starts the reviewed previous edition. `velin-v5` starts the earlier inhabitants edition. The current CLI accepts both `velin` and `velin-v7`.
+The CLI starts v8 with either `--campaign velin` or `--campaign velin-v8`. Use `--campaign velin-v7`, `velin-v6` or `velin-v5` for historical playback.
 
 For a focused Linux check from the repository root with Rust 1.100.1, Python 3 and Godot 4.7.2 on PATH, run
 
@@ -64,7 +62,7 @@ Ren uses the extended humanoid rig. Mara and Orra retain their original fittings
 
 ## Windows launch
 
-The normal launch starts in Velin as Mira. Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive to `C:\Godot`. From the root of the checkout under review (`living-velin-acceptance` for M2.7H), use **x64 Developer PowerShell**. Check that `cl.exe` and `link.exe` resolve to MSVC with `Get-Command cl.exe, link.exe`.
+The normal launch starts in Velin as Mira. Install Git, Python 3, Rust via rustup, and Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Extract the standard x86-64 Godot **4.7.2** archive to `C:\Godot`. From the root of the checkout under review (`feature/m28a-seamless-velin` for M2.8A), use **x64 Developer PowerShell**. Check that `cl.exe` and `link.exe` resolve to MSVC with `Get-Command cl.exe, link.exe`.
 
 ```powershell
 rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
@@ -74,13 +72,20 @@ py -3 tools/prepare-godot.py --godot $godot
 & $godot --path frontends/godot
 ```
 
-For the [M2.7H review](docs/M2.7H.md#owner-review), close the game and competing GPU workloads. With the toolchain installed, this command builds and imports from a clean checkout, then runs the incident, district day and doorway probes with Dummy audio. Keep the printed ZIP even on failure. Omit `--integrated` for the previous two routes. Use the normal launch above for listening.
+For [M2.8A verification, recordings and matched benchmarks](docs/M2.8A.md#windows-powershell), close the game. This check uses new temporary saves and exits nonzero on failure.
+
+```powershell
+py -3 tools/verify-seamless.py --mode walk --godot 'C:\Godot\Godot_v4.7.2-stable_win64_console.exe'
+if ($LASTEXITCODE -ne 0) { throw 'Seamless walk failed' }
+```
+
+For the historical [M2.7H review](docs/M2.7H.md#owner-review), close the game and competing GPU workloads. With the toolchain installed, this command builds and imports from a clean checkout, then runs the incident, district day and doorway probes with Dummy audio. Keep the printed ZIP even on failure. Omit `--integrated` for the previous two routes. Use the normal launch above for listening.
 
 ```powershell
 py -3 tools/review-atmosphere.py --integrated --godot 'C:\Godot\Godot_v4.7.2-stable_win64_console.exe'
 ```
 
-For the guided morning, close the game and run the first command below. The second gives you control upstairs. The optional inspector needs the debug build and opens with **F1**. **F2** cycles residents.
+For the archived v7 guided morning, close the game and run the first command below. The second gives you control upstairs. The optional inspector needs the debug build and opens with **F1**. **F2** cycles residents.
 
 ```powershell
 & $godot --path frontends/godot --fixed-fps 20 --script inhabitants_smoke.gd
@@ -122,7 +127,7 @@ godot --path frontends/godot --script inhabitants_smoke.gd -- --play-morning --i
 
 For the guided sequence use `godot --path frontends/godot --fixed-fps 20 --script inhabitants_smoke.gd`. This advances one twentieth of a game second per draw. Playback speed depends on the renderer. The [recording](docs/inhabitants/morning.mp4) plays at the intended speed.
 
-The [saved-game inspector](docs/TESTING.md#living-physical-inhabitants) has an **Activities** tab for v5 through v7. Follow the name link to the character's timeline for the last checkpoint, reservation, interrupted work and employment. The in-game inspector adds the current representation and navigation state.
+The [saved-game inspector](docs/TESTING.md#living-physical-inhabitants) has an **Activities** tab for v5 through v8. Follow the name link to the character's timeline for the last checkpoint, reservation, interrupted work and employment. The in-game inspector adds the current representation and navigation state.
 
 ## Run and inspect
 
@@ -216,28 +221,31 @@ godot --path frontends/godot
 | E | Use a nearby station, open the gate, or return to the entrance after a knockdown |
 | Enter / Escape at a terminal | Confirm the selected action / leave the terminal |
 | Up / Down at a terminal | Switch between the action and status pages |
-| X | Cross at an authored threshold, including the East Quay slip |
+| E at a sliding door | Open or close the leaf. Cross with normal movement |
+| Ctrl | Crouch |
+| X in archived campaigns only | Use a historic connection |
+| G at Salt House issue desk | Stow or draw an issued Kestrel |
 | F at Salt House | Lift or set down a loose case during the shift |
 | F near Neri | Talk about local services, the parcel or a shared delivery |
 | Left click | Pulse the automaton in the yard or use the issued Kestrel inside Salt House |
 | G at the workshop desk | Cancel your current shift |
 | C near Neri | Ask her to wait or follow |
 | H near Neri | Hand over the clinic parcel or take it back |
-| R near Neri | Part ways after taking back any parcel |
+| R near Neri on the street | Part ways after taking back any parcel |
 | F at Civic Hall | Read a posted Salt House case. Use the arrows for pages and Enter to file a previewed account |
 | T at Civic Hall | Return stewardship to the convenor |
 | Tab or Escape | Open or close the civic journal |
 | + / − | Adjust journal text size |
 
-Start at the yard entrance as Mira Venn. Turn around, follow the open street to **Canal Clinic**, and press E at its intake to ask about the shortage. Return to the Service Yard and clear the automaton with three close-range pulses. The amber ring marks the warning. Jump as the wave reaches you, step past the ring, or land a pulse during the warning to interrupt the charge. For the noncombat route, take the left lane to the shutdown console. Press E to focus it, then Enter to release the interlock. Escape backs out. Open the gate. In a fresh campaign, pick up the **relay cartridge** from the rack on the left with E. Use E at the relay controls, then Enter to install it and restore service. The rack also accepts the cartridge back with E. Once service is restored, collect the parcel from the marked workshop loading bay. Carry it back to the clinic. The intake sign changes from limited service to open as soon as the clinic has supplies. The next simulation day uses that stock to serve patients.
+Start at the yard entrance as Mira Venn. Turn around, follow the open street to **Canal Clinic**, open the door with E and press E at the counter to ask about the shortage. Return to the Service Yard and clear the automaton with three close-range pulses. The amber ring marks the warning. Jump as the wave reaches you, step past the ring, or land a pulse during the warning to interrupt the charge. For the noncombat route, take the left lane to the shutdown console. Press E to focus it, then Enter to release the interlock. Escape backs out. Open the gate. In a fresh campaign, pick up the **relay cartridge** from the rack on the left with E. Use E at the relay controls, then Enter to install it and restore service. The rack also accepts the cartridge back with E. Once service is restored, collect the parcel from the marked workshop loading bay. Carry it back to the clinic. The intake sign changes from limited service to open as soon as the clinic has supplies. The next simulation day uses that stock to serve patients.
 
-In v5 through v7 one district day takes four minutes of unpaused game time. Earlier campaigns keep their 60-second days. **Wait a day** in the journal advances that same clock. A district courier is scheduled to dispatch on day 3 and reaches the clinic on day 4 in the default layout. A courier delivery can resolve the shortage while you explore or carry a parcel. You can still deliver a parcel already in your care, and the original resolution stays in the ledger.
+In v5 through v8 one district day takes four minutes of unpaused game time. Earlier campaigns keep their 60-second days. **Wait a day** in the journal advances that same clock. A district courier is scheduled to dispatch on day 3 and reaches the clinic on day 4 in the default layout. A courier delivery can resolve the shortage while you explore or carry a parcel. You can still deliver a parcel already in your care, and the original resolution stays in the ledger.
 
 The street can show up to 16 lightweight walkers alongside the autonomous residents, civic steward and companion. Nearby walkers show their name and public activity. Clinic and workshop shifts rotate by day and drive who appears in service and production records. Market and canal walkers use short local paths. The civic journal shows activity totals across the whole roster.
 
-To travel together, meet **Neri Vale** on the left side of the clinic approach and press E. She follows on foot and avoids the active automaton's warning area. Wait for her to catch up once the area is clear. After collecting the clinic parcel, press H next to her to share the load and free Mira to sprint. When you are both near the intake, press E to deliver together. A waiting companion stays at the recorded spot across reloads. A following companion starts beside Mira at the entrance checkpoint. Let her catch up before pressing X. If either of you is out of reach, the connection stays put.
+To travel together, meet **Neri Vale** on the left side of the clinic approach and press E. She follows on foot and avoids the active automaton's warning area. Wait for her to catch up once the area is clear. After collecting the clinic parcel, press H next to her to share the load and free Mira to sprint. When you are both near the intake, press E to deliver together. A waiting companion stays at the recorded spot across reloads. Let her catch up before issuing another order. V8 journal saves preserve each person’s position, even on different sides of an opening. Neri can walk through ordinary doors and use both staircases. Escorts must wait outside the loading slip.
 
-For paid work, look for the **Workshop Desk** sign and enter Velin Works or use the outdoor posting. Press E to take the posted shift, follow the signs to the **Packing Bench**, then press E to pack the batch. Check out at the desk to receive **6 credits** and add **3 supply units** to the workshop inventory the courier draws from. The workshop completes one paid shift per day and pays from a finite reserve. You can save a shift in progress, or cancel at the desk with G.
+For paid work, go up the **Velin Works** stairs and look for the **Shift** sign. Press E to take the posted shift, follow the signs to the **Packing Bench**, then press E to pack the batch. Check out at the desk to receive **6 credits** and add **3 supply units** to the workshop inventory the courier draws from. The workshop completes one paid shift per day and pays from a finite reserve. You can save a shift in progress, or cancel at the desk with G.
 
 Walk around Canal Clinic to reach **Canal Civic Plaza**. The three public registry desks let you join or leave the Aster Directorate, Lantern Assembly and Velin Civic Circle independently. To take office, join the Civic Circle and complete a workshop shift or help deliver the clinic parcel. Request stewardship at the **Civic Hall** terminal. As steward, you can send an **8-unit reserve shipment** when clinic stock is low and no shipment is already on the way. It uses the workshop courier and consumes Civic Hall's own reserve. Press T at the terminal to return stewardship before leaving the Civic Circle. The plaza sign shows territorial control and Civic Circle support independently.
 
@@ -267,7 +275,7 @@ The Service Yard board shows territorial control and the largest public support 
 
 Mira’s affiliations change when you choose to join or leave a faction. The NPC affiliation routine skips your controlled character. A previous save keeps its existing memberships and applies player control from the moment you load it.
 
-Use **Save** and **Load** in the civic journal. The district slot is `user://clinic-district.db`. Loading places the character at the yard entrance and restores condition, carried stock, the encounter route, and the clinic's state and history. The exact camera pose and momentary encounter timers reset. Earlier clinic district saves keep their original roster and rules. Start a fresh campaign to open East Quay and use the newest district features. Older saves retain the map and institutions they began with. To play M1 and use the original `user://service-yard.db` slot, run `godot --path frontends/godot -- --yard-only`.
+Use **Save** and **Load** in the civic journal. The district slot is `user://clinic-district.db`. In v8, a journal load returns Mira to her position and view, including on stairs, with door travel, Neri, held objects, incident warnings and local patrol progress saved alongside the campaign. A headless CLI save without a local pose starts on the recorded side. Historical campaigns keep their own entrance and landing checkpoints. Earlier clinic district saves keep their original roster and rules. Start a fresh campaign to open East Quay and use the newest district features. Older saves retain the map and institutions they began with. To play M1 and use the original `user://service-yard.db` slot, run `godot --path frontends/godot -- --yard-only`.
 
 To observe the courier delivery, quay standby recovery, assembly vote, lending appointments and a resident founding the cooperative from the CLI, run a nine-day campaign.
 
@@ -318,6 +326,6 @@ Tests cover [T01–T17](docs/TESTING.md): actual transitions, same-seed state an
 
 One tick is one day. The versioned SplitMix64 state, command/event allocators, pending shipments, world and history are persisted. Collections and tie-breaks are ordered. Canonical schema-v1 compact JSON plus SHA-256 defines the state digest, independently of SQLite file layout. Replay reconstructs the initial fixture and seed, regenerates autonomous actions and applies recorded external commands in order, then compares the entire state and event stream. Linux and Windows CI check a shared 1,000-day strategic digest. [Decisions](docs/DECISIONS.md) · [Verification](docs/TESTING.md#journal-staging)
 
-The district uses permissive multiple faction membership, officer eligibility, delegation, separate supply and water inventories, person-owned accounts and daily schedules. Velin v7 has 102 persistent people, three organizations, five institutions and seven locations. Original low-poly props include the relay cartridge, work lights, workbench, crate and rowhouse doorframe. The map remains smaller than the provisional M2 area target. Interactive Windows playtesting, desktop exports and cross-platform physics still need verification.
+The district uses permissive multiple faction membership, officer eligibility, delegation, separate supply and water inventories, person-owned accounts and daily schedules. Velin v8 has 102 persistent people, three organizations, five institutions and seven locations. Original low-poly props include the relay cartridge, work lights, workbench, crate and rowhouse doorframe. The map remains smaller than the provisional M2 area target. Interactive Windows playtesting, desktop exports and cross-platform physics still need verification.
 
 The original specifications and [CODEX_MASTER_PROMPT.md](CODEX_MASTER_PROMPT.md) remain the design/assignment references. Changes to implementation details do not erase long-term design commitments.

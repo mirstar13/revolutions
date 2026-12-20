@@ -1,5 +1,27 @@
 # Living Velin · Buildings and interiors
 
+## Walking Velin v8
+
+[Play and verify](M2.8A.md#windows-powershell) · [Player views](M2.8A.md#player-camera-evidence) · [Controls](../README.md#play-the-velin-district)
+
+The [v8 placement file](../scenarios/velin_v8.toml) fits all five interiors into the underlying v4 layout with its v6 slip extension. Positions below are district metres. Positive Y is up. Increasing Z leads from the Service Yard towards the Hall. Room coordinates transform by the listed rotation around Y, then translation. The street uses the identity transform. The same transform places geometry, collision, equipment and navigation and converts interactions back to the authored local site.
+
+| Connection | Room origin (X, Y, Z) | Opening centre (X, Y, Z) | Clear span | Entering |
+|---|---|---|---|---|
+| `clinic.entry` | (0, 0, 55), rotated 180° | (−2.75, 0, 26) | 2.10 m | Towards +Z through the sliding door beside the glazed bay |
+| `court.entry` | (0, 0, −1.4) | (−28.2, 0, 44.6) | 2.10 m | Towards −Z from the lending cabinet |
+| `court.stairs` | (0, 3.2, −1.4) | (−28.2, 3.2, 37.4) | 2.00 m | From the lower home towards −Z |
+| `workshop.stairs` | (0, 3.2, 0) | (4.25, 3.2, 11) | 2.00 m | From the covered forecourt towards −Z |
+| `quay.slip` | (33, 0, 28.1) | (33, 0, 41.1) | 2.44 m | Towards −Z from East Quay |
+
+Both stair centres mark the upper landing. Sixteen visible treads span a 4.8 m run and 3.2 m rise. The character capsule uses an inclined support between the landings. The guards keep the sides solid and the upper floor has a cutout the length of the flight. The Works desk, packing bench, intake, treatment room and Court locker live in their respective rooms. The slip issue point is 5.5 m inside. The escort rail stays across the slip while Neri follows.
+
+[Passages](../frontends/godot/court/passages.gd) keeps the last unambiguous feet sample on each side of the opening. The 3 cm band suppresses chatter at the plane. Rust [checks the sweep](../crates/sim-core/src/passage.rs) in integer centimetres against the current floor, lateral clearance, rise, permitted direction, order and command revision. The Rust simulation derives the destination and journals one accepted motion per actor. Godot retains the same bodies, light sources, spatial audio and player cameras. A stale revision can be retried once against a compatible snapshot. A refused movement meets a one-way stop until the actor backs out.
+
+Use **E** to operate a sliding panel, then cross by walking. The leaf and its collider travel together. People and loose cases obstruct closing. A moving panel reopens if someone approaches. The journal saves the panel travel, local actor poses and pending contacts with the validated campaign. Loading is explicit. Historical editions use the implementation documented below.
+
+## Historical v4 presentation
+
 [Play on Windows](../README.md#windows-launch) · [Walkthrough and controls](../README.md#living-velin) · [Continuous walk, 48.65 seconds](architecture/route.mp4) · [Verification](TESTING.md#connected-buildings)
 
 The movie was captured before the final first-aid hint and indoor notice adjustments. It records an automated walk in the ordinary campaign. Mira earns six credits, takes the Canal Clinic briefing, walks past Civic Hall into the court, visits the lower kitchen, climbs the stairs and opens the upstairs bedroom. Godot Movie Maker recorded 973 frames at a fixed 20 fps. Playback speed is independent of real-time performance. The route uses production movement and interaction input. The stills use a separate review camera except for Mira's own views.
