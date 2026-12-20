@@ -22,6 +22,8 @@ Use **E** to operate a sliding panel, then cross by walking. The leaf and its co
 
 The clinic observation bay and [upper Court kitchen](seamless/upper-window.jpg) are glazed openings. The kitchen faces +Z at (−21.9, 4.71, 44.6). Its 2.56 m span starts 44 cm above the floor. The wall, wainscot, jambs and backing leave that area clear. A transparent pane blocks bodies, shots and the chase arm. An ordinary physics ray still hits the glass. The sight test checks that hit, then excludes just the pane to check the rest of the line. The lower kitchen, upper landing, other room panels and skyline windows are still decorative and opaque.
 
+The Yard’s high pipe pairs have a solid envelope out to their clamps. Their steel gate supports and the market’s stone posts stop the chase camera. The pivot moves inward when brushing a street wall and beside the stair guards. The ordinary spring arm retains collision control.
+
 Clicking with the Kestrel drawn on the quay now reports the Salt House restriction. A stowed issue points back to the desk. A held case keeps its grip and **F** sets it down. Walking out preserves the live phase, Orra’s patrol and the same issue. The original fire check still enforces recovery, falls and pause. A pulse is a separate Service Yard input.
 
 ## Historical v4 presentation

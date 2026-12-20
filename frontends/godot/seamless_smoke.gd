@@ -97,6 +97,8 @@ func monitor() -> void:
     check(camera.get_instance_id()==camera_id and (actor.movement_enabled or console), "Continuous camera and controls")
     check(game.spaces.street.visible and game.yard.block.visible and game.yard.atmosphere.sunlight.visible, "Street stays live")
     check(camera.environment==null and camera.far==125,"Continuous environment and projection")
+    if view=="third":
+        check(not solid(actor.head.global_position,camera.global_position),"Blocked chase view at %s on step %d"%[actor.position,steps])
     camera_query.position = camera.global_position
     check(actor.get_world_3d().direct_space_state.intersect_point(camera_query,1).is_empty(),"Camera inside solid at %s on step %d"%[camera.global_position,steps])
     for loop in ambience:
@@ -173,6 +175,9 @@ func solid(a: Vector3, b: Vector3) -> bool:
     return not actor.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 func clinic() -> void:
+    for side in [-1,1]:
+        var pipe := Vector3(2.02*side,2.4,6.65)
+        check(solid(pipe-Vector3.RIGHT*.3,pipe+Vector3.RIGHT*.3),"Yard pipes stop the camera")
     await walk(0,11)
     await walk(-2.75,24.95,true)
     await face(-2.75,29)

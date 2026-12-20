@@ -257,14 +257,17 @@ func facade(origin: Vector3,bays: int,levels: int,side: int,skin: String,shop :=
         box(origin+Vector3(-1,h+.39,0)-deep*1.21,Vector3(2,.78,1.21),"steel")
 
 
-# Each branch follows the existing pedestrian lanes. All trim is non-colliding.
+# Each branch follows the existing pedestrian lanes.
 func service_route() -> void:
     for side in [-1,1]:
         for y in [2.4,2.69]:
             pipe(Vector3(2.02*side,y,3.9),Vector3(2.02*side,y,8.48),.094)
             for z in [4.1,6.6,8.4]:
                 pipe(Vector3(2.02*side,y,z),Vector3(2.02*side,y,z+.12),.13,"steel")
-        box(Vector3(2.04*side,2.1,8.38),Vector3(.17,4.2,.26),"steel")
+        # Keep the chase arm clear of the paired lines and their clamps.
+        if yard.connected:
+            yard._collision_box(self,Vector3(2.02*side,2.545,6.21),Vector3(.26,.55,4.62))
+        box(Vector3(2.04*side,2.1,8.38),Vector3(.17,4.2,.26),"steel",yard.connected)
         box(Vector3(1.33*side,.06,8.9),Vector3(.1,.022,6.2),"paint")
         for z in [7,9,11]:
             box(Vector3(.23*side,.066,z),Vector3(.57,.018,.1),"paint").rotation.y=.57*side
