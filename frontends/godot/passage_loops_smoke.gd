@@ -44,6 +44,26 @@ func repeat_link(id: String, origin: float, destination: float) -> void:
             await frames(18)
     print("LOOPS ",id," ",view," trips=3 steps=",steps-first," events=",spaces.size()-n," pawn=",pawn_id," camera=",camera_id)
 
+func sprint(ticks: int) -> void:
+    Input.action_press(&"yard_run")
+    Input.action_press(&"yard_forward")
+    await frames(ticks)
+    Input.action_release(&"yard_run")
+    Input.action_release(&"yard_forward")
+    await frames(18)
+
+# Slide along the Hall wall, stop against the near gatepost, then turn
+# through the arch. The shoulder and camera probe must miss the stone.
+func market_gate() -> void:
+    await walk(-6.16,37.65,true)
+    await face(-27.64,45.68)
+    await sprint(244)
+    check(actor.position.distance_to(Vector3(-16.62,0,43.49))<.1,"Stopped against the west post")
+    await face(-17.7,47.51)
+    await sprint(42)
+    check(actor.position.z>46 and actor.position.x < -17,"Rounded the post")
+    await walk(-17.7,48.15)
+
 func _run() -> void:
     await start()
     await walk(0,16.98)
@@ -54,9 +74,7 @@ func _run() -> void:
     await repeat_link("clinic.entry",24.80,27.47)
     await walk(-6.43,23.91)
     await walk(-6.4,35.87,true)
-    await walk(-4.75,36.73)
-    await walk(-4.75,48.15,true)
-    await walk(-17.7,48.15,true)
+    await market_gate()
     await walk(-28.2,48.15,true)
     await walk(-28.2,45.92)
     await repeat_link("court.entry",45.92,43.04)

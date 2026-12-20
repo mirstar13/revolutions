@@ -161,7 +161,7 @@ func build(host: Node3D) -> void:
             box(Vector3(17.2*side,1.68,z),Vector3(.48,3.36,8.96 if z<40 else 4.12),"brick")
             box(Vector3(17.2*side,3.42,z),Vector3(.62,.18,9 if z<40 else 4.2),"stone")
         for z in [44,50]:
-            box(Vector3(17.2*side,2,z),Vector3(.6,4,.58),"stone")
+            box(Vector3(17.2*side,2,z),Vector3(.6,4,.58),"stone",yard.connected)
         box(Vector3(17.2*side,4,47),Vector3(.62,.56,6.64),"teal")
         for z in [37.5,41.25,45]:
             box(Vector3(11.5*side,.026,z),Vector3(9.47,.046,3.68),"stone")

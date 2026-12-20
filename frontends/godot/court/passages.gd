@@ -9,6 +9,7 @@ var followed := 0
 var rejected := 0
 var retried := 0
 var stops := {}
+var shoulder_tuck := 0.0
 var last_feet := Vector3.INF
 var last_look := Vector2.ZERO
 var probe := PhysicsShapeQueryParameters3D.new()
@@ -87,6 +88,13 @@ func follow(pawn: CharacterBody3D, delta: float) -> void:
     # 16 cm probe inside the rail. Ease inward before reaching the flight.
     var along := smoothstep(.5,.9,absf(cos(pawn.rotation.y)))
     boom.position.x = lerpf(.27,.12,along*(1.0-smoothstep(1.15,2.1,flight_clearance)))
+    # A shoulder sliding along masonry can put the probe inside a post
+    # as the capsule rounds it. Tuck the pivot over the pawn first.
+    var sliding := open>0 and pawn.is_on_wall()
+    shoulder_tuck = move_toward(shoulder_tuck,1.0 if sliding else 0.0,delta*(7.0 if sliding else 1.6))
+    boom.position.x = lerpf(boom.position.x,.03,shoulder_tuck)
+    boom.position.z = .2*shoulder_tuck
+    open = minf(open,1.0-shoulder_tuck)
     boom.rotation.x = lerpf(-.065,-.22,open)
     boom.position.y = lerpf(.18,.30,open)
     var desired := lerpf(1.48,3.2,open)
