@@ -71,6 +71,8 @@ func follow(pawn: CharacterBody3D, delta: float) -> void:
     var clearance := 5.0
     for floor in rooms.values():
         var here: Vector3 = floor.to_local(pawn.global_position)
+        if floor.glazing:
+            clearance = minf(clearance,(here+pawn.head.position).distance_to(floor.glazing.position))
         for door in floor.doors:
             clearance = minf(clearance,here.distance_to(door.at))
     for link in links.values():

@@ -88,9 +88,11 @@ func build(host: Node3D) -> void:
         var x: float = -22.1-5.1*i
         if i < 2 and yard.connected:
             facade(Vector3(x,6.52,44.54),2,1,1,["ochre","lime"][i],false,2.55)
-            for y in [1.71,4.91]:
-                if i==0: window(Vector3(-21.9,y,44.81),1,true,true)
-                box(Vector3(-24.6,y+.69,44.79),Vector3(1.86,.42,.13),"teal")
+            if i==0:
+                # The upper kitchen owns the complete opening and exterior trim.
+                window(Vector3(-21.9,1.71,44.81),1,true,true)
+                for y in [1.71,4.91]:
+                    box(Vector3(-24.6,y+.69,44.79),Vector3(1.86,.42,.13),"teal")
             if i==1:
                 window(Vector3(-28.2,4.88,44.81),1,false)
                 box(Vector3(-28.2,3.19,44.92),Vector3(3.24,.15,.86),"teal")

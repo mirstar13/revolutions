@@ -20,6 +20,8 @@ Both stair centres mark the upper landing. Sixteen visible treads span a 4.8 m r
 
 Use **E** to operate a sliding panel, then cross by walking. The leaf and its collider travel together. People and loose cases obstruct closing. A moving panel reopens if someone approaches. The journal saves the panel travel, local actor poses and pending contacts with the validated campaign. Loading is explicit. Historical editions use the implementation documented below.
 
+The clinic observation bay and [upper Court kitchen](seamless/upper-window.jpg) are glazed openings. The kitchen faces +Z at (−21.9, 4.71, 44.6). Its 2.56 m span starts 44 cm above the floor. The wall, wainscot, jambs and backing leave that area clear. A transparent pane blocks bodies, shots and the chase arm. An ordinary physics ray still hits the glass. The sight test checks that hit, then excludes just the pane to check the rest of the line. The lower kitchen, upper landing, other room panels and skyline windows are still decorative and opaque.
+
 ## Historical v4 presentation
 
 [Play on Windows](../README.md#windows-launch) · [Walkthrough and controls](../README.md#living-velin) · [Continuous walk, 48.65 seconds](architecture/route.mp4) · [Verification](TESTING.md#connected-buildings)

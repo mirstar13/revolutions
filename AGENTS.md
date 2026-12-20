@@ -44,6 +44,8 @@ cargo test --workspace
 
 Document any feature-specific exclusions and run the core separately when native Godot tooling is unavailable. Run the documented CLI replay/demo checks and verify state equality. For Godot, use the actual pinned executable to import and run smoke tests headlessly when available; interactive verification is separate. Never claim a test passed unless executed successfully. Do not weaken tests to hide defects. Report command, result and reason for skipped checks. Provide reproducible local steps for missing dependencies or display/GPU blockers.
 
+Every player-facing milestone requires rendered evidence from the ordinary game. Record continuous normal-speed footage of the changed interaction in each supported player camera, review it and publish accessible clips or a review package with the build, controls and route. Identify scripted input, audio driver, renderer and open human checks. Use separate live runs for performance measurements.
+
 ## Deliverables and change reporting
 
 Update README with exact run/test commands, tool versions and controls. Maintain a concise implementation status, known limitations and architectural decision records for consequential choices. At task end report changed files, implemented behavior, test results, known issues and next milestone. Do not modify the existing Go graphics repository unless explicitly assigned an engine task. Do not publish, deploy, or enable external services without authorization.

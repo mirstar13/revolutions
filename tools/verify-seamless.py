@@ -28,6 +28,8 @@ ROUTES = {
     "refusal": "refused_walk_smoke",
     "watch-street": "clinic_watch_smoke",
     "watch-inside": "clinic_watch_smoke --inside",
+    "glass": "window_smoke --clinic",
+    "window": "window_smoke",
     "court": "flights_smoke",
     "works": "flights_smoke --works",
     "quiet": "slip_smoke",

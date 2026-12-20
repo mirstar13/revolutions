@@ -34,6 +34,7 @@ var plan: Dictionary
 var base := 40.0
 
 var connected := false
+var glazing: StaticBody3D
 
 func furnish(host: Node3D, room: Dictionary, state: Dictionary, links := {}) -> void:
     start(host)
@@ -79,7 +80,9 @@ func furnish(host: Node3D, room: Dictionary, state: Dictionary, links := {}) -> 
         var x: float = center.x+side*w*.5
         var z: float = center.z+side*depth*.5
         box(Vector3(x,roof*.5,center.z),Vector3(.2,roof,depth),plan.wall,true)
-        var open_face: bool = connected and side == 1 and (tall or plan.builder == "clinic")
+        var upper_window: bool = connected and side == 1 and room.id == "court.2"
+        if upper_window: kitchen_front(lo.x, hi.x, z, h)
+        var open_face: bool = upper_window or (connected and side == 1 and (tall or plan.builder == "clinic"))
         if not open_face:
             box(Vector3(center.x,roof*.5,z),Vector3(w,roof,.2),plan.wall,true)
         for y in [.08,.66,1.26,h-.12]:
@@ -125,11 +128,7 @@ func entrance(link: Dictionary, left: float, right: float, height: float, captio
                 box(win+Vector3.RIGHT*dx,Vector3(.06,1.42,.19),"steel")
             for y in [.98,2.3]:
                 box(Vector3(win.x,y,at.z),Vector3(2.34,.08,.51),"steel")
-            var pane := box(win,Vector3(2.18,1.32,.04),"glass",true)
-            var glass: StandardMaterial3D = pane.material_override.duplicate()
-            glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-            glass.albedo_color = Color(.43,.64,.65,.16)
-            pane.material_override = glass
+            glaze(win,Vector3(2.18,1.32,.04))
         else:
             box(Vector3(x,bottom*.5,at.z),Vector3(w,bottom,.32),plan.wall,true)
             box(Vector3(x,.51,at.z+.17),Vector3(w,1.02,.04),plan.dado)
@@ -140,6 +139,53 @@ func entrance(link: Dictionary, left: float, right: float, height: float, captio
     signboard(at+Vector3(0,2.82,.22),caption,2.66)
     signboard(at+Vector3(0,2.82,-.22),"EXIT   ↓",1.58,-1)
     sliding_door(at,half*2,1 if at.x-left < right-at.x else -1)
+
+# The same pane stops feet, the chase arm and ordinary physics queries. Keep
+# the glass out of the opaque wall occluders and the shared facade material.
+func glaze(at: Vector3, size: Vector3) -> void:
+    var pane := box(at,size,"glass")
+    var glass: StandardMaterial3D = pane.material_override.duplicate()
+    glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    glass.albedo_color = Color(.43,.64,.65,.16)
+    pane.material_override = glass
+    glazing = StaticBody3D.new()
+    glazing.position = at
+    add_child(glazing)
+    yard._collision_box(glazing,Vector3.ZERO,size)
+
+func kitchen_front(left: float, right: float, z: float, h: float) -> void:
+    # One opening serves both faces. Split the wainscot as well as the wall.
+    const X := -21.9
+    const HALF := 1.28
+    const SILL := .44
+    const HEAD := 2.58
+    const MID := (HEAD+SILL)*.5
+    for span in [[left,X-HALF],[X+HALF,right]]:
+        var x: float = (span[0]+span[1])*.5
+        var width: float = span[1]-span[0]
+        box(Vector3(x,h*.5,z),Vector3(width,h,.2),plan.wall,true)
+        box(Vector3(x,.66,z-.11),Vector3(width,1.15,.06),plan.dado)
+        box(Vector3(x,1.26,z-.11),Vector3(width,.11,.06),"steel")
+    for y in [.08,h-.12]:
+        box(Vector3((left+right)*.5,y,z-.11),Vector3(right-left,.11,.06),"steel")
+    box(Vector3(X,SILL*.5,z),Vector3(HALF*2,SILL,.2),plan.wall,true)
+    box(Vector3(X,SILL*.5,z-.11),Vector3(HALF*2,SILL,.06),plan.dado)
+    box(Vector3(X,(HEAD+h)*.5,z),Vector3(HALF*2,h-HEAD,.2),plan.wall,true)
+    glaze(Vector3(X,MID,z),Vector3(HALF*2,HEAD-SILL,.04))
+    for side in [-1,1]:
+        var jamb := Vector3(X+side*HALF,MID,z)
+        box(jamb,Vector3(.1,HEAD-SILL,.27),"steel")
+        var shutter := jamb+Vector3(side*.24,0,.16)
+        box(shutter,Vector3(.36,HEAD-SILL,.12),"teal")
+        for slat in 10:
+            box(shutter+Vector3(0,.9-.2*slat,.08),Vector3(.31,.06,.05),"steel")
+        for fold in 3:
+            box(jamb+Vector3((.02+fold*.09)*side,0,-.2-.04*(fold%2)),Vector3(.11,2.18,.075),"linen")
+    pipe(Vector3(X-1.6,HEAD,z-.22),Vector3(X+1.6,HEAD,z-.22),.03,"steel")
+    box(Vector3(X,HEAD,z),Vector3(2.84,.13,.33),"lime")
+    box(Vector3(X,SILL,z+.05),Vector3(2.84,.11,.4),"stone")
+    box(Vector3(X,2.09,z),Vector3(HALF*2,.056,.11),"steel")
+    box(Vector3(X-.39,MID,z),Vector3(.055,HEAD-SILL,.11),"steel")
 
 func lamp(at: Vector3) -> void:
     box(at,Vector3(1.48,.14,.4),"steel")
@@ -351,7 +397,10 @@ func home(state: Dictionary,room: Dictionary) -> void:
     for i in 12:
         box(Vector3(-23.62+.1*i,.54,37.29),Vector3(.068,.74,.15),"cream")
     box(Vector3(-22,.012,39),Vector3(2.12,.024,2.8),"teal" if lower else "rust")
-    window(Vector3(-21.9,1.83,45.78),-1,true,true)
+    if not connected or lower:
+        window(Vector3(-21.9,1.83,45.78),-1,true,true)
+        for dx in [-.82,.82]:
+            box(Vector3(-21.9+dx,1.72,45.55),Vector3(.34,2.1,.08),"linen")
     # Pendant over the supper table, a shared runner, two places and a mended rug.
     pipe(table+Vector3.UP*2.08,table+Vector3.UP*3.2,.018,"steel")
     pipe(table+Vector3.UP*2,table+Vector3.UP*2.23,.25,"rust")
@@ -385,8 +434,6 @@ func home(state: Dictionary,room: Dictionary) -> void:
             box(a+Vector3(-.4,y,.21),Vector3(.06,.18,.04),"linen")
         pipe(a+Vector3.UP,a+Vector3.UP*(1.15+.09*i),.12,"linen")
     box(Vector3(-20.32,.71,38.09),Vector3(.82,.15,.39),"linen")
-    for dx in [-.82,.82]:
-        box(Vector3(-21.9+dx,1.72,45.55),Vector3(.34,2.1,.08),"linen")
     for i in 7:
         box(Vector3(-21.13+i*.11,.52,37.31),Vector3(.085,.72,.24),"steel")
 
