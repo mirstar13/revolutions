@@ -34,3 +34,5 @@ func review() -> void:
         await photo(subject)
         print("PORTRAIT ",subject," ",actor.presentation.resource_path," ",actor.appearance.outer," ",actor.appearance.dye)
         actor.free()
+    # Let queued texture releases complete before the short studio run exits.
+    for i in 8: await RenderingServer.frame_post_draw

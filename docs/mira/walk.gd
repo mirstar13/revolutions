@@ -1,0 +1,22 @@
+extends "res://seamless_smoke.gd"
+## Short continuous route, using the existing player input and continuity probes.
+func _run() -> void:
+    await start()
+    await walk(0,11)
+    await walk(-2.75,24.95,true)
+    await face(-2.75,29)
+    await key(KEY_E)
+    await frames(32)
+    await walk(-2.75,27.78)
+    check(game.state.space=="clinic.intake","Through the open leaf")
+    await face(0,29,-.48)
+    Input.action_press("yard_crouch")
+    await frames(32)
+    check(actor.crouched,"Crouched")
+    await face(-2.75,24,-.65)
+    Input.action_release("yard_crouch")
+    await frames(27)
+    await walk(-2.75,24.44)
+    await frames(18)
+    check(spaces==["clinic.intake","clinic.street"],"Seamless return")
+    await finish("mira")

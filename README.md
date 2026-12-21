@@ -4,6 +4,19 @@ An offline Rust simulation and a playable Godot district. Velin connects the Ser
 
 M0 includes 12 persistent people, 3 organizations, 3 nested locations and 2 institutions; autonomous affiliations, staffed production/services, conserved accounts and local stock, scheduled deliveries, an actual delayed shipment with contradictory reports, one independently resolved opportunity, an abstract territorial transition, indexed history, SQLite snapshots and exact replay. The same Rust core runs from CLI and Godot without duplicated GDScript rules.
 
+## Mira Venn · M2.8B.1
+
+[Before and after](docs/mira/compare.jpg) · [Chase camera](docs/mira/third.mp4) · [First person](docs/mira/first.mp4) · [Review and Windows commands](docs/M2.8B1.md) · [Rebuild the character](asset_sources/characters/mira/README.md)
+
+On `feature/m28b1-mira`, launch the ordinary v8 campaign with Rust 1.100.1 and Godot 4.7.2 Compatibility. Press **V** and turn toward the clinic. Walk with **WASD**, run with **Shift**, open the door with **E** and crouch with **Ctrl**. To verify on Linux with Godot on PATH and Python with Pillow installed, close the game and run the following from the root.
+
+```sh
+python3 asset_sources/characters/population/audit.py
+python3 tools/verify-seamless.py --mode quick
+bash tools/test-godot.sh population_smoke motion_smoke foundry_smoke salt_house_smoke
+godot --path frontends/godot --rendering-method gl_compatibility
+```
+
 ## Living Velin
 
 [Seamless Velin · M2.8A](docs/M2.8A.md) · [Windows launch](#windows-launch) · [Verification](docs/TESTING.md#seamless-velin) · [Earlier v7 review](docs/M2.7H.md)

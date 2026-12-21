@@ -232,3 +232,7 @@ All accessible buildings and floors in new gameplay must connect physically. Ope
 Velin v8 locates rooms and apertures in district centimetres. The active frontend resolves collisions and observes a directed sweep. Rust checks the aperture, source and permissions, derives the other side and journals the accepted contact. Historical layouts retain their own commands and digests.
 
 For player-facing changes keep a reviewable recording from the normal cameras. A replay can prove the ledger agrees while a wall still hides the street. Check the actual frames for motion, sight, physical contact and lighting, and state what audio or human testing remains.
+
+## M2.8B.1 · Mira's appearance in Velin v8
+
+An appearance recipe can describe more than one person. At startup and restore the frontend selects the dedicated cut only for actor 1 in Velin v8. The wardrobe caches its parts separately while keeping RenV2, both Grip hands and the boots. This preserves historical presentation and lets the studio verify the same resources as the live pawn. See [Mira's review](M2.8B1.md).
