@@ -2,7 +2,7 @@
 
 ## Walking Velin v8
 
-[Play and verify](M2.8A.md#windows-powershell) · [Player views](M2.8A.md#player-camera-evidence) · [Controls](../README.md#play-the-velin-district)
+[Play and verify](M2.8A.md#windows-powershell) · [Player views](M2.8A.md#player-camera-evidence) · [Matched street and intake views](seamless/matched.jpg) · [Both stairways and the slip](seamless/district.jpg) · [Controls](../README.md#play-the-velin-district)
 
 The [v8 placement file](../scenarios/velin_v8.toml) fits all five interiors into the underlying v4 layout with its v6 slip extension. Positions below are district metres. Positive Y is up. Increasing Z leads from the Service Yard towards the Hall. Room coordinates transform by the listed rotation around Y, then translation. The street uses the identity transform. The same transform places geometry, collision, equipment and navigation and converts interactions back to the authored local site.
 

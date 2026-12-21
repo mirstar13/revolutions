@@ -18,7 +18,7 @@ Four existing residents use the court, workshop and clinic on the same Rust cloc
 
 [Population review, walkthrough and costs](docs/POPULATION.md) · [Rebuild the wardrobe](asset_sources/characters/population/README.md) · [Run the population checks](docs/TESTING.md#population-review)
 
-[Building layout and controls](docs/BUILDINGS.md) · [Walks in both cameras](docs/M2.8A.md#player-camera-evidence)
+[Building layout and controls](docs/BUILDINGS.md) · [First-person walk](docs/seamless/district-walk-first.mp4) · [Third-person walk](docs/seamless/district-walk-third.mp4) · [Capture notes](docs/M2.8A.md#player-camera-evidence) · [Live timings](docs/M2.8A.md#performance)
 
 New campaigns start in **Velin v8**. Press **S** to back out of the Service Yard, turn with the mouse and walk with **WASD**. **E** operates a nearby sliding door. Walk across the opening, stop in it, or back out. **V** switches cameras. **Tab** opens the journal for saves and loads. Older saves keep their own layout and controls.
 
