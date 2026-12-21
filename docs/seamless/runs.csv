@@ -1,0 +1,5 @@
+audio,batches,campaign,engine_to_draw_ms,events,final_mib,first_draw_ms,frames,initial_mib,method,mount_ms,passes,rejected,renderer,resolution,scale,view
+Dummy,60,7.0,3672.987,50,75.434,2350.298,5875,73.944,gl_compatibility,1217.681,5,0,"llvmpipe (LLVM 19.1.7, 256 bits)","(640, 400)",0.75,first
+Dummy,68,8.0,2330.627,50,86.687,1492.43,2782,85.023,gl_compatibility,716.303,5,0,"llvmpipe (LLVM 19.1.7, 256 bits)","(640, 400)",0.75,first
+Dummy,63,7.0,2372.197,50,75.439,1667.182,3702,74.027,gl_compatibility,520.318,5,0,"llvmpipe (LLVM 19.1.7, 256 bits)","(640, 400)",0.75,third
+Dummy,70,8.0,2604.929,50,86.718,1766.309,2294,85.106,gl_compatibility,781.024,5,0,"llvmpipe (LLVM 19.1.7, 256 bits)","(640, 400)",0.75,third
