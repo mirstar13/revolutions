@@ -29,6 +29,7 @@ var walk
 var interior := false
 var block: ClinicBlock
 var player_look := {}
+var mira := false
 var companion_look := {}
 var companion: CompanionActor
 var inventory: LocalInventory
@@ -190,7 +191,7 @@ func _ready() -> void:
     pawn = Pawn.new()
     if not player_look.is_empty():
         pawn.body_mesh.local_player = true
-        pawn.full_body_first_person = pawn.body_mesh.dress(player_look)
+        pawn.full_body_first_person = pawn.body_mesh.dress(player_look, mira)
     pawn.position = _position("entrance")
     add_child(pawn)
     pawn.fit_camera()

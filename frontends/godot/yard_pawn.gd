@@ -87,11 +87,11 @@ func _ready() -> void:
     set_third_person(false)
 
 # Only replacing the campaign across presentation generations needs a new rig.
-func refit(look: Dictionary) -> void:
+func refit(look: Dictionary, mira := false) -> void:
     body_mesh.free()
     body_mesh = DistrictFigure.new()
     body_mesh.local_player = true
-    full_body_first_person = not look.is_empty() and body_mesh.dress(look)
+    full_body_first_person = not look.is_empty() and body_mesh.dress(look, mira)
     add_child(body_mesh)
     if full_body_first_person:
         contacts = preload("res://workwear_contacts.gd").new()

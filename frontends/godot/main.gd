@@ -33,6 +33,10 @@ var legacy_join: Button
 var observe := false
 var observe_elapsed := 0.0
 
+static func is_mira(view: Dictionary) -> bool:
+    var campaign: Dictionary = view.get("campaign",{})
+    return campaign.get("id") == "velin" and campaign.get("version") == 8 and view.actor == 1
+
 func _ready() -> void:
     process_physics_priority = 1
     if OS.get_cmdline_user_args().has("--yard-only"):
@@ -50,6 +54,7 @@ func _ready() -> void:
         return
     yard = Yard.new()
     yard.connected = response.value.get("spatial",{}).has("geometry")
+    yard.mira = is_mira(response.value)
     yard.player_look = response.value.get("appearances",{}).get(str(int(response.value.actor)),{})
     yard.model = response.value.yard
     yard.district_model = response.value.get("district", {})
@@ -192,9 +197,10 @@ func _receive(encoded: String, scatter := false, restored := false) -> bool:
     var looks: Dictionary = state.get("appearances",{})
     var companion: Dictionary = state.get("companion", {})
     var player_look: Dictionary = looks.get(str(int(state.actor)),{})
-    if player_look != yard.player_look:
+    if player_look != yard.player_look or yard.mira != is_mira(state):
+        yard.mira = is_mira(state)
         yard.player_look = player_look
-        yard.pawn.refit(player_look)
+        yard.pawn.refit(player_look, yard.mira)
     yard.update_companion(companion, {} if companion.is_empty() else looks.get(str(int(companion.layout.resident)),{}))
     if yard.companion:
         var follows: bool = state.get("campaign", {}).get("version", 0) >= 5 and yard.companion.mode() == "Following"

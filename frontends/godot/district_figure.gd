@@ -36,10 +36,13 @@ var slots := {}
 var detail := -1
 var local_player := false
 
-func dress(spec: Dictionary) -> bool:
+var mira := false
+
+func dress(spec: Dictionary, use_mira := false) -> bool:
     if not Wardrobe.compatible(spec):
         return false
-    if appearance != spec:
+    if appearance != spec or mira != use_mira:
+        mira = use_mira
         appearance = spec.duplicate()
         if skeleton:
             Wardrobe.assemble(self, appearance, local_player)

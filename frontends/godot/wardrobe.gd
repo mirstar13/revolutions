@@ -3,6 +3,7 @@ extends RefCounted
 const LIBRARY = preload("res://assets/people/Fittings.glb")
 const BASE = preload("res://assets/characters/RenV2_RenV2.png")
 static var parts := {}
+static var mira_parts := {}
 static var materials := {}
 # Keyed by the ordered fittings and LOD, independent of dye, person or pose.
 const MAX_ASSEMBLIES := 128
@@ -51,6 +52,11 @@ static func assemble(actor, spec: Dictionary, player: bool) -> void:
                     or mesh.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
                     can_join[key] = false
                     break
+    if actor.mira and mira_parts.is_empty():
+        var cut = load("res://assets/people/Mira.glb").instantiate()
+        for item: MeshInstance3D in cut.find_children("*","MeshInstance3D",true,false):
+            mira_parts[String(item.name)] = [item.mesh,item.skin]
+        cut.free()
     var fit: String = spec.body
     var sleeve := fit+("ThinSleeve" if spec.outer in ["None","Bib"] else "Sleeve")
     var names := {
@@ -77,7 +83,7 @@ static func assemble(actor, spec: Dictionary, player: bool) -> void:
     var groups := {}
     for key: String in names:
         # Mira keeps per-part first-person visibility. Grip morphs also stay separate.
-        var group: String = names[key] if not player and can_join[key] else key
+        var group: String = names[key] if not player and not actor.mira and can_join[key] else key
         if not groups.has(group): groups[group] = PackedStringArray()
         groups[group].append(key)
     for fittings: PackedStringArray in groups.values():
@@ -120,8 +126,12 @@ static func swap(actor, level: int) -> void:
     actor.hands.clear()
     for key: String in actor.slots:
         var node: MeshInstance3D = actor.slots[key]
-        node.mesh = combined(node.get_meta("fittings"), suffix)
-        node.skin = parts[key+suffix][1]
+        if actor.mira and mira_parts.has(key+suffix):
+            node.mesh = mira_parts[key+suffix][0]
+            node.skin = mira_parts[key+suffix][1]
+        else:
+            node.mesh = combined(node.get_meta("fittings"), suffix)
+            node.skin = parts[key+suffix][1]
         if level == 0 and key.begins_with("Hand"):
             actor.hands.append(node)
             node.set_blend_shape_value(node.find_blend_shape_by_name("Grip"),maxf(0,actor.grasp))
