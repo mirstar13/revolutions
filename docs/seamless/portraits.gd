@@ -13,6 +13,16 @@ func collect(scene: Node3D) -> void:
     looks = {"mira":scene.yard.pawn.body_mesh.appearance,
         "oren":oren.rig.appearance, "orra":orra.get_child(0).appearance}
 
+func model(id: String) -> Figure:
+    if id != "mira": return super.model(id)
+    var actor := Figure.new()
+    actor.local_player = true
+    check(actor.dress(looks[id],true),"Fit Mira")
+    studio.add_child(actor)
+    actor.animator.advance(.1)
+    actor.animator.pause()
+    return actor
+
 func review() -> void:
     camera.position = Vector3(0,1.5,-5)
     camera.rotation.y = PI

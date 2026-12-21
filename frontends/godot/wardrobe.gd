@@ -74,6 +74,12 @@ static func assemble(actor, spec: Dictionary, player: bool) -> void:
         names[fit+"Facings"] = spec.dye
     elif spec.outer != "None":
         names[fit+spec.outer] = spec.dye
+    if actor.mira:
+        for key in names:
+            if key in ["WillowTrousersAndBoots","WillowWaist","FootwearBase"]:
+                names[key] = "MiraDenim"
+            else:
+                names[key] = "MiraDock" if key.begins_with("Willow") else "MiraVenn"
     actor.hands.clear()
     actor.regular_head = null
     for old in actor.figure.find_children("*","MeshInstance3D",true,false):
