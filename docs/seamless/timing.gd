@@ -40,12 +40,12 @@ func draws(n: int) -> void:
         if route_only: await process_frame
         else: await RenderingServer.frame_post_draw
 
-func face(x: float,z: float) -> void:
+func face(x: float,z: float,pitch := -.08) -> void:
     var angle := atan2(actor.position.x-x,actor.position.z-z)
     var count := maxi(2,ceili(absf(angle_difference(actor.rotation.y,angle))/.06))
     for i in count:
         var event := InputEventMouseMotion.new()
-        event.relative = -Vector2(angle_difference(actor.rotation.y,angle),-.08-actor.head.rotation.x)/actor.sensitivity/(count-i)
+        event.relative = -Vector2(angle_difference(actor.rotation.y,angle),pitch-actor.head.rotation.x)/actor.sensitivity/(count-i)
         root.push_input(event,true)
         await physics_frame
 
@@ -187,6 +187,7 @@ func _run() -> void:
     var start := Time.get_ticks_usec()
     game = preload("res://main.tscn").instantiate()
     root.add_child(game)
+    var mounted := (Time.get_ticks_usec()-start)*.001
     actor = game.yard.pawn
     connected = game.state.campaign.version==8
     require(connected or game.state.campaign.version==7,"Only v7 and v8")
@@ -194,7 +195,9 @@ func _run() -> void:
         key(KEY_V)
         view="third"
     await draws(1)
-    var first := (Time.get_ticks_usec()-start)*.001
+    var dawn := Time.get_ticks_usec()
+    var first := (dawn-start)*.001
+    require(actor.third_person==(view=="third") and root.get_camera_3d()==(actor.chase if actor.third_person else actor.eyes),"Missing player camera")
     await ticks(60)
     if route_only: process_frame.connect(draw_sample)
     else: RenderingServer.frame_post_draw.connect(draw_sample)
@@ -211,7 +214,7 @@ func _run() -> void:
         print("TIMING ",JSON.stringify({"campaign":game.state.campaign.version,"view":view,"passes":passes,
             "renderer":RenderingServer.get_video_adapter_name(),"method":RenderingServer.get_current_rendering_method(),
             "scale":root.scaling_3d_scale,"audio":AudioServer.get_driver_name(),"resolution":str(root.size),
-            "first_draw_ms":first,"frames":step,"initial_mib":initial,"final_mib":OS.get_static_memory_usage()/1048576.0,
+            "mount_ms":mounted,"engine_to_draw_ms":dawn*.001,"first_draw_ms":first,"frames":step,"initial_mib":initial,"final_mib":OS.get_static_memory_usage()/1048576.0,
             "batches":game.population.accepted,"rejected":game.population.rejected,"events":events.size()}))
     game.queue_free()
     await ticks(3)

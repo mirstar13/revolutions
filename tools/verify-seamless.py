@@ -5,6 +5,7 @@ import argparse
 from contextlib import closing
 import gzip
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -150,8 +151,8 @@ class Review:
                             "--audio-driver", "Dummy", "--write-movie", movie, "--fixed-fps", "24",
                             "--script", script + ".gd", "--", *flags],
                            env=env, success=marker, timeout=5400)
-            require(movie.is_file() and movie.stat().st_size > 1024 and "Movie Maker mode" in log,
-                    f"Missing recording for {name}")
+            require(movie.is_file() and movie.stat().st_size > 1024 and "Done recording movie" in log
+                    and re.search(r"^[1-9]\d+ frames at 24 FPS ", log, re.M), f"Incomplete recording for {name}")
         else:
             log = self.headless(prefix + name, script + ".gd", *flags, env=env, hz=hz, success=marker)
         results = [s for s in log.splitlines() if s.startswith("WALK RESULT ")]
@@ -291,7 +292,7 @@ class Review:
                 self.play(route, view, film=True)
                 self.note(f"Recorded {route}-{view}.avi at 24 fps with the production {view}-person camera")
 
-    def benchmark(self):
+    def projects(self):
         projects = []
         if self.args.baseline:
             old = self.args.baseline.resolve()
@@ -303,6 +304,53 @@ class Review:
             self.prepare(old, "old-")
             projects.append((7, old))
         projects.append((8, ROOT))
+        return projects
+
+    def compare(self):
+        # The old room was at y=40. Match feet and gaze in room coordinates
+        # inside, and in district coordinates on the street.
+        scenes = ("works", "street", "door", "intake", "pane")
+        previous = {}
+        command = [self.godot, "--path", GODOT_PROJECT, "--rendering-method", "gl_compatibility",
+                   "--resolution", "1280x800", "--disable-vsync", "--audio-driver", "Dummy",
+                   "--fixed-fps", "24", "--script"]
+
+        def check_image(name):
+            path = self.out / (name + ".png")
+            with path.open("rb") as file:
+                header = file.read(24)
+            require(path.stat().st_size > 1024 and header.startswith(b"\x89PNG\r\n\x1a\n")
+                    and int.from_bytes(header[16:20], "big") == 1280
+                    and int.from_bytes(header[20:24], "big") == 800, f"Bad capture {path}")
+
+        for version, project in self.projects():
+            log = self.run(f"comparison-v{version}", [*command, ROOT / "docs/seamless/comparison.gd"],
+                           cwd=project, env={"VELIN_COMPARE_DIR": str(self.out)},
+                           success=f"COMPARISON v{version} failures=0")
+            frames = [json.loads(s[6:]) for s in log.splitlines() if s.startswith("MATCH ")]
+            require(tuple(f["label"] for f in frames) == scenes, "Incomplete comparison route")
+            for frame in frames:
+                label = frame["label"]
+                require(frame["campaign"] == version, "Wrong comparison build")
+                check_image(f"v{version}-{label}")
+                if version == 7:
+                    previous[label] = frame
+                    continue
+                old = previous[label]
+                offset = math.dist(old["feet"], frame["feet"])
+                require(old["space"] == frame["space"] and offset < .06 and old["fov"] == frame["fov"]
+                        and math.dist(old["sight"], frame["sight"]) < .001, f"View mismatch at {label}")
+                self.note(f"Matched {label} at {offset:.3f} m, FOV {frame['fov']}")
+
+        log = self.run("portraits", [*command, ROOT / "docs/seamless/portraits.gd"],
+                       env={"PEOPLE": self.out.as_posix() + "/"})
+        for actor in ("mira", "oren", "orra"):
+            require(log.count("PORTRAIT " + actor + " ") == 1, "Missing cast reference " + actor)
+            check_image(actor)
+        self.note("Separate studio references for Mira, Oren and Orra")
+
+    def benchmark(self):
+        projects = self.projects()
         paths = []
         for view in self.args.views:
             for version, project in projects:
@@ -335,6 +383,8 @@ class Review:
         self.prepare()
         if mode == "capture":
             self.capture()
+        elif mode == "compare":
+            self.compare()
         elif mode == "benchmark":
             self.benchmark()
         else:
@@ -348,14 +398,14 @@ class Review:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default="godot", help="Path to Godot 4.7.2 console executable")
-    parser.add_argument("--mode", choices=["full", "quick", "walk", "capture", "benchmark"], default="full")
+    parser.add_argument("--mode", choices=["full", "quick", "walk", "capture", "compare", "benchmark"], default="full")
     parser.add_argument("--prepared", action="store_true", help="Reuse built extension, CLI and import")
     parser.add_argument("--out", type=Path, help="Parent for a fresh output directory (default OS temp)")
     parser.add_argument("--days", type=int, choices=range(1, 8), help="Unattended days (quick defaults to 1, full requires 7)")
     parser.add_argument("--view", choices=["both", "first", "third"], default="both",
                         help="Capture or benchmark views. Verification always uses both")
     parser.add_argument("--route", choices=FILMS + ["clinic-case", "district-walk", "window", "glass", "boundary"], action="append", help="Capture just these routes")
-    parser.add_argument("--baseline", type=Path, help="Also time a clean checkout of reviewed c0b50fc")
+    parser.add_argument("--baseline", type=Path, help="Clean c0b50fc checkout for benchmarks and matched stills")
     parser.add_argument("--passes", type=int, choices=range(2, 33), default=5, metavar="N")
     parser.add_argument("--resolution", default="640x400", help="Real-time benchmark window")
     args = parser.parse_args()
@@ -367,8 +417,10 @@ def main():
     args.days = args.days or (1 if args.mode == "quick" else 7)
     if args.route and args.mode != "capture":
         parser.error("--route requires --mode capture")
-    if args.baseline and args.mode != "benchmark":
-        parser.error("--baseline requires --mode benchmark")
+    if args.mode == "compare" and not args.baseline:
+        parser.error("Matched stills require --baseline")
+    if args.baseline and args.mode not in ("benchmark", "compare"):
+        parser.error("--baseline requires --mode benchmark or compare")
     review = Review(args)
     try:
         review.review()

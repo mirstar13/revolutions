@@ -7,7 +7,11 @@ from math import ceil, isfinite
 from pathlib import Path
 from statistics import median
 
-LINKS = ("clinic.entry", "court.entry", "court.stairs", "workshop.stairs", "quay.slip")
+LINKS = {"clinic.entry": ("clinic.street", "clinic.intake"),
+         "court.entry": ("clinic.street", "court.1"),
+         "court.stairs": ("court.1", "court.2"),
+         "workshop.stairs": ("clinic.street", "workshop.office"),
+         "quay.slip": ("clinic.street", "salt.house")}
 
 
 def read(path):
@@ -23,7 +27,8 @@ def read(path):
     for n in range(1, run["passes"] + 1):
         for link in LINKS:
             pair = [e for e in windows if e["link"] == link and e["pass"] == n]
-            if len(pair) != 2 or pair[0]["from"] != pair[1]["to"] or pair[0]["to"] != pair[1]["from"]:
+            a, b = LINKS[link]
+            if [(e["from"], e["to"]) for e in pair] != [(a, b), (b, a)]:
                 raise ValueError(f"Incomplete round trip {n} for {link}")
             for event in pair:
                 if len(event["frames"]) != 9 or any(len(f) != 6 or f[0] <= 0 or f[1] <= 0 or
@@ -57,6 +62,7 @@ def main():
     conditions = None
     seen = Counter()
     rows = []
+    runs = []
     for path in args.logs:
         run, windows = read(path)
         key = (run["campaign"], run["view"])
@@ -65,6 +71,7 @@ def main():
         if conditions is not None and conditions != config or seen[key] > 1:
             raise ValueError(f"Mismatched conditions or duplicate run {path}")
         conditions = config
+        runs.append({k: round(v, 3) if isinstance(v, float) else v for k, v in run.items()})
         print(json.dumps(run, sort_keys=True))
         for link in ("all", *LINKS):
             for visit in ("first", "repeat"):
@@ -75,10 +82,11 @@ def main():
                           "P95={p95_ms:.2f} max={maximum_ms:.2f} ms draws={median_draws:.0f} "
                           "cast={physical_cast_max} peak={static_peak_mib:.2f} MiB".format(**row))
     if args.csv:
-        with args.csv.open("w", newline="", encoding="utf-8") as file:
-            table = csv.DictWriter(file, fieldnames=rows[0], lineterminator="\n")
-            table.writeheader()
-            table.writerows(rows)
+        for path, data in [(args.csv, rows), (args.csv.with_name("runs.csv"), runs)]:
+            with path.open("w", newline="", encoding="utf-8") as file:
+                table = csv.DictWriter(file, fieldnames=data[0], lineterminator="\n")
+                table.writeheader()
+                table.writerows(data)
 
 
 if __name__ == "__main__":
