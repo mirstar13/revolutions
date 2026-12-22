@@ -187,6 +187,12 @@ fade = np.maximum(fade, np.clip((y - 173) / 20, 0, 1))
 skin = np.array([140, 91, 67]) * (1 - 0.18 * np.exp(-(((y - 205) / 25) ** 2)))[:, :, None]
 portrait += np.exp(-(((abs(x - 126) - 26) / 15) ** 2) - ((y - 109) / 10) ** 2)[:, :, None] * [18, 12, 10]
 portrait = portrait * (1 - 0.77 * fade[:, :, None]) + skin * 0.77 * fade[:, :, None]
+# Remove only the portrait's baked eyes beneath the independent lid geometry.
+# Leave the brows above and the freckles on the cheek intact.
+dx = abs(x-126)-26
+socket = np.clip((17-abs(dx))/5,0,1)*np.clip((7-abs(y-99))/3,0,1)
+hollow = .86+.17*np.tanh((y-100)/2) - .11*(np.clip(dx/15,-1,1)**2)
+portrait += socket[:,:,None]*(hollow[:,:,None]*[101,62,47]-portrait)
 face.paste(Image.fromarray(np.uint8(portrait)), (0, 0))
 hair = weave(192, 180, (60, 35, 31), [], 0.5)
 y, x = np.mgrid[:180, :192]
@@ -223,11 +229,11 @@ iris = np.array([59,36,26]) + np.clip((y-14)/20,0,1)[:,:,None]*[28,20,11]
 iris *= (1-.52*np.exp(-((r-18)/3.3)**2))[:,:,None]
 iris[r<10.5] = [24,17,17]
 mix = np.clip((r-18.2)/3.0,0,1)[:,:,None]
-eye = iris*(1-mix) + mix*[123,100,86]
+eye = iris*(1-mix) + mix*[110,91,78]
 eye *= (.98-.48*np.exp(-((y-11)/8)**2)-.25*((x-58)/58)**2)[:,:,None]
 eye += np.exp(-((x-52)/2.5)**2-((y-18)/2)**2)[:,:,None]*[156,146,126]
 face.paste(Image.fromarray(np.uint8(eye)),(0,260))
-for j, shade in enumerate([(145,86,66),(53,30,26),(123,73,53)]):
+for j, shade in enumerate([(109,64,47),(48,26,23),(95,56,41)]):
     for i in range(117):
         t = i/58 - 1
         col = tuple(round(v*(1-.28*t*t+.06*t)) for v in shade)

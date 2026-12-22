@@ -399,12 +399,12 @@ def features():
             low = z - .00325*arch*(1+.10*t)
             return [
                 (x,y-.003,low-.0020*arch),
-                (x,y+.0003,low-.00075*arch),
+                (x,y+.0003,low-.00052*arch),
                 (x,y,low),
                 (x,y+.0006,top),
                 (x,y+.0010,top+.0010*arch),
-                (x,y,top+.0034*arch),
-                (x,y-.002,top+.0045*arch),
+                (x,y,top+.0028*arch),
+                (x,y-.002,top+.0042*arch),
             ]
 
         for j in range(12):
@@ -419,7 +419,7 @@ def features():
                     eyes.weights.append({"Head": 1})
                 eyes.faces.append(list(range(start,start+4)))
                 eyes.uv.append([
-                    uv((0,260,116,44), .5 + s*(x-.0296)*32, .5-(z-1.6322)*.080e3)
+                    uv((0,260,116,44), .5 + s*(x-.0296)*32, .5-(z-1.6322)*80)
                     if colour is None else uv((0,345+(colour-6)*11,116,10), (x-.016)/.028, .5)
                     if colour >= 6 else uv(complexion(colour),.5,.5)
                     for x,y,z in pts

@@ -20,6 +20,15 @@ func fingers(stock: float, rim: float) -> void:
             check(is_equal_approx(hand.get_blend_shape_value(hand.find_blend_shape_by_name("Grip")),stock),"Stock grip after swap")
             check(is_equal_approx(hand.get_blend_shape_value(hand.find_blend_shape_by_name("Cradle")),rim),"Case grip after swap")
 
+func check_lid(item: RigidBody3D) -> void:
+    # The thumb pads end 90 mm forward of the wrist, on the top of the lid.
+    var lid: MeshInstance3D = item.find_child("lid",true,false)
+    var box: AABB = (item.global_transform.affine_inverse()*lid.global_transform)*lid.get_aabb()
+    check(wrists.size()==2,"Both case wrists sampled")
+    for pos in wrists:
+        var pad := pos+Vector3(0,.056,-.089)
+        check(box.grow(.004).has_point(pad) and absf(pad.y-box.end.y)<.004,"Thumb on case lid")
+
 func _run() -> void:
     await start()
     await approach(false)
@@ -51,13 +60,13 @@ func _run() -> void:
     await face(33,22,-.18)
     await frames(30)
     print("Case wrists ", wrists)
-    # The thumb pads end 90 mm forward of the wrist, on the top of the lid.
-    var lid: MeshInstance3D = item.find_child("lid",true,false)
-    var box: AABB = (item.global_transform.affine_inverse()*lid.global_transform)*lid.get_aabb()
-    check(wrists.size()==2,"Both case wrists sampled")
-    for pos in wrists:
-        var pad := pos+Vector3(0,.056,-.089)
-        check(box.grow(.004).has_point(pad) and absf(pad.y-box.end.y)<.004,"Thumb on case lid")
+    check_lid(item)
+    await face(33,22,-.78)
+    await frames(46)
+    check_lid(item)
+    await face(36,24,-.67)
+    await frames(35)
+    check_lid(item)
     fingers(0,1)
     await key(KEY_F)
     await frames(6)

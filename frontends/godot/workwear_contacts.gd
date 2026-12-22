@@ -53,8 +53,12 @@ func plant(skeleton: Skeleton3D, side: String, foot: int, i: int) -> void:
     ankle = skeleton.get_bone_global_pose(foot).origin
     _aim(skeleton,shin,ankle-knee,target-knee,weight)
 
-func _process_modification_with_delta(_delta: float) -> void:
+var lean_angles := Vector2.ZERO
+
+func _process_modification_with_delta(delta: float) -> void:
     var skeleton := get_skeleton()
+    if mira:
+        follow_load(skeleton,delta)
     for i in 2:
         var side := ".L" if i == 0 else ".R"
         var foot := skeleton.find_bone("Foot" + side)
@@ -113,7 +117,7 @@ func fit_wrist(sk: Skeleton3D, side: String, sign_x: float, shoulder: int, elbow
     var clavicle := sk.find_bone("Clavicle"+side)
     var pivot := sk.get_bone_global_pose(clavicle).origin
     var advance := clampf((a.distance_to(target)-reach+.018)/.084,0,1)
-    _aim(sk,clavicle,a-pivot,target-pivot,advance*.55)
+    _aim(sk,clavicle,a-pivot,target-pivot,advance*(.55 if asymmetric_grip else .72))
     a = sk.get_bone_global_pose(shoulder).origin
     b = sk.get_bone_global_pose(elbow).origin
     var axis := a.direction_to(target)
@@ -128,3 +132,22 @@ func fit_wrist(sk: Skeleton3D, side: String, sign_x: float, shoulder: int, elbow
     var hand := sk.get_bone_global_pose(wrist)
     hand.basis = prop.basis * Basis(Vector3.RIGHT, PI/2) * sk.get_bone_global_rest(wrist).basis
     sk.set_bone_global_pose(wrist, hand)
+
+func follow_load(sk: Skeleton3D, delta: float) -> void:
+    # Follow the low, lagging case with the shoulders. Ease out on release.
+    var angles := Vector2.ZERO
+    if is_instance_valid(grip) and not asymmetric_grip:
+        var at := sk.to_local(grip.global_position)
+        angles.x = clampf((1.13-at.y)*2.35,0,.59)
+        angles.y = clampf(-at.x*1.35,-.37,.37)
+    lean_angles = lean_angles.move_toward(angles,delta*5.0)
+    if lean_angles.is_zero_approx(): return
+    var spine := sk.find_bone("Spine")
+    var neck := sk.find_bone("Neck")
+    var lean := Basis(Vector3.UP,lean_angles.y) * Basis(Vector3.RIGHT,-lean_angles.x)
+    var torso := sk.get_bone_global_pose(spine)
+    torso.basis = lean * torso.basis
+    sk.set_bone_global_pose(spine,torso)
+    var collar := sk.get_bone_global_pose(neck)
+    collar.basis = lean.inverse() * collar.basis
+    sk.set_bone_global_pose(neck,collar)
