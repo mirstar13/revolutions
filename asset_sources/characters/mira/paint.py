@@ -63,10 +63,20 @@ for back in (False, True):
             ]
         )
     cloth = weave(240, 256, (130, 56, 42), folds)
+    y, x = np.mgrid[:256,:240]
+    fade = .19*np.exp(-((y-95)/55)**2) * np.exp(-((abs(x-120)-64)/39)**2)
+    crease = -.18*np.exp(-((y-188-12*np.cos(x/27))/9)**2)
+    cloth = Image.fromarray(np.uint8(np.array(cloth)*(1+fade+crease)[:,:,None]))
     d = ImageDraw.Draw(cloth)
     if back:
         d.polygon([(0, 0), (240, 0), (240, 56), (120, 80), (0, 56)], "#75332c")
-        cloth.paste(weave(240, 54, (107, 43, 35), []))
+        # Faded shoulders, protected fold over the box pleat.
+        panel = weave(240,80,(88,39,34),[(.53,.81,.04,.5,.053,.29)])
+        mask = Image.new("L", panel.size)
+        ImageDraw.Draw(mask).polygon([(0,0),(239,0),(239,51),(120,76),(0,51)],255)
+        cloth.paste(panel,(0,0),mask)
+        for x in [80,160]:
+            d.line((x,71,x+(-11 if x<120 else 11),112),"#642c25",3)
         seam(d, [(0, 51), (58, 67), (120, 76), (182, 67), (240, 51)])
         for x in [45, 195]:
             d.polygon([(x - 6, 64), (x + 3, 64), (x + 1, 158)], "#662b27")
@@ -97,6 +107,10 @@ for s in (0, 1):
             (0.27, 0.876, -0.18, 0.2, 0.011, 0.24),
         ],
     )
+    y, x = np.mgrid[:256,:128]
+    bleached = .21*np.exp(-((y-45)/43)**2-((x-54)/38)**2)
+    edge = -.28*np.clip((y-213)/19,0,1) - .14*np.exp(-((y-135)/38)**2)
+    sleeve = Image.fromarray(np.uint8(np.array(sleeve)*(1+bleached+edge)[:,:,None]))
     d = ImageDraw.Draw(sleeve)
     seam(d, [(0, 232), (128, 232)])
     seam(d, [(0, 250), (128, 250)])
@@ -104,18 +118,25 @@ for s in (0, 1):
     d.line((26, 0, 23, 230), light)
     if s == 0:
         # Frayed elbow darn, cut from an older, darker bolt.
-        patch = [(23, 125), (57, 119), (63, 160), (30, 167), (23, 125)]
-        d.polygon(patch, "#562e2b")
-        d.line(patch, "#9b6150", 3)
+        patch = [(10,126),(46,115),(57,119),(63,172),(54,180),(19,186),(13,177),(10,126)]
+        # Carry the underlying compression through the darker replacement twill.
+        patch_mask = Image.new("L", sleeve.size)
+        ImageDraw.Draw(patch_mask).polygon(patch,255)
+        cloth = np.array(sleeve)*[.43,.67,.82]
+        sleeve.paste(Image.fromarray(np.uint8(cloth)),(0,0),patch_mask)
+        d.line(patch, "#865040", 3)
+        for i in range(8):
+            d.line((13+i*5,128-i,12+i*5,123-i),"#d49260",2)
+            d.line((21+i*5,183-i,22+i*5,178-i),"#b97752",2)
+        d.line((23,157,48,147),"#301e1e",3)
         for i in range(6):
-            d.line((28 + i * 5, 128 - i, 27 + i * 5, 123 - i), "#dc9e72", 2)
-            d.line((34 + i * 5, 165 - i, 33 + i * 5, 160 - i), "#c78c66")
-        for i in range(5):
-            d.line((35 + i, 143 + i * 2, 51 + i, 139 + i * 2), "#895145")
+            d.line((25+i*4,152-i*2,28+i*4,160-i*2),"#ac7254",2)
     coat.paste(sleeve, (256 + 128 * s, 256))
 # Placket, pocket, collar, hardware and facing underside
 coat.paste(weave(128, 128, (120, 49, 38), [(0.5, 0.51, -0.15, 0.33, 0.04, 0.19)]), (0, 256))
 d = ImageDraw.Draw(coat)
+d.rectangle((0,256,127,263),"#552523")
+d.line((0,264,127,264),"#b06148",2)
 for y in [264, 377]:
     seam(d, [(0, y), (127, y)])
 for x in [6, 121]:
@@ -146,6 +167,13 @@ d = ImageDraw.Draw(denim)
 for x in [117]:
     d.line((x, 0, x, 127), "#24252c", 3)
     d.line((x + 2, 0, x + 2, 127), "#655945")
+y, x = np.mgrid[:128,:128]
+# Knee whiskers above the compressed band, blue-grey abrasion at the ankle.
+shade = 1+.17*np.exp(-((y-63)/10)**2) + .21*np.exp(-((y-107)/3)**2)
+for center, tilt in [(68,.14),(74,-.08),(78,.11),(101,-.12),(110,.06)]:
+    shift = (y-center-tilt*(x-64)-1.4*np.sin(x*.17))
+    shade += .19*np.exp(-((shift+2)/1.8)**2)-.29*np.exp(-(shift/1.6)**2)
+denim = Image.fromarray(np.uint8(np.array(denim)*shade[:,:,None]))
 jeans.paste(denim, (256, 256))
 jeans.save(out / "MiraDenim.png")
 
@@ -188,10 +216,22 @@ face.paste(hand, (0, 384))
 d = ImageDraw.Draw(face)
 for i, col in enumerate(["#482824", "#694137", "#724534", "#c28a65", "#67362b", "#2d1e20"]):
     d.rectangle((i * 24, 314, i * 24 + 22, 343), col)
-d.rectangle((0, 260, 116, 304), "#897666")
-for r, col in [(21, "#211819"), (16, "#513424"), (11, "#68412d"), (11, "#171519")]:
-    d.ellipse((58 - r, 279 - r, 58 + r, 279 + r), col)
-d.rectangle((51, 272, 55, 276), "#e7d8b8")
+# Soft limbus and reflected lower iris. The top of the globe sits in shadow.
+y, x = np.mgrid[:45,:117]
+r = np.hypot(x-58,(y-22)*1.025)
+iris = np.array([59,36,26]) + np.clip((y-14)/20,0,1)[:,:,None]*[28,20,11]
+iris *= (1-.52*np.exp(-((r-18)/3.3)**2))[:,:,None]
+iris[r<10.5] = [24,17,17]
+mix = np.clip((r-18.2)/3.0,0,1)[:,:,None]
+eye = iris*(1-mix) + mix*[123,100,86]
+eye *= (.98-.48*np.exp(-((y-11)/8)**2)-.25*((x-58)/58)**2)[:,:,None]
+eye += np.exp(-((x-52)/2.5)**2-((y-18)/2)**2)[:,:,None]*[156,146,126]
+face.paste(Image.fromarray(np.uint8(eye)),(0,260))
+for j, shade in enumerate([(145,86,66),(53,30,26),(123,73,53)]):
+    for i in range(117):
+        t = i/58 - 1
+        col = tuple(round(v*(1-.28*t*t+.06*t)) for v in shade)
+        d.line((i,345+j*11,i,355+j*11),col)
 # Dedicated neck island with a cooler shadow below the jaw.
 neck = weave(112, 114, (132, 86, 63), [(0.48, 0.29, 0, 0.62, 0.22, 0.21)], 0.6)
 face.paste(neck, (390, 390))

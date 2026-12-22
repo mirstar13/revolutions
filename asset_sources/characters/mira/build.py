@@ -95,7 +95,7 @@ def jacket():
         elif i % 32 in (6, 10):
             x = (8 - i % 32) * max(0.036, abs(x) * 0.5)
             y += 0.005
-        ripple = (0.002 + 0.005 * exp(-(((z - 1.055) / 0.052) ** 2))) * sin(a * 5 + z * 38)
+        ripple = (0.002 + 0.009 * exp(-(((z - 1.055) / 0.052) ** 2))) * sin(a * 5 + z * 38)
         x += ripple * cos(a)
         y += ripple * sin(a) - 0.009 * exp(
             -(((abs(x) - 0.087) / 0.046) ** 2) - ((z - 1.35) / 0.09) ** 2
@@ -128,9 +128,11 @@ def sleeve(s, side):
         for i, (x, y, z) in enumerate(verts):
             a = i % 16 * tau / 16
             fold = exp(-(((z - 1.132) / 0.06) ** 2)) + 0.55 * exp(-(((z - 1.015) / 0.032) ** 2))
-            ridge = 0.004 * fold * sin(a * 3 + z * 52 + s)
+            ridge = 0.0065 * fold * sin(a * 3 + z * 52 + s)
+            ridge += .004 * exp(-((z-1.27)/.057)**2) * sin(4*a+64*z)
+            x -= .010*exp(-((z-1.154)/.132)**2)
             p.points.append(
-                (s * (x + ridge * cos(a)), y + ridge * sin(a), z + fold * (0.009 * cos(a + 0.4) + ridge))
+                (s * (x + ridge * cos(a)), y + ridge * sin(a), z + fold * (0.012 * cos(a + 0.4) + ridge))
             )
             w = clamp((z - 1.287) / 0.113) * clamp((0.278 - x) / 0.115)
             if w:
@@ -195,20 +197,21 @@ def tailor(dock):
             canvas,
             s,
         )
-        # Angled, folded lower pockets. Follow the narrowing waist.
+        # Contents drag the left mouth down and away from the seam.
+        sag = .017 if s < 0 else 0
         ribbon(
             p,
             [
                 [(0.059, 0.145, 1.035), (0.149, 0.095, 1.060)],
-                [(0.058, 0.125, 1.104), (0.131, 0.072, 1.137)],
-                [(0.058, 0.127, 1.146), (0.137, 0.075, 1.184)],
+                [(0.058, 0.125+sag*.72, 1.104-sag), (0.131, 0.072+sag*.52, 1.137-sag*.48)],
+                [(0.058, 0.127+sag*.65, 1.146-sag), (0.137, 0.075+sag*.5, 1.184-sag*.52)],
             ],
             canvas,
             s,
         )
         ribbon(
             p,
-            [[(0.055, 0.134, 1.122), (0.138, 0.078, 1.151)], [(0.052, 0.132, 1.151), (0.142, 0.076, 1.187)]],
+            [[(0.055, 0.134+sag, 1.122-sag), (0.138, 0.078+sag*.66, 1.151-sag*.52)], [(0.052, 0.132+sag*.54, 1.151-sag), (0.142, 0.076+sag*.44, 1.187-sag*.52)]],
             canvas,
             s,
         )
@@ -252,6 +255,14 @@ def lower():
         taper = 0.14 * exp(-(((z - 0.30) / 0.18) ** 2)) + 0.052 * exp(-(((z - 0.675) / 0.14) ** 2))
         v.co.x -= (x - (0.111 if x > 0 else -0.111)) * taper
         v.co.y *= 1 - taper
+        # Cloth stacks against the leather shaft. Offset each knee fold.
+        leg = 1 if x > 0 else -1
+        break_line = .218 + .14*y + .005*leg
+        crease = .16*exp(-((z-break_line)/.033)**2) - .055*exp(-((z-.277)/.023)**2)
+        crease += .084*exp(-((z-.49)/.065)**2)*sin(107*z+leg+x*21)
+        v.co.x += (x-.111*leg)*crease
+        v.co.y += y*crease
+        v.co.z -= .016*exp(-((z-.202)/.055)**2)
     for v in cut("WillowWaist").data.vertices:
         v.co.x *= 0.964
         v.co.y *= 0.925
@@ -310,6 +321,16 @@ def bob():
                     z += 0.032 * clamp((1.59 - z) / 0.07)
                 rows.append((z, (0.013 + 0.011 * abs(cos(a))) * w, (0.014 + 0.012 * sin(a)) * d, x, y))
             p.shell(rows, "Head", (194 + j * 17, 291, 70, 169), 8)
+    # A tucked ear, a thin temple lock and two offset tufts at the nape.
+    for x, y, z, lean, drift, width in [
+        (.076,.040,1.572,.010,.007,.008), (.064,.066,1.545,.007,.004,.006),
+        (-.084,.030,1.537,.005,-.014,.009), (-.078,.047,1.512,-.003,-.020,.006),
+        (-.044,-.087,1.471,-.020,.013,.012), (.033,-.086,1.493,.021,.003,.014),
+        (.065,-.063,1.522,.012,.003,.010)
+    ]:
+        p.shell([(z,.002,.001,x,y), (z+.023,width*.66,.006,x+lean*.5,y+drift*.25),
+                 (z+.062,width,.009,x+lean,y+drift), (1.667,.006,.008,x+lean*.64,y+drift*.56)],
+                "Head",(252,303,55,140),8)
     finish(p)
     p = panel("Bangs")
     # Offset part. Sweep across the brow in overlapping wedges.
@@ -367,41 +388,42 @@ def features():
                 layer[i].uv = uv((390, 390, 112, 114), 0.5 + x * 5, clamp((1.64 - z) / 0.19))
     eyes = panel("EyesBase")
     for s in (-1, 1):
-        # A convex almond with lids wrapping over the front edge.
-        for j in range(10):
-            t = j / 5 - 1
+        # Set the outer canthus back into the socket. Lid folds roll over
+        # the sclera and taper at both ends, with a much thinner lower lip.
+        def arc(t):
+            arch = 1 - t*t
+            x = .030 + .014*t
+            z = 1.6315 + .0013*t
+            y = .109 - .0028*t + .0059*arch
+            top = z + .00265*arch*(1-.19*t)
+            low = z - .00325*arch*(1+.10*t)
+            return [
+                (x,y-.003,low-.0020*arch),
+                (x,y+.0003,low-.00075*arch),
+                (x,y,low),
+                (x,y+.0006,top),
+                (x,y+.0010,top+.0010*arch),
+                (x,y,top+.0034*arch),
+                (x,y-.002,top+.0045*arch),
+            ]
 
-            def arc(t):
-                x = 0.030 + 0.015 * t
-                arch = 1 - t * t
-                z = 1.631 + 0.0015 * t
-                y = 0.1135 - 0.003 * t + 0.002 * arch
-                return [
-                    (x, y - 0.002, z - 0.0038 * arch - 0.003),
-                    (x, y, z - 0.0038 * arch),
-                    (x, y + 0.001, z + 0.0036 * arch),
-                    (x, y + 0.001, z + 0.0036 * arch + 0.0016),
-                    (x, y - 0.001, z + 0.007 * arch + 0.0015),
-                ]
-
-            left, right = arc(t), arc(t + 0.2)
-            for k, colour in enumerate([1, None, 5, 2]):
+        for j in range(12):
+            left, right = arc(j/6-1), arc((j+1)/6-1)
+            for k, colour in enumerate([1, 6, None, 7, 8, 0]):
                 start = len(eyes.points)
-                pts = [left[k], left[k + 1], right[k + 1], right[k]]
+                pts = [left[k], left[k+1], right[k+1], right[k]]
                 if s < 0:
                     pts.reverse()
-                for x, y, z in pts:
-                    eyes.points.append((s * x, y, z))
+                for x,y,z in pts:
+                    eyes.points.append((s*x,y,z))
                     eyes.weights.append({"Head": 1})
-                eyes.faces.append(list(range(start, start + 4)))
-                eyes.uv.append(
-                    [
-                        uv(complexion(colour), 0.5, 0.5)
-                        if colour is not None
-                        else uv((0, 260, 116, 44), 0.5 + s * (x - 0.03) * 30, 0.5 - (z - 1.632) * 75)
-                        for x, y, z in pts
-                    ]
-                )
+                eyes.faces.append(list(range(start,start+4)))
+                eyes.uv.append([
+                    uv((0,260,116,44), .5 + s*(x-.0296)*32, .5-(z-1.6322)*.080e3)
+                    if colour is None else uv((0,345+(colour-6)*11,116,10), (x-.016)/.028, .5)
+                    if colour >= 6 else uv(complexion(colour),.5,.5)
+                    for x,y,z in pts
+                ])
         # Auricle with a recessed inner plane at the temple.
         eyes.shell(
             [
@@ -449,11 +471,13 @@ for ob in parts:
         bpy.context.scene.collection.objects.link(low)
         low.name = ob.name + "Level" + str(level)
         mod = low.modifiers.new("Reduce", "DECIMATE")
-        mod.ratio = (0.82 if level == 1 else 0.63) if ob.name == "WillowFacings" else ratio
+        mod.ratio = (0.71 if level == 1 else 0.39) if ob.name == "WillowFacings" else ratio
         if ob.name == "WillowWaist":
             mod.ratio = 0.96 if level == 1 else 0.91
         if ob.name in ("Bob", "Bangs", "Heart"):
             mod.ratio = 0.33 if level == 1 else 0.12
+        if ob.name == "Bob" and level == 2:
+            mod.ratio = 0.19
         apply(low, mod)
 for ob in rig.children:
     if ob.type == "MESH":
