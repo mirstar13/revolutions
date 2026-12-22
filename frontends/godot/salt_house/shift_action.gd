@@ -141,7 +141,10 @@ func update_grip() -> void:
     var on_weapon := handling.held == null
     held.visible = on_weapon and pawn.fall_time == 0
     pawn.body_mesh.inductor_equipped = on_weapon
-    pawn.body_mesh.set_grasp(0.9 if on_weapon else 0.62)
+    if pawn.body_mesh.mira:
+        pawn.body_mesh.set_grasp(1.0, not on_weapon)
+    else:
+        pawn.body_mesh.set_grasp(0.9 if on_weapon else 0.62)
     pawn.contacts.asymmetric_grip = on_weapon
     pawn.contacts.grip = held if on_weapon else handling.held
 

@@ -26,6 +26,7 @@ var signal_equipped := false
 var inductor_equipped := false
 var signal_sweep := 0.0
 var grasp := -1.0
+var cradle := false
 var hands: Array[MeshInstance3D] = []
 var vest: MeshInstance3D
 var belt: MeshInstance3D
@@ -93,11 +94,17 @@ func _ready() -> void:
     set_process(false)
     pose(0.0)
 
-func set_grasp(amount: float) -> void:
-    if is_equal_approx(amount,grasp): return
+func set_grasp(amount: float, case_pose := false) -> void:
+    if is_equal_approx(amount,grasp) and cradle == case_pose: return
     grasp = amount
+    cradle = case_pose
     for hand in hands:
-        hand.set_blend_shape_value(hand.find_blend_shape_by_name("Grip"),amount)
+        pose_hand(hand)
+
+func pose_hand(hand: MeshInstance3D) -> void:
+    hand.set_blend_shape_value(hand.find_blend_shape_by_name("Grip"),0.0 if mira and cradle else maxf(0,grasp))
+    if mira:
+        hand.set_blend_shape_value(hand.find_blend_shape_by_name("Cradle"),grasp if cradle else 0.0)
 
 func set_workwear(canvas_vest: bool, utility_belt: bool) -> void:
     if vest != null:

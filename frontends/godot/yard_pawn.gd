@@ -61,6 +61,7 @@ func _ready() -> void:
     add_child(body_mesh)
 
     if full_body_first_person:
+        contacts.mira = body_mesh.mira
         body_mesh.skeleton.add_child(contacts)
     else:
         contacts.free()
@@ -95,6 +96,7 @@ func refit(look: Dictionary, mira := false) -> void:
     add_child(body_mesh)
     if full_body_first_person:
         contacts = preload("res://workwear_contacts.gd").new()
+        contacts.mira = body_mesh.mira
         body_mesh.skeleton.add_child(contacts)
     head.position = Vector3(0,1.58,-0.23 if full_body_first_person else 0.0)
     eyes.set_cull_mask_value(2, not full_body_first_person)

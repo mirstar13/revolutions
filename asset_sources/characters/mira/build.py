@@ -10,6 +10,8 @@ from math import sin, cos, exp, tau
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here.parent / "salt"))
 from residents import Panel, joint, OUT
+sys.path.insert(0, str(here))
+from hands import build_hand
 
 source = {o.name: o for o in bpy.context.scene.objects if o.type == "MESH"}
 rig = source["Heart"].parent
@@ -418,6 +420,8 @@ def features():
 lower()
 for ob in list(source.values()):
     if ob.name in (
+        "HandLBase",
+        "HandRBase",
         "EyesBase",
         "Bob",
         "Bangs",
@@ -432,6 +436,9 @@ bob()
 jacket()
 for sign, side in [(-1, ".L"), (1, ".R")]:
     sleeve(sign, side)
+    for level, suffix in enumerate(["", "Level1", "Level2"]):
+        hand = panel("Hand" + side[-1] + "Base" + suffix)
+        build_hand(hand, forms["palm"][0], side, level, uv)
 for ob in source.values():
     bpy.data.objects.remove(ob, do_unlink=True)
 

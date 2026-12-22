@@ -1,6 +1,7 @@
 extends SkeletonModifier3D
 ## Presentation-only targets, sampled by the owning pawn in its physics step.
 var grip: Node3D
+var mira := false
 var asymmetric_grip := false
 var support_hand_only := false
 var grip_size := Vector3.ZERO
@@ -67,6 +68,9 @@ func _process_modification_with_delta(_delta: float) -> void:
         var upper := skeleton.get_bone_global_pose(shoulder).origin
         var lower := skeleton.get_bone_global_pose(elbow).origin
         var side_sign := -1.0 if i == 0 else 1.0
+        if mira:
+            fit_wrist(skeleton, side, side_sign, shoulder, elbow)
+            continue
         var target := skeleton.to_local(grip.to_global(Vector3(side_sign * minf(grip_size.x * 0.45, 0.25), 0.0, grip_size.z * 0.42)))
         var lower_length := 0.21
         var local_reach := Vector3.UP*lower_length
@@ -89,3 +93,38 @@ func _process_modification_with_delta(_delta: float) -> void:
         _aim(skeleton, shoulder, lower - upper, middle - upper, 1.0 if asymmetric_grip else 0.90)
         var pose := skeleton.get_bone_global_pose(elbow)
         _aim(skeleton, elbow, pose.basis*local_reach, target - pose.origin, 1.0 if asymmetric_grip else 0.90)
+
+# Both poses are sculpted around the prop, in its local frame. The hand
+# follows recoil or case inertia without moving the prop or the camera.
+func fit_wrist(sk: Skeleton3D, side: String, sign_x: float, shoulder: int, elbow: int) -> void:
+    var wrist := sk.find_bone("Wrist" + side)
+    var socket := Vector3(sign_x * (grip_size.x * .5 - .039), .024, grip_size.z * .5 + .065)
+    if asymmetric_grip:
+        socket = Vector3(-.059,-.025,-.002) if sign_x < 0 else Vector3(.065,-.030,.144)
+    var prop := sk.global_transform.affine_inverse() * grip.global_transform
+    var target := prop * socket
+    var a := sk.get_bone_global_pose(shoulder).origin
+    var b := sk.get_bone_global_pose(elbow).origin
+    var c := sk.get_bone_global_pose(wrist).origin
+    var upper := a.distance_to(b)
+    var lower := b.distance_to(c)
+    var reach := upper + lower
+    # Roll the shoulder forward at the end of the sleeve's reach.
+    var clavicle := sk.find_bone("Clavicle"+side)
+    var pivot := sk.get_bone_global_pose(clavicle).origin
+    var advance := clampf((a.distance_to(target)-reach+.018)/.084,0,1)
+    _aim(sk,clavicle,a-pivot,target-pivot,advance*.55)
+    a = sk.get_bone_global_pose(shoulder).origin
+    b = sk.get_bone_global_pose(elbow).origin
+    var axis := a.direction_to(target)
+    var d := clampf(a.distance_to(target), .06, reach-.0001)
+    var along := (upper*upper-lower*lower+d*d)/(2*d)
+    var pole := Vector3(sign_x*.48,-1,0).slide(axis).normalized()
+    var joint := axis*along + pole*sqrt(maxf(0,upper*upper-along*along))
+    _aim(sk,shoulder,b-a,joint,1)
+    b = sk.get_bone_global_pose(elbow).origin
+    c = sk.get_bone_global_pose(wrist).origin
+    _aim(sk,elbow,c-b,target-b,1)
+    var hand := sk.get_bone_global_pose(wrist)
+    hand.basis = prop.basis * Basis(Vector3.RIGHT, PI/2) * sk.get_bone_global_rest(wrist).basis
+    sk.set_bone_global_pose(wrist, hand)

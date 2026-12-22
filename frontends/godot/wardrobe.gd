@@ -138,6 +138,8 @@ static func swap(actor, level: int) -> void:
         else:
             node.mesh = combined(node.get_meta("fittings"), suffix)
             node.skin = parts[key+suffix][1]
-        if level == 0 and key.begins_with("Hand"):
+        if (level == 0 or actor.mira) and key.begins_with("Hand"):
             actor.hands.append(node)
-            node.set_blend_shape_value(node.find_blend_shape_by_name("Grip"),maxf(0,actor.grasp))
+            # A morph's rest bounds can sit behind the eye even with the wrist in view.
+            if actor.mira: node.extra_cull_margin = 0.85
+            actor.pose_hand(node)

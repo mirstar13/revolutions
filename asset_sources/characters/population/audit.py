@@ -34,19 +34,27 @@ def audit(filename):
         assert all(isfinite(x) for xyz in read("POSITION") for x in xyz), name
         assert all(abs(sum(w) - 1) < 0.001 for w in read("WEIGHTS_0")), name
         assert all(max(j) < 21 for j in read("JOINTS_0")), name
-        if name in ("HandLBase", "HandRBase"):
-            assert bank["meshes"][node["mesh"]]["extras"]["targetNames"] == ["Grip"]
-            (target,) = primitive["targets"]
-            field = bank["accessors"][target["POSITION"]]
-            assert field["count"] == len(read("POSITION"))
-            assert field["type"] == "VEC3" and field["componentType"] == 5126
-            sparse = field["sparse"]
-            entries = sparse["values"]
-            view = bank["bufferViews"][entries["bufferView"]]
-            start = view.get("byteOffset", 0) + entries.get("byteOffset", 0)
-            delta = list(struct.iter_unpack("<3f", blob[start : start + 12 * sparse["count"]]))
-            assert all(isfinite(x) for v in delta for x in v)
-            assert any(abs(x) > 0.001 for v in delta for x in v)
+        if name.startswith(("HandLBase", "HandRBase")) and (
+            "Level" not in name or filename == "Mira.glb"
+        ):
+            names = ["Grip", "Cradle"] if filename == "Mira.glb" else ["Grip"]
+            assert bank["meshes"][node["mesh"]]["extras"]["targetNames"] == names
+            assert len(primitive["targets"]) == len(names)
+            for target in primitive["targets"]:
+                index = target["POSITION"]
+                field = bank["accessors"][index]
+                assert field["count"] == len(read("POSITION"))
+                assert field["type"] == "VEC3" and field["componentType"] == 5126
+                if "sparse" in field:
+                    sparse = field["sparse"]
+                    entries = sparse["values"]
+                    view = bank["bufferViews"][entries["bufferView"]]
+                    start = view.get("byteOffset", 0) + entries.get("byteOffset", 0)
+                    delta = list(struct.iter_unpack("<3f", blob[start : start + 12 * sparse["count"]]))
+                else:
+                    delta = values(bank, blob, index)
+                assert all(isfinite(x) for v in delta for x in v)
+                assert any(abs(x) > 0.001 for v in delta for x in v)
         counts[name] = bank["accessors"][primitive["indices"]]["count"] // 3
     for key in counts:
         if "Level" not in key:
@@ -63,6 +71,8 @@ assert mira == {
     for level in ("", "Level1", "Level2")
     for key in (
         "Heart",
+        "HandLBase",
+        "HandRBase",
         "EyesBase",
         "Bob",
         "Bangs",

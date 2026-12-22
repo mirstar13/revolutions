@@ -36,7 +36,7 @@ func _run() -> void:
             var original: MeshInstance3D = control.slots[slot]
             check(original.mesh == wardrobe.parts[slot+suffix][0],"Control mesh "+slot)
             check(original.layers == piece.layers,"Unchanged first-person visibility "+slot)
-            var shared: bool = slot in ["HandLBase","HandRBase","FootwearBase"]
+            var shared: bool = slot == "FootwearBase"
             var bank: Dictionary = wardrobe.parts if shared else wardrobe.mira_parts
             check(piece.mesh == bank[slot+suffix][0] and piece.skin == bank[slot+suffix][1],"Mira cut "+slot)
             check(piece.material_override != original.material_override,"Isolated paint "+slot)

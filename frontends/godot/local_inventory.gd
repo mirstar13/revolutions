@@ -62,7 +62,10 @@ func update_model(yard: Node3D, view: Dictionary) -> void:
     var fitted: bool = not yard.pawn.body_mesh.appearance.is_empty()
     if fitted:
         yard.pawn.contacts.grip = null
-        yard.pawn.body_mesh.set_grasp(0.65 if view.carried != null else 0.0)
+        if yard.pawn.body_mesh.mira and view.carried != null:
+            yard.pawn.body_mesh.set_grasp(1.0, true)
+        else:
+            yard.pawn.body_mesh.set_grasp(0.65 if view.carried != null else 0.0)
     if view.carried != null:
         var id := int(view.carried.id)
         shown[id] = true
