@@ -236,3 +236,7 @@ For player-facing changes keep a reviewable recording from the normal cameras. A
 ## M2.8B.1 · Mira's appearance in Velin v8
 
 An appearance recipe can describe more than one person. At startup and restore the frontend selects the dedicated cut only for actor 1 in Velin v8. The wardrobe caches its parts separately while keeping RenV2, both Grip hands and the boots. This preserves historical presentation and lets the studio verify the same resources as the live pawn. See [Mira's review](M2.8B1.md).
+
+## M2.8B.1.1 · Mira's two hand poses
+
+Mira now has her own hands on the same skeleton. The stock and case need different thumb positions, so the wardrobe restores Grip or Cradle at all three detail levels. The visual pose follows the moving prop, including its lag. Moving the prop to fit a fixed reach would change play. The controls, shared hand bank and campaign selector stay intact. See [the contact checks and remaining limits](M2.8B1.1.md).
