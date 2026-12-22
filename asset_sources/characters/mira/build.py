@@ -266,10 +266,20 @@ def lower():
     for v in cut("WillowWaist").data.vertices:
         v.co.x *= 0.964
         v.co.y *= 0.925
-    for v in cut("WillowRibKnit").data.vertices:
-        if v.co.z < 1.445:
-            v.co.x *= 0.925
-            v.co.y *= 0.949
+    knit = cut("WillowRibKnit")
+    for v in knit.data.vertices:
+        x, y, z = v.co
+        if z < 1.445:
+            # The shirt must follow the reaching clavicle under the yoke.
+            shoulder = clamp((z-1.27)/.10) * clamp((abs(x)-.06)/.09)
+            v.co.x *= .925 - .18*shoulder
+            v.co.y *= .949 - .16*shoulder
+            if shoulder:
+                side = ".L" if x < 0 else ".R"
+                bone = "Clavicle" + side
+                group = knit.vertex_groups.get(bone) or knit.vertex_groups.new(name=bone)
+                group.add([v.index], shoulder*.82, "REPLACE")
+                knit.vertex_groups["Chest"].add([v.index], 1-shoulder*.82, "REPLACE")
 
 
 def bob():
